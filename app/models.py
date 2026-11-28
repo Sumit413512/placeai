@@ -484,6 +484,91 @@ class Application(Base):
     job = relationship("Job", back_populates="applications")
 
 
+class OpportunitySource(Base):
+    """A governed external opportunity source. Credentials never belong in this table."""
+    __tablename__ = "opportunity_sources"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    name = Column(String(160), nullable=False, unique=True)
+    source_type = Column(String(40), nullable=False, index=True)  # government | employer | partner | social
+    base_url = Column(String(500), nullable=False)
+    ingestion_mode = Column(String(40), nullable=False, default="manual")
+    permission_status = Column(String(40), nullable=False, default="pending", index=True)
+    trust_tier = Column(Integer, nullable=False, default=1)
+    is_active = Column(Boolean, nullable=False, default=False)
+    last_synced_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class VerifiedOpportunity(Base):
+    """Canonical external vacancy held behind automated and human review gates."""
+    __tablename__ = "verified_opportunities"
+    __table_args__ = (
+        UniqueConstraint("source_id", "external_id", name="uq_verified_opportunity_source_external"),
+        Index("ix_verified_opportunities_review_fresh", "review_status", "expires_at"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    source_id = Column(String, ForeignKey("opportunity_sources.id", ondelete="RESTRICT"), nullable=False, index=True)
+    external_id = Column(String(240), nullable=False)
+    fingerprint = Column(String(64), nullable=False, unique=True, index=True)
+    canonical_url = Column(String(1000), nullable=False)
+    apply_url = Column(String(1000), nullable=False)
+    company_name = Column(String(250), nullable=False, index=True)
+    company_domain = Column(String(240), nullable=True, index=True)
+    title = Column(String(240), nullable=False, index=True)
+    description = Column(Text, nullable=False)
+    location = Column(String(240), nullable=True)
+    work_mode = Column(String(40), nullable=True)
+    employment_type = Column(String(60), nullable=True)
+    salary_range = Column(String(160), nullable=True)
+    experience_required = Column(String(160), nullable=True)
+    required_skills_json = Column(Text, nullable=False, default="[]")
+    eligible_degrees_json = Column(Text, nullable=False, default="[]")
+    eligible_branches_json = Column(Text, nullable=False, default="[]")
+    eligible_years_json = Column(Text, nullable=False, default="[]")
+    applicant_count = Column(Integer, nullable=True)
+    posted_at = Column(DateTime, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=True, index=True)
+    source_status = Column(String(30), nullable=False, default="open")
+    review_status = Column(String(30), nullable=False, default="needs_review", index=True)
+    risk_score = Column(Integer, nullable=False, default=100)
+    verification_score = Column(Integer, nullable=False, default=0)
+    risk_flags_json = Column(Text, nullable=False, default="[]")
+    evidence_json = Column(Text, nullable=False, default="{}")
+    raw_payload_json = Column(Text, nullable=False, default="{}")
+    reviewed_by_user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class OpportunityPublication(Base):
+    __tablename__ = "opportunity_publications"
+    __table_args__ = (UniqueConstraint("opportunity_id", "organization_id", name="uq_opportunity_publication_org"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    opportunity_id = Column(String, ForeignKey("verified_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id = Column(String, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    published_by_user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    is_published = Column(Boolean, nullable=False, default=True)
+    targeting_json = Column(Text, nullable=False, default="{}")
+    published_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class OpportunityReport(Base):
+    __tablename__ = "opportunity_reports"
+    __table_args__ = (UniqueConstraint("opportunity_id", "reporter_user_id", name="uq_opportunity_reporter"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    opportunity_id = Column(String, ForeignKey("verified_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
+    reporter_user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reason = Column(String(80), nullable=False)
+    details = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="open")
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
 class MockInterview(Base):
     __tablename__ = "mock_interviews"
 
@@ -1035,3 +1120,4 @@ class VideoNarration(Base):
     scene_key = Column(String(64), primary_key=True)
     audio_data = Column(LargeBinary, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
