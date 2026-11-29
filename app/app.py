@@ -136,6 +136,7 @@ _DIAGNOSTIC_PATHS = {
     "/privacy",
     "/terms",
     "/acceptable-use",
+    "/ads.txt",
     "/robots.txt",
     "/sitemap.xml",
 }
@@ -525,6 +526,11 @@ def terms_page() -> HTMLResponse:
 @app.api_route("/acceptable-use", methods=["GET", "HEAD"], include_in_schema=False)
 def acceptable_use_page() -> HTMLResponse:
     return HTMLResponse(_template_html("acceptable-use.html", ACCEPTABLE_USE_HTML))
+
+
+@app.api_route("/ads.txt", methods=["GET", "HEAD"], include_in_schema=False)
+def ads_txt() -> Response:
+    return Response(content="google.com, pub-3766744090640137, DIRECT, f08c47fec0942fa0\n", media_type="text/plain", headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/robots.txt", include_in_schema=False)
