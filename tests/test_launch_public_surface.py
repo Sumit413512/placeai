@@ -30,3 +30,24 @@ def test_static_crawler_documents_match_backend_routes():
     with TestClient(app, base_url="https://www.placeai.in") as canonical_client:
         for name in ("robots.txt", "sitemap.xml"):
             assert canonical_client.get("/" + name).text == (public / name).read_text(encoding="utf-8")
+
+
+def test_adsense_ownership_and_authorized_seller_are_public_without_ad_runtime():
+    from pathlib import Path
+    from render_proxy import app as gateway_app
+
+    expected = "google.com, pub-3766744090640137, DIRECT, f08c47fec0942fa0\n"
+    meta = '<meta name="google-adsense-account" content="ca-pub-3766744090640137">'
+    root = Path(__file__).resolve().parents[1]
+    for path in (root / "ads.txt", root / "public" / "ads.txt"):
+        assert path.read_text(encoding="utf-8").strip() == expected.strip()
+    for application in (app, gateway_app):
+        test_client = TestClient(application)
+        response = test_client.get("/ads.txt")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/plain")
+        assert response.text == expected
+        assert test_client.head("/ads.txt").status_code == 200
+        homepage = test_client.get("/")
+        assert homepage.text.count(meta) == 1
+        assert "pagead2.googlesyndication.com" not in homepage.text
