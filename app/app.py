@@ -349,6 +349,7 @@ learning_video = _import_router("learning_video")
 array_readiness = _import_router("array_readiness")
 institution_readiness = _import_router("institution_readiness")
 product_intelligence = _import_router("product_intelligence")
+opportunity_intelligence = _import_router("opportunity_intelligence")
 
 ACCOUNT_SECURITY_REPLACEMENTS = {
     ("/auth/change-password", "POST"),
@@ -423,6 +424,7 @@ _include_router(institution_readiness)
 _include_router(learning_hub)
 _include_router(study_tracker)
 _include_router(product_intelligence)
+_include_router(opportunity_intelligence)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"

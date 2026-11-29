@@ -62,6 +62,9 @@
   navIcons.roadmap = navIcons.readiness;
   navIcons['learning-hub'] = navIcons.documents;
   navIcons['study-tracker'] = navIcons.roadmap;
+  navIcons['verified-jobs'] = navIcons.opportunities;
+  navIcons['external-opportunities'] = navIcons.opportunities;
+  navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
   const navIcon = id => `<span class="nav-icon">${navIcons[id] || navIcons.dashboard}</span>`;
 
   const state = {
@@ -287,23 +290,23 @@
 
   const navByRole = {
     student: [
-      ['Workspace','dashboard','Dashboard'],['Workspace','opportunities','Opportunities'],['Workspace','applications','Applications'],['Campus','drives','Placement drives'],['Campus','interviews','Interviews'],['Campus','offers','Offers'],['Campus','calendar','Placement calendar'],['Career','readiness','Readiness score'],['Career','roadmap','AI Career Roadmap'],['Career','learning-hub','Learning Hub'],['Career','study-tracker','Study tracker'],['Career','mock-interview','Mock interview coach'],['Career','resume','Resume & AI'],['Career','documents','Document vault'],['Career','assistant','AI placement assistant'],['Updates','announcements','Announcements'],['Updates','notifications','Notifications'],['Safety','incidents','Report an issue'],['Account','approvals','Profile approvals'],['Account','profile','Profile']
+      ['Workspace','dashboard','Dashboard'],['Workspace','opportunities','Opportunities'],['Workspace','verified-jobs','Verified external jobs'],['Workspace','applications','Applications'],['Campus','drives','Placement drives'],['Campus','interviews','Interviews'],['Campus','offers','Offers'],['Campus','calendar','Placement calendar'],['Career','readiness','Readiness score'],['Career','roadmap','AI Career Roadmap'],['Career','learning-hub','Learning Hub'],['Career','study-tracker','Study tracker'],['Career','mock-interview','Mock interview coach'],['Career','resume','Resume & AI'],['Career','documents','Document vault'],['Career','assistant','AI placement assistant'],['Updates','announcements','Announcements'],['Updates','notifications','Notifications'],['Safety','incidents','Report an issue'],['Account','approvals','Profile approvals'],['Account','profile','Profile']
     ],
     recruiter: [
       ['Workspace','dashboard','Dashboard'],['Hiring','jobs','Jobs'],['Hiring','pipeline','Drive pipeline'],['Hiring','candidates','Candidates'],['Hiring','interviews','Interviews'],['Hiring','offers','Offers'],['Trust','verification','Company verification'],['Collaboration','communications','Placement office messages'],['Insights','analytics','Analytics'],['Insights','assistant','AI placement assistant'],['Updates','notifications','Notifications'],['Account','profile','Company profile']
     ],
     institution_admin: [
-      ['Command centre','dashboard','Overview'],['Command centre','attention','Drive Rescue'],['Command centre','analytics2','Placement analytics'],['People','students','Students'],['People','documents','Student documents'],['People','approvals','Profile approvals'],['People','recruiters','Recruiters'],['Access','institution-access-requests','Access requests'],['Trust','verification','Company verification'],['Placements','jobs','Campus jobs'],['Placements','drives','Placement drives'],['Placements','pipeline','Drive pipelines'],['Placements','applications','Applications'],['Placements','interviews','Interviews'],['Placements','offers','Offer management'],['Operations','attendance','QR attendance'],['Operations','calendar','Placement calendar'],['Operations','announcements','Announcements'],['Operations','communications','Recruiter communication'],['Governance','policies','Placement policies'],['Governance','custom-fields','Custom fields'],['Governance','incidents','Incident reports'],['Governance','reports','Reports'],['Updates','notifications','Notifications'],['Governance','audit','Audit log']
+      ['Command centre','dashboard','Overview'],['Command centre','attention','Drive Rescue'],['Command centre','analytics2','Placement analytics'],['People','students','Students'],['People','documents','Student documents'],['People','approvals','Profile approvals'],['People','recruiters','Recruiters'],['Access','institution-access-requests','Access requests'],['Trust','verification','Company verification'],['Placements','external-opportunities','Verified opportunity pool'],['Placements','jobs','Campus jobs'],['Placements','drives','Placement drives'],['Placements','pipeline','Drive pipelines'],['Placements','applications','Applications'],['Placements','interviews','Interviews'],['Placements','offers','Offer management'],['Operations','attendance','QR attendance'],['Operations','calendar','Placement calendar'],['Operations','announcements','Announcements'],['Operations','communications','Recruiter communication'],['Governance','policies','Placement policies'],['Governance','custom-fields','Custom fields'],['Governance','incidents','Incident reports'],['Governance','reports','Reports'],['Updates','notifications','Notifications'],['Governance','audit','Audit log']
     ],
     platform_admin: [
-      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
+      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['Operations','opportunity-review','Opportunity verification'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
     ]
   };
 
   function mountNav() {
     let items = navByRole[state.me.role] || [];
     if (state.me.role === 'student' && state.studentAccess?.student_kind === 'independent') {
-      const allowed = new Set(['dashboard','opportunities','applications','interviews','offers','readiness','roadmap','learning-hub','study-tracker','mock-interview','resume','documents','assistant','notifications','incidents','approvals','profile']);
+      const allowed = new Set(['dashboard','opportunities','verified-jobs','applications','interviews','offers','readiness','roadmap','learning-hub','study-tracker','mock-interview','resume','documents','assistant','notifications','incidents','approvals','profile']);
       items = items.filter(([,id]) => allowed.has(id));
       items = [...items, ['Account','billing','Plan & billing']];
     }
@@ -754,6 +757,12 @@
       state.lastJobs = jobs;
       $('#app-content').insertAdjacentHTML('beforeend',window.PlaceAIOpportunities?.demoCard() || '');
       if(state.opportunityFilters){ $('#job-search').value=state.opportunityFilters.search; $('#job-type-filter').value=state.opportunityFilters.type; filterStudentJobs(); }
+    } else if (view === 'verified-jobs') {
+      setPage('Verified external jobs','Student workspace'); setContextAction();
+      const jobs=await api('/opportunity-intelligence/student');
+      $('#app-content').innerHTML=`${pageHead('Verified external jobs','Fresh roles reviewed by PlaceAI and published by your placement office.')}
+        <div class="note-box"><strong>Zero-fee safety rule</strong><p>Never pay registration, training, security-deposit or application fees. PlaceAI verification reduces risk but cannot guarantee an employer's future conduct; report anything suspicious immediately.</p></div>
+        <div class="verified-opportunity-grid">${jobs.length?jobs.map(verifiedOpportunityCard).join(''):emptyState('VJ','No matching verified jobs','Your placement office has not published a fresh external opportunity matching your degree, branch and study year.')}</div>`;
     } else if (view === 'applications') {
       setPage('Applications','Student workspace');
       const apps = await api('/students/applications');
@@ -785,6 +794,12 @@
   function jobRowStudent(j) {
     const skillHtml=(j.required_skills||[]).length?tags(j.required_skills):'<span class="table-secondary">No skills specified</span>';
     return `<tr><td class="opportunity-role"><span class="table-primary">${esc(j.title)}</span><span class="table-secondary">${esc(j.location || 'Location flexible')}</span></td><td class="opportunity-company"><span class="table-primary normal-weight">${esc(j.company_name || '—')}</span>${j.target_organization_name ? `<span class="table-secondary">Campus · ${esc(j.target_organization_name)}</span>`:''}</td><td class="opportunity-skills">${skillHtml}</td><td class="opportunity-type">${esc(j.job_type || '—')}</td><td class="opportunity-deadline">${fmtDate(j.deadline)}</td><td class="opportunity-action"><div class="row-actions"><button class="row-button" type="button" data-action="view-job" data-id="${esc(j.id)}">View details</button>${state.appliedJobIds?.has(j.id)?`<button class="row-button" type="button" disabled>Applied</button>`:`<button class="row-button primary" data-action="apply-job" data-id="${j.id}">Apply</button>`}</div></td></tr>`;
+  }
+
+  function verifiedOpportunityCard(job){
+    const apply=safeExternalWebUrl(job.apply_url);
+    const match=job.match||{};
+    return `<article class="panel verified-opportunity-card"><div class="verified-opportunity-top"><div><span class="section-kicker">${esc(job.verification_label||'PlaceAI reviewed')}</span><h2>${esc(job.title)}</h2><p class="table-primary normal-weight">${esc(job.company_name)}</p></div><span class="match-score">${Math.round(match.match_score||0)}% match</span></div><div class="opportunity-badges"><span>${esc(job.employment_type||'Opportunity')}</span><span>${esc(job.location||job.work_mode||'Location not stated')}</span><span>${Number(job.freshness_days||0)}d old</span></div><p>${esc(String(job.description||'').slice(0,280))}${String(job.description||'').length>280?'...':''}</p>${(match.matched_skills||[]).length?`<div>${tags(match.matched_skills)}</div>`:''}<dl class="opportunity-schedule"><div><dt>Evidence score</dt><dd>${job.verification_score}/100</dd></div><div><dt>Applicants</dt><dd>${job.applicant_count??'Not disclosed'}</dd></div></dl><p class="table-secondary">${esc(job.verification_disclaimer||'')}</p><div class="row-actions">${apply?`<a class="row-button primary" href="${esc(apply)}" target="_blank" rel="noopener noreferrer">Apply on verified source</a>`:'<button class="row-button" disabled>Application link unavailable</button>'}<button class="row-button danger" data-action="report-external-job" data-id="${esc(job.id)}">Report concern</button></div></article>`;
   }
 
   function filterStudentJobs(){
@@ -850,7 +865,13 @@
 
   async function renderInstitution(view) {
     if(view==='documents')return renderAcademicVault(true);
-    if (view === 'institution-access-requests') {
+    if(view==='external-opportunities'){
+      setPage('Verified opportunity pool','Institution workspace'); setContextAction();
+      const rows=await api('/opportunity-intelligence/institution/pool');
+      $('#app-content').innerHTML=`${pageHead('Verified opportunity pool','Review PlaceAI-approved external jobs before publishing them to eligible students.')}
+        <div class="note-box"><strong>Institution publishing gate</strong><p>Only publish roles suitable for your programmes. Degree, branch and study-year targeting remains enforced before students can see a listing.</p></div>
+        ${rows.length?`<div class="data-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Company</th><th>Freshness</th><th>Verification</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(j=>`<tr><td><span class="table-primary">${esc(j.title)}</span><span class="table-secondary">${esc(j.employment_type||'')}</span></td><td>${esc(j.company_name)}<span class="table-secondary">${esc(j.location||j.work_mode||'')}</span></td><td>${j.freshness_days} days</td><td>${j.verification_score}/100<span class="table-secondary">Risk ${j.risk_score}/100</span></td><td>${statusBadge(j.institution_published?'published':'approved')}</td><td><button class="row-button ${j.institution_published?'danger':'primary'}" data-action="${j.institution_published?'unpublish-external-job':'publish-external-job'}" data-id="${esc(j.id)}">${j.institution_published?'Unpublish':'Publish'}</button></td></tr>`).join('')}</tbody></table></div></div>`:emptyState('VO','No approved external roles','PlaceAI Platform Admin has not approved any current external opportunities.')}`;
+    } else if (view === 'institution-access-requests') {
       setPage('Access requests','Institution access'); setContextAction();
       const rows = await api('/institutions/access-requests');
       const manualStatuses = ['new', 'under_review', 'approved', 'rejected'];
@@ -943,7 +964,13 @@
   }
 
   async function renderPlatform(view) {
-    if (view === 'dashboard') {
+    if(view==='opportunity-review'){
+      setPage('Opportunity verification','Platform control'); setContextAction();
+      const rows=await api('/opportunity-intelligence/admin/queue');
+      $('#app-content').innerHTML=`${pageHead('Opportunity verification','Every external job is screened before institutions can publish it.')}
+        <div class="metric-grid"><article class="metric-card"><small>Needs review</small><strong>${rows.filter(x=>x.review_status==='needs_review').length}</strong><span>Human decision required</span></article><article class="metric-card"><small>Auto rejected</small><strong>${rows.filter(x=>x.review_status==='auto_rejected').length}</strong><span>Hard safety rules blocked these</span></article><article class="metric-card"><small>Approved</small><strong>${rows.filter(x=>x.review_status==='approved').length}</strong><span>Available to institutions</span></article></div>
+        ${rows.length?`<div class="data-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Role / source</th><th>Company</th><th>Freshness</th><th>Risk</th><th>Review</th><th></th></tr></thead><tbody>${rows.map(j=>`<tr><td><span class="table-primary">${esc(j.title)}</span><span class="table-secondary">${esc(j.external_id)}</span></td><td>${esc(j.company_name)}<span class="table-secondary">${esc(j.company_domain||'Domain not confirmed')}</span></td><td>${j.freshness_days} days</td><td><strong>${j.risk_score}/100</strong><span class="table-secondary">Evidence ${j.verification_score}/100</span></td><td>${statusBadge(j.review_status)}</td><td><div class="row-actions">${j.review_status==='needs_review'?`<button class="row-button primary" data-action="approve-external-job" data-id="${esc(j.id)}">Approve</button><button class="row-button danger" data-action="reject-external-job" data-id="${esc(j.id)}">Reject</button>`:'<span class="table-secondary">Decision recorded</span>'}</div></td></tr>`).join('')}</tbody></table></div></div>`:emptyState('RV','Review queue is empty','No external opportunities have been ingested yet.')}`;
+    } else if (view === 'dashboard') {
       setPage('Overview','Platform control'); setContextAction('Add institution','open-org-form');
       const o=await api('/platform/overview');
       $('#app-content').innerHTML = `${pageHead('Platform overview','Tenant and controlled-access operating metrics.','Add institution','open-org-form')}<div class="metric-grid"><article class="metric-card"><small>Institutions</small><strong>${o.organizations}</strong><span>Active platform tenants</span></article><article class="metric-card"><small>Students</small><strong>${o.students}</strong><span>Registered student users</span></article><article class="metric-card"><small>Recruiters</small><strong>${o.recruiters}</strong><span>Controlled recruiter accounts</span></article><article class="metric-card"><small>Active jobs</small><strong>${o.active_jobs}</strong><span>${o.applications} applications recorded</span></article><article class="metric-card"><small>Access requests</small><strong>${o.access_requests}</strong><span>Privileged workspace requests awaiting review</span></article></div>`;
@@ -1151,6 +1178,25 @@
           action.textContent=original;
           throw error;
         }
+      }
+      else if(a==='approve-external-job'||a==='reject-external-job'){
+        const decision=a==='approve-external-job'?'approved':'rejected';
+        const note=window.prompt(`Review note for ${decision} decision (optional)`)||'';
+        await api(`/opportunity-intelligence/admin/${encodeURIComponent(id)}/review`,{method:'PATCH',body:JSON.stringify({decision,note})});
+        toast('Review saved',`Opportunity ${decision}.`);await navigate('opportunity-review');
+      }
+      else if(a==='publish-external-job'){
+        await api(`/opportunity-intelligence/institution/${encodeURIComponent(id)}/publish`,{method:'POST',body:JSON.stringify({eligible_degrees:[],eligible_branches:[],eligible_years:[]})});
+        toast('Opportunity published','Eligible students can now see this external job.');await navigate('external-opportunities');
+      }
+      else if(a==='unpublish-external-job'){
+        await api(`/opportunity-intelligence/institution/${encodeURIComponent(id)}/publish`,{method:'DELETE'});
+        toast('Opportunity unpublished','Students can no longer see this job.');await navigate('external-opportunities');
+      }
+      else if(a==='report-external-job'){
+        const details=window.prompt('What looks unsafe or incorrect?')||'';if(!details)return;
+        await api(`/opportunity-intelligence/student/${encodeURIComponent(id)}/report`,{method:'POST',body:JSON.stringify({reason:'other',details})});
+        toast('Concern reported','PlaceAI will re-check this opportunity.');
       }
       else if(a==='view-applicants')await viewApplicants(id);
       else if(a==='view-candidate')await viewCandidate(id);
