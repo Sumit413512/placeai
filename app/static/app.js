@@ -322,11 +322,12 @@
     $('#workspace-issue-button')?.toggleAttribute('hidden', state.me.role !== 'student');
     let group = '';
     $('#app-nav').innerHTML = items.filter(([,id]) =>
-      id !== 'announcements' && id !== 'notifications' && !(id === 'incidents' && state.me.role === 'student')
+      id !== 'announcements' && id !== 'notifications' && id !== 'profile'
+      && !(id === 'incidents' && state.me.role === 'student')
     ).map(([g,id,label]) => {
       const heading = g !== group ? `<div class="nav-group-label">${esc(g)}</div>` : '';
       group = g;
-      return `${heading}<button data-view="${id}" class="${state.view === id ? 'active' : ''}">${navIcon(id)}<span class="nav-label">${esc(label)}</span></button>`;
+      return `${heading}<button type="button" data-view="${id}" class="${state.view === id ? 'active' : ''}">${navIcon(id)}<span class="nav-label">${esc(label)}</span></button>`;
     }).join('');
   }
 
@@ -580,6 +581,14 @@
     $('#sidebar-user-name').textContent = display;
     $('#sidebar-user-role').textContent = state.me.role.replaceAll('_',' ');
     $('#sidebar-avatar').textContent = initials(display);
+    const accountAvatar = $('#account-avatar');
+    if (accountAvatar) accountAvatar.textContent = initials(display).slice(0,1);
+    const accountAvatarLarge = $('#account-avatar-large');
+    if (accountAvatarLarge) accountAvatarLarge.textContent = initials(display).slice(0,1);
+    const accountName = $('#account-name');
+    if (accountName) accountName.textContent = display;
+    const accountRole = $('#account-role');
+    if (accountRole) accountRole.textContent = state.me.role.replaceAll('_',' ');
     $('#workspace-avatar').textContent = state.me.role === 'institution_admin' ? 'I' : state.me.role === 'recruiter' ? 'R' : state.me.role === 'platform_admin' ? 'P' : 'S';
     $('#workspace-kind').textContent = state.me.role === 'institution_admin' ? 'Institution workspace' : state.me.role === 'recruiter' ? 'Recruiter workspace' : state.me.role === 'platform_admin' ? 'Platform control' : 'Student workspace';
     // Keep the account name once, beside the sign-out action.
@@ -1131,6 +1140,9 @@
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
       await navigate(view.dataset.view);
+      $('#account-drawer')?.classList.add('hidden');
+      $('#account-drawer-backdrop')?.classList.add('hidden');
+      $('.account-trigger')?.setAttribute('aria-expanded','false');
       if (window.matchMedia('(max-width: 760px)').matches) { $('.app-sidebar')?.classList.remove('open'); $('#sidebar-backdrop')?.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
       return;
     }
@@ -1145,6 +1157,18 @@
       else if(a==='close-generic-modal')closeModal();
       else if(a==='toggle-password'){const input=action.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';action.textContent=input.type==='password'?'Show':'Hide';}
       else if(a==='toggle-sidebar'){const sidebar=$('.app-sidebar');const open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);$('#sidebar-backdrop')?.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);}
+      else if(a==='toggle-account-drawer'){
+        const drawer=$('#account-drawer');const open=drawer?.classList.contains('hidden');
+        drawer?.classList.toggle('hidden',!open);$('#account-drawer-backdrop')?.classList.toggle('hidden',!open);
+        action.setAttribute('aria-expanded',open?'true':'false');
+      }
+      else if(a==='close-account-drawer'){$('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');$('.account-trigger')?.setAttribute('aria-expanded','false');}
+      else if(a==='open-account-profile'){
+        $('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');
+        if(state.nav.some(([,view])=>view==='profile')) await navigate('profile');
+        else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
+      }
+      else if(a==='open-privacy-centre')window.open('/static/privacy.html','_blank','noopener');
       else if(a==='logout'){await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
       else if(a==='reload-view')navigate(state.view);
       else if(a==='open-notifications')navigate('notifications');
