@@ -145,6 +145,11 @@ def acceptable_use_page() -> FileResponse:
     return FileResponse(TEMPLATE_DIR / "acceptable-use.html", media_type="text/html")
 
 
+@app.api_route("/ads.txt", methods=["GET", "HEAD"], include_in_schema=False)
+def ads_txt() -> Response:
+    return Response(content="google.com, pub-3766744090640137, DIRECT, f08c47fec0942fa0\n", media_type="text/plain", headers={"Cache-Control": "public, max-age=300"})
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots(request: Request) -> Response:
     body = f"User-agent: *\nAllow: /\nSitemap: {_public_base(request)}/sitemap.xml\n"

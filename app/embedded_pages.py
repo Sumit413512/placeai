@@ -8,6 +8,7 @@ from __future__ import annotations
 INDEX_HTML = '''<!doctype html>
 <html lang="en">
 <head>
+<meta name="google-adsense-account" content="ca-pub-3766744090640137">
 <meta name="google-site-verification" content="fS7ndOdPrIk__qy-nSLlj2SRCOGPcQiPyQvGKWSUdG0">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

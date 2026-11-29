@@ -94,7 +94,7 @@
       ]
     },
     {
-      "source": "/(robots.txt|sitemap.xml|static/release-id.txt)",
+      "source": "/(ads.txt|robots.txt|sitemap.xml|static/release-id.txt)",
       "headers": [
         {
           "key": "Cache-Control",
