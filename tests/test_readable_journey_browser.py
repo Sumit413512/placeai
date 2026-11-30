@@ -19,7 +19,7 @@ def test_hero_message_aligns_with_photo_and_stacks_without_overlap(browser):
             assert abs(copy["y"] - photo["y"]) <= 2, (width, copy, photo)
         else:
             assert photo["y"] >= copy["y"] + copy["height"], (width, copy, photo)
-        assert page.get_by_role("button", name="Sign in to PlaceAI", exact=True).is_visible()
+        assert page.locator(".hero [data-open-get-started]").is_visible()
         if width in (1920, 1440, 390):
             page.screenshot(path=str(output / f"hero-{width}.png"))
     page.close()
@@ -67,14 +67,13 @@ def test_learning_journey_is_readable_responsive_and_links_to_existing_flows(bro
     assert page.url.endswith("#preparation-lab")
     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == 'auto'
     assert page.locator('#preparation-lab').bounding_box()['y'] >= 76
-    sign_in = page.get_by_role('button', name='Sign in to PlaceAI', exact=True)
-    assert sign_in.locator('svg').get_attribute('aria-hidden') == 'true'
-    assert sign_in.bounding_box()['height'] >= 44
-    page.keyboard.press('Tab')
-    sign_in.focus()
-    assert sign_in.evaluate("el=>getComputedStyle(el).outlineStyle") != 'none'
+    get_started = page.locator('.hero [data-open-get-started]')
+    assert get_started.bounding_box()['height'] >= 44
+    get_started.focus()
+    assert get_started.evaluate("el=>getComputedStyle(el).outlineStyle") != 'none'
     page.keyboard.press('Enter')
-    assert page.locator("#auth-overlay").is_visible()
+    page.wait_for_url("**/get-started")
+    assert page.locator("#get-started-view").is_visible()
     from pathlib import Path
     page.locator('[data-action="close-auth"]').click()
     icon = page.locator('.placeai-social-button svg')
