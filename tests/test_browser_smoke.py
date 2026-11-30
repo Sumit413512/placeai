@@ -197,6 +197,7 @@ def test_authenticator_browser_enrollment_signin_and_logout(browser, local_serve
     page.locator('[data-action="toggle-account-drawer"]').click()
     with page.expect_response('**/auth/logout'):
         page.locator('.account-signout').click()
+    page.locator('.hero [data-open-get-started]').wait_for(state='visible')
     page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     form=page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
