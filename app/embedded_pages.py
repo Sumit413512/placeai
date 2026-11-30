@@ -33,7 +33,7 @@ INDEX_HTML = '''<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
 <link rel="stylesheet" href="/static/selected-theme.css?v=20261127-photo-placement1">
-<link rel="stylesheet" href="/static/workspace-topnav.css?v=20261130-theme-a">
+<link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-mobile-stability1">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">

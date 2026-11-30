@@ -9,7 +9,7 @@
     '/static/ui-fixes.css',
     '/static/account-security.css?v=20261123-role-pages1',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261130-leftnav1'
+    '/static/workspace-topnav.css?v=20261201-mobile-stability1'
   ];
   for (const href of styles) {
     if (document.querySelector(`link[href="${href}"]`)) continue;
@@ -30,7 +30,7 @@
     '/static/release-ux-fixes.js',
     '/static/integration-readiness.js',
     '/static/ai-readiness.js',
-    '/static/workspace-experience.js?v=20261123-student-guidance1',
+    '/static/workspace-experience.js?v=20261201-mobile-stability1',
     '/static/legal-links.js?v=20261123-student-guidance1',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
     '/static/app-core.js?v=20261124-workspace-guide1'
