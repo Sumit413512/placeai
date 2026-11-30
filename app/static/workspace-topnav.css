@@ -385,7 +385,7 @@
 #app-shell .metric-card:nth-child(2):before{background:var(--workspace-copper)}
 #app-shell .metric-card:nth-child(3):before{background:var(--workspace-gold)}
 #app-shell .metric-card:nth-child(4):before{background:#8a5a6c}
-#app-shell .metric-card small{color:#74696d!important;font-size:12px!important}
+#app-shell .metric-card small{color:#6c6064!important;font-size:12px!important}
 #app-shell .metric-card strong{color:#2d2327!important;font-size:29px!important}
 #app-shell .metric-card span{font-size:12px!important;line-height:1.45!important}
 #app-shell .panel,
