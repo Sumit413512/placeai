@@ -480,6 +480,7 @@
   #app-shell .command-launch{font-size:0!important}
   #app-shell .account-trigger{min-height:40px;padding:4px!important;border:0!important}
   #app-shell .app-content{padding:24px 15px 52px!important}
+  #app-shell table[data-placeai-responsive="true"]{width:100%!important;min-width:0!important}
   #app-shell .page-head h1{font-size:27px!important}
   #app-shell .page-head p{font-size:14px!important}
 }
