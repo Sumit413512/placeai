@@ -207,6 +207,7 @@ INDEX_HTML = '''<!doctype html>
       <div class="sidebar-brand"><a class="brand brand-light" href="/" aria-label="Return to PlaceAI home" title="PlaceAI home"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><button class="sidebar-close" data-action="toggle-sidebar" aria-label="Close sidebar">×</button></div>
       <div class="workspace-pill"><span class="workspace-avatar" id="workspace-avatar" hidden aria-hidden="true">P</span><div><small id="workspace-kind">Workspace</small><strong id="workspace-name">PlaceAI</strong></div></div>
       <nav id="app-nav" class="app-nav" aria-label="Workspace"></nav>
+      <div class="sidebar-user-state" hidden aria-hidden="true"><span id="sidebar-avatar"></span><span id="sidebar-user-role"></span></div>
     </aside>
     <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" data-action="toggle-sidebar" aria-label="Close navigation"></button>
     <div class="app-content-wrap">
