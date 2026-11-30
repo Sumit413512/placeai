@@ -439,3 +439,46 @@ body.placeai-access-page #auth-overlay.modal-overlay{background:#faf9f7!importan
   #auth-overlay .access-selection-summary-large .text-button{grid-column:2;justify-self:start;margin-top:6px}
   #auth-overlay .access-next-actions{grid-template-columns:1fr}
 }
+
+
+/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_4 — high-specificity collision fixes. */
+#app-shell .command-launch svg.command-launch-icon{
+  color:var(--pa-logo-navy)!important;
+}
+body #auth-overlay form#role-login-form button.button-primary[type="submit"],
+body #auth-overlay form#role-student-signup-form button.button-primary[type="submit"],
+body #auth-overlay form#role-access-request-form button.button-primary[type="submit"],
+body #auth-overlay .button-primary:not(.danger){
+  background:var(--pa-logo-blue-aa)!important;
+  border-color:var(--pa-logo-blue-aa)!important;
+  color:#fff!important;
+  box-shadow:0 8px 20px rgba(0,104,230,.20)!important;
+}
+body #auth-overlay form#role-login-form button.button-primary[type="submit"]:hover,
+body #auth-overlay form#role-student-signup-form button.button-primary[type="submit"]:hover,
+body #auth-overlay form#role-access-request-form button.button-primary[type="submit"]:hover,
+body #auth-overlay .button-primary:not(.danger):hover{
+  background:var(--pa-logo-blue-deep)!important;
+  border-color:var(--pa-logo-blue-deep)!important;
+}
+body #marketing-site footer.placeai-footer{
+  background:#fff!important;
+  color:var(--pa-ink)!important;
+  border-color:var(--pa-line)!important;
+}
+body #marketing-site footer.placeai-footer :is(p,span,small){
+  color:var(--pa-muted)!important;
+}
+body #marketing-site footer.placeai-footer :is(h3,strong,a){
+  color:var(--pa-logo-navy)!important;
+}
+body #marketing-site footer.placeai-footer .placeai-footer-location,
+body #marketing-site footer.placeai-footer .placeai-footer-location strong{
+  color:var(--pa-muted)!important;
+}
+body #marketing-site footer.placeai-footer .placeai-social-button{
+  color:var(--pa-logo-navy)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-line-strong)!important;
+}
+
