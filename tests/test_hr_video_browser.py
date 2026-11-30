@@ -203,9 +203,7 @@ def test_google_sign_in_uses_selected_role_and_email_link_challenge(browser):
                                       "email_link_required":True, "link_challenge":"synthetic-link-challenge-"+"x"*24})
 
     page.route("**/auth/google", login)
-    page.goto(BASE_URL, wait_until="domcontentloaded")
-    page.locator('.hero button[data-open-auth="login"]').click()
-    page.locator('#login-view [data-access-role="institution_admin"]').click()
+    page.goto(BASE_URL + '/sign-in?role=institution_admin', wait_until="domcontentloaded")
     page.get_by_text("Test Google sign-in", exact=True).wait_for(state="visible")
     page.evaluate("async () => { await document.fonts.ready; }")
     # Measure one layout frame: role selection can scroll the dialog and load
