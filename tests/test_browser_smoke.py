@@ -194,9 +194,9 @@ def test_authenticator_browser_enrollment_signin_and_logout(browser, local_serve
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     recovery.get_by_role('button',name='I saved my codes - continue').click()
     page.wait_for_load_state('domcontentloaded')
-    page.locator('.sidebar-trigger').click()
-    page.locator('[data-action=logout]').first.click()
-    page.locator('.hero button[data-open-auth=login]').click()
+    page.locator('[data-action="toggle-account-drawer"]').click()
+    page.locator('.account-signout').click()
+    page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     form=page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
     form.locator('[name=password]').fill(password)
@@ -219,8 +219,7 @@ def test_registration_verification_screen_and_resend_are_usable_on_mobile(browse
     page.route('**/auth/signup',lambda route: route.fulfill(status=202,json={
         'verification_required':True,'message':'If registration can be completed, a verification link will be sent.'}))
     page.route('**/auth/email-verification/resend',lambda route: route.fulfill(status=202,json={'message':'Check your inbox and spam folder.'}))
-    page.goto(BASE_URL + '/sign-in?role=student',wait_until='domcontentloaded')
-    page.locator('#login-view [data-access-switch=create]').click()
+    page.goto(BASE_URL + '/register?role=student',wait_until='domcontentloaded')
     form=page.locator('#role-student-signup-form')
     for name,value in {'full_name':'Audit Student','username':'audit-student','email':'audit@example.com','password':'A varied phrase for audit signup 2026!'}.items():
         form.locator(f'[name={name}]').fill(value)
