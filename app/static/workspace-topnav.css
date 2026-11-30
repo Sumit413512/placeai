@@ -451,8 +451,8 @@
 #app-shell .account-drawer nav span{font-size:14px;font-weight:750}
 #app-shell .account-drawer nav small{font-size:11px;color:#7d6c72}
 #app-shell .account-drawer-note{padding:15px;border:1px solid #ecd9de;border-radius:13px;background:#fbf1f3}
-#app-shell .account-signout{margin-top:auto;min-height:44px;border:1px solid #552437;border-radius:11px;background:#6a3044;color:#fff8ed;font-size:13px;font-weight:750;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
-#app-shell .account-signout:hover{background:#552437;transform:translateY(-1px);box-shadow:0 8px 20px rgba(85,36,55,.18)}
+.account-signout{margin-top:auto;min-height:44px;border:1px solid #552437;border-radius:11px;background:#6a3044;color:#fff8ed;font-size:13px;font-weight:750;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+.account-signout:hover{background:#552437;transform:translateY(-1px);box-shadow:0 8px 20px rgba(85,36,55,.18)}
 
 @media(max-width:1060px) and (min-width:761px){
   #app-shell.app-shell:not(.hidden){grid-template-columns:248px minmax(0,1fr)!important}
