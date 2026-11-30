@@ -374,3 +374,25 @@ a:hover{color:var(--pa-logo-blue-deep)}
 #app-shell .metric-grid .metric-card:nth-child(4n+4){background:var(--pa-blue-75)!important}
 #app-shell .roadmap-phase-stack .check-list li{color:var(--pa-ink)!important}
 
+
+
+/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_3 — canonical legacy token remap. */
+:root{
+  --pa-tone-blush:var(--pa-blue-50)!important;
+  --pa-tone-sand:var(--pa-blue-75)!important;
+  --pa-tone-mauve:var(--pa-blue-100)!important;
+  --pa-tone-stone:#f8fbff!important;
+  --pa-sidebar:#fff!important;
+  --pa-canvas:#fff!important;
+  --pa-surface:#fff!important;
+  --pa-accent:var(--pa-logo-blue-aa)!important;
+  --pa-accent-hover:var(--pa-logo-blue-deep)!important;
+  --pa-border:var(--pa-line)!important;
+  --pa-selected:var(--pa-blue-100)!important;
+}
+#app-shell .status-badge.status-applied{
+  color:var(--pa-logo-blue-deep)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-line-strong)!important;
+}
+

@@ -30,18 +30,18 @@ def test_theme_covers_assessment_and_legal_pages_without_revealing_hidden_panels
             )
             assert (
                 page.locator(".proctor-header strong").evaluate("el => getComputedStyle(el).color")
-                == "rgb(11, 35, 64)"
+                == "rgb(255, 255, 255)"
             )
             assert (
                 page.locator(".assessment-camera-meta span").evaluate("el => getComputedStyle(el).color")
-                == "rgb(11, 35, 64)"
+                == "rgb(255, 255, 255)"
             )
             assert page.locator("#result-panel").is_hidden()
             assert page.locator("#interview-panel").is_hidden()
         else:
             assert (
                 page.locator(".legal-card").evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(11, 35, 64)"
+                == "rgb(255, 255, 255)"
             )
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
