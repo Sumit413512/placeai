@@ -1,4 +1,4 @@
-/* PlaceAI 5.0 - premium left workspace
+/* PlaceAI 5.0 — premium left workspace
    Logged-in product UI only. The public homepage remains unchanged. */
 #app-shell{
   --workspace-ink:#241d20;
@@ -487,7 +487,7 @@
   #app-shell .topbar-context{max-width:125px}
   #app-shell .account-drawer{padding:20px 16px}
 }
-/* PlaceAI Theme A approval - Warm Graphite + Burgundy */
+/* PlaceAI Theme A approval — Warm Graphite + Burgundy */
 #app-shell{
   --workspace-ink:#251f21;
   --workspace-muted:#6f6569;
@@ -548,4 +548,3 @@
 }
 #app-shell .button-primary:hover,
 #app-shell .row-button.primary:hover{background:#552437!important}
-
