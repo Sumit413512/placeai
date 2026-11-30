@@ -217,8 +217,8 @@ def test_google_sign_in_uses_selected_role_and_email_link_challenge(browser):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.wait_for_function("() => googleButtonWidth <= document.querySelector('.google-sign-in').clientWidth")
-        cards = page.locator('#login-view .access-role-card')
-        assert cards.nth(0).bounding_box()["y"] == cards.nth(1).bounding_box()["y"]
+        assert page.locator('#login-view [data-back-to-roles]').is_visible()
+        assert page.locator('#role-login-form').bounding_box()["width"] <= page.locator('#auth-overlay .auth-form-panel').bounding_box()["width"]
     page.get_by_text("Test Google sign-in", exact=True).click()
     page.get_by_role('button',name='Confirm email and sign in',exact=True).wait_for()
     assert calls[-1]["role"] == "institution_admin"
