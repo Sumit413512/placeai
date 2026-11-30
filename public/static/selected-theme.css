@@ -2405,3 +2405,17 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   border-color:var(--pa-line-strong)!important;
 }
 
+
+
+/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_5 — mobile enterprise table containment. */
+@media(max-width:760px){
+  html body #app-shell .data-panel .table-wrap > table.data-table,
+  html body #app-shell .data-panel .enterprise-table-wrap > table.enterprise-table{
+    box-sizing:border-box!important;
+    display:block!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+  }
+}
+

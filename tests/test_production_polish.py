@@ -68,13 +68,15 @@ def test_premium_theme_and_help_are_site_wide_and_mirrored() -> None:
     assert _read("app/static/help.html") == _read("public/static/help.html")
     assert template == _read("public/index.html")
 
-    assert '--font-body: "DM Sans"' in theme
-    assert '--font-display: Manrope' in theme
-    assert "linear-gradient(135deg, #b95832" in theme
-    assert "linear-gradient(180deg, #f7f2e8" in theme
-    final_theme = theme.split("/* Warm enterprise interface pass.", 1)[1]
-    for banned_colour in ("#5b3fd4", "#6648df", "#17142b", "#211a3d"):
+    assert "PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_5" in theme
+    assert "--pa-logo-navy:#001c49" in theme
+    assert "--pa-logo-blue:#0075fb" in theme
+    assert '--font-body:"DM Sans"' in theme
+    assert '--font-display:"Manrope"' in theme
+    final_theme = theme.split("/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1", 1)[1]
+    for banned_colour in ("#5b3fd4", "#6648df", "#17142b", "#211a3d", "#6a3044", "#732b3d"):
         assert banned_colour not in final_theme
+    assert _read("app/static/brand-system.css") == _read("public/static/brand-system.css")
     assert "#app-shell .topbar-actions .help-centre-button" in theme
     assert "display: inline-flex !important" in theme
 
