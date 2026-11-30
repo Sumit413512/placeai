@@ -202,13 +202,13 @@ async def security_headers(request: Request, call_next):
         )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' https://cdn.jsdelivr.net https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; "
+            "script-src 'self' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
             "img-src 'self' data: https:; "
-            "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.google.com; "
+            "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; "
             "media-src 'self' blob:; "
-            "frame-src https://tavus.daily.co https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; "
+            "frame-src https://tavus.daily.co; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
     else:

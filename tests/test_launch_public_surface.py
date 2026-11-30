@@ -44,7 +44,6 @@ def test_adsense_ownership_authorized_seller_and_verification_runtime_are_public
         assert path.read_text(encoding="utf-8").strip() == expected.strip()
     public_surfaces = (
         root / "app/templates/index.html",
-        root / "app/templates/mock-interview.html",
         root / "app/templates/privacy.html",
         root / "app/templates/terms.html",
         root / "app/templates/acceptable-use.html",

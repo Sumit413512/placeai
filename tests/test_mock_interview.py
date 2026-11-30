@@ -374,8 +374,8 @@ def test_mock_assessment_security_headers_are_scoped_to_assessment_only():
     assert "display-capture=(self)" in permissions
     assert "https://cdn.jsdelivr.net" in csp
     assert "https://storage.googleapis.com" in csp
-    assert "frame-src https://tavus.daily.co" in csp
-    assert "https://pagead2.googlesyndication.com" in csp
+    assert "frame-src https://tavus.daily.co;" in csp
+    assert "https://pagead2.googlesyndication.com" not in csp
 
     home = client.get("/")
     home_permissions = home.headers.get("permissions-policy", "")
