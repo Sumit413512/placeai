@@ -1222,3 +1222,78 @@
   #app-shell .button, #app-shell .row-button, #app-shell .metric-card { transition:none; }
   #app-shell .metric-card:hover { transform:none; }
 }
+
+/* Mobile workspace table containment — 2026-12-01.
+   Neutralizes legacy desktop table intrinsic widths after responsive enhancement. */
+@media (max-width:760px) {
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] {
+    box-sizing:border-box!important;
+    display:block!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+    table-layout:fixed!important;
+  }
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] > tbody {
+    box-sizing:border-box!important;
+    display:grid!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] > tbody > tr,
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] > tbody > tr > td {
+    box-sizing:border-box!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+  }
+}
+
+
+/* Mobile responsive tables use normal grid sizing, not the HTML table intrinsic-width algorithm. */
+@media (max-width:760px) {
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    align-content:start!important;
+    contain:inline-size!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+    overflow:visible!important;
+  }
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] > thead {
+    position:absolute!important;
+    inline-size:1px!important;
+    width:1px!important;
+    block-size:1px!important;
+    height:1px!important;
+    overflow:hidden!important;
+    clip:rect(0,0,0,0)!important;
+    white-space:nowrap!important;
+  }
+  html body #app-shell #app-content .table-wrap > table.data-table[data-placeai-responsive="true"] > tbody {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+  }
+}
