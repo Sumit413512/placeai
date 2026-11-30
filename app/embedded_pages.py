@@ -14,7 +14,7 @@ INDEX_HTML = '''<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Learn with video lessons, quizzes and notes, prepare with proctored mock assessments, and manage campus placements in one PlaceAI workspace.">
-  <meta name="theme-color" content="#70273a">
+  <meta name="theme-color" content="#001C49">
   <title>PlaceAI — Campus placement operations</title>
   <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -314,7 +314,7 @@ MOCK_INTERVIEW_HTML = '''<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="PlaceAI Secure Placement Assessment — role-aligned, proctored campus assessment with section controls, integrity monitoring and question-level performance analysis.">
-  <meta name="theme-color" content="#59416f">
+  <meta name="theme-color" content="#001C49">
   <title>PlaceAI — Secure Placement Assessment</title>
   <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">
 <link rel="icon" type="image/svg+xml" href="/static/placeai-icon.svg">
