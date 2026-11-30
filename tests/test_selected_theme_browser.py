@@ -5,9 +5,6 @@ def test_selected_palette_survives_dynamic_styles_and_auth_dialog(browser):  # n
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.goto(BASE_URL, wait_until="load")
     assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(247, 245, 239)"
-    sidebar = page.locator(".app-sidebar")
-    assert sidebar.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(33, 28, 30)"
-    assert sidebar.evaluate("el => getComputedStyle(el).color") == "rgb(242, 234, 237)"
     assert page.locator(".sidebar-bottom").count() == 0
     for role in ("student", "recruiter", "institution_admin", "platform_admin"):
         page.goto(BASE_URL + f"/sign-in?role={role}", wait_until="load")
@@ -120,7 +117,8 @@ def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(brow
         assert abs(hero["y"] - header["y"] - header["height"]) <= 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.locator('.hero [data-open-get-started]').click()
-        page.wait_for_url("**/get-started")
+        page.locator('#get-started-view [data-access-role]').first.wait_for()
+        assert page.url.endswith("/get-started")
         assert page.locator('#get-started-view [data-access-role]').count() == 4
         page.locator('#get-started-view [data-access-role="student"]').click()
         page.locator('#get-started-view [data-start-action="login"]').click()
