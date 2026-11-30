@@ -145,7 +145,7 @@ _DIAGNOSTIC_PATHS = {
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     path = request.url.path
-    account_entry = path in {"/", "/sign-in", "/register"}
+    account_entry = path in {"/", "/get-started", "/sign-in", "/register"}
     # CORS prevents reading a foreign response; it does not stop a plain HTML
     # form from reaching login and setting a victim's refresh cookie.
     foreign_auth_request = False
@@ -243,7 +243,7 @@ async def security_headers(request: Request, call_next):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if path == "/health" or path.startswith("/auth/") or path in {
-        "/", "/sign-in", "/register", "/mock-interview", "/privacy", "/terms", "/acceptable-use"
+        "/", "/get-started", "/sign-in", "/register", "/mock-interview", "/privacy", "/terms", "/acceptable-use"
     }:
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
@@ -470,6 +470,7 @@ async def safe_validation_error(request: Request, exc: RequestValidationError):
 
 @app.get("/sign-in", include_in_schema=False)
 @app.get("/register", include_in_schema=False)
+@app.get("/get-started", include_in_schema=False)
 @app.get("/", include_in_schema=False)
 def root(request: Request):
     """Serve the production workspace shell with the role-aware access layer."""
@@ -607,3 +608,4 @@ def health_check():
     if database != "ok":
         return JSONResponse(status_code=503, content=payload)
     return payload
+
