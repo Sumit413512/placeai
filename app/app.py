@@ -608,4 +608,3 @@ def health_check():
     if database != "ok":
         return JSONResponse(status_code=503, content=payload)
     return payload
-
