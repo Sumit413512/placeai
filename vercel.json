@@ -60,7 +60,7 @@
       ]
     },
     {
-      "source": "/:accountEntry(sign-in|register)?",
+      "source": "/:accountEntry(get-started|sign-in|register)?",
       "headers": [
         {
           "key": "Cache-Control",
@@ -145,3 +145,4 @@
     }
   }
 }
+
