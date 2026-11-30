@@ -32,15 +32,31 @@ def test_static_crawler_documents_match_backend_routes():
             assert canonical_client.get("/" + name).text == (public / name).read_text(encoding="utf-8")
 
 
-def test_adsense_ownership_and_authorized_seller_are_public_without_ad_runtime():
+def test_adsense_ownership_authorized_seller_and_verification_runtime_are_public():
     from pathlib import Path
     from render_proxy import app as gateway_app
 
     expected = "google.com, pub-3766744090640137, DIRECT, f08c47fec0942fa0\n"
     meta = '<meta name="google-adsense-account" content="ca-pub-3766744090640137">'
+    script = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3766744090640137" crossorigin="anonymous"></script>'
     root = Path(__file__).resolve().parents[1]
     for path in (root / "ads.txt", root / "public" / "ads.txt"):
         assert path.read_text(encoding="utf-8").strip() == expected.strip()
+    public_surfaces = (
+        root / "app/templates/index.html",
+        root / "app/templates/privacy.html",
+        root / "app/templates/terms.html",
+        root / "app/templates/acceptable-use.html",
+        root / "app/templates/404.html",
+        root / "app/static/about.html",
+        root / "app/static/contact.html",
+        root / "app/static/help.html",
+        root / "app/static/pricing.html",
+        root / "app/static/refund-cancellation.html",
+        root / "app/static/service-delivery.html",
+    )
+    for surface in public_surfaces:
+        assert surface.read_text(encoding="utf-8").count(script) == 1
     for application in (app, gateway_app):
         test_client = TestClient(application)
         response = test_client.get("/ads.txt")
@@ -50,4 +66,5 @@ def test_adsense_ownership_and_authorized_seller_are_public_without_ad_runtime()
         assert test_client.head("/ads.txt").status_code == 200
         homepage = test_client.get("/")
         assert homepage.text.count(meta) == 1
-        assert "pagead2.googlesyndication.com" not in homepage.text
+        assert homepage.text.count(script) == 1
+        assert "https://pagead2.googlesyndication.com" in homepage.headers["content-security-policy"]
