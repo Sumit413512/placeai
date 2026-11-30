@@ -12,10 +12,7 @@ def test_selected_palette_survives_dynamic_styles_and_auth_dialog(browser):  # n
         assert page.locator('#role-login-form input[name="role"]').input_value() == role
         submit = page.locator('#role-login-form button[type="submit"]')
         page.mouse.move(0, 0)
-        page.wait_for_function(
-            "() => getComputedStyle(document.querySelector('#role-login-form button[type=submit]')).backgroundImage.includes('linear-gradient')"
-        )
-        assert "linear-gradient" in submit.evaluate("el => getComputedStyle(el).backgroundImage")
+        assert submit.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(106, 48, 68)"
         assert submit.evaluate("el => getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
@@ -118,7 +115,7 @@ def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(brow
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.locator('.hero [data-open-get-started]').click()
         page.locator('#get-started-view [data-access-role]').first.wait_for()
-        assert page.url.endswith("/get-started")
+        assert page.url.endswith("/get-started?role=choose")
         assert page.locator('#get-started-view [data-access-role]').count() == 4
         page.locator('#get-started-view [data-access-role="student"]').click()
         page.locator('#get-started-view [data-start-action="login"]').click()
