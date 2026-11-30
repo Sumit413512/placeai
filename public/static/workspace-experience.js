@@ -132,24 +132,51 @@
     setMoreButtonLabel(button, expanded);
   }
 
+  function applyResponsiveTableSizing(table) {
+    if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
+    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    const props = ['display','width','max-width','min-width','inline-size','max-inline-size','min-inline-size','table-layout'];
+    if (!mobile) {
+      for (const prop of props) table.style.removeProperty(prop);
+      return;
+    }
+    table.style.setProperty('display', 'block', 'important');
+    table.style.setProperty('width', '100%', 'important');
+    table.style.setProperty('max-width', '100%', 'important');
+    table.style.setProperty('min-width', '0', 'important');
+    table.style.setProperty('inline-size', '100%', 'important');
+    table.style.setProperty('max-inline-size', '100%', 'important');
+    table.style.setProperty('min-inline-size', '0', 'important');
+    table.style.setProperty('table-layout', 'fixed', 'important');
+  }
+
+  function refreshResponsiveTableSizing(root = document) {
+    const tables = [];
+    if (root instanceof HTMLTableElement && root.dataset.placeaiResponsive === 'true') tables.push(root);
+    root.querySelectorAll?.('table[data-placeai-responsive="true"]').forEach(table => tables.push(table));
+    for (const table of tables) applyResponsiveTableSizing(table);
+  }
+
   function decorateTables(root = document) {
     const tables = [];
     if (root instanceof HTMLTableElement) tables.push(root);
     root.querySelectorAll?.('.data-table').forEach(table => tables.push(table));
 
     for (const table of tables) {
-      if (table.dataset.placeaiTableEnhanced === '1') continue;
       const headers = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
       if (!headers.length) continue;
 
-      table.dataset.placeaiResponsive = 'true';
-      table.querySelectorAll('tbody tr').forEach(row => {
-        [...row.children].forEach((cell, index) => {
-          if (!(cell instanceof HTMLTableCellElement)) return;
-          cell.dataset.label = headers[index] || 'Details';
+      if (table.dataset.placeaiTableEnhanced !== '1') {
+        table.dataset.placeaiResponsive = 'true';
+        table.querySelectorAll('tbody tr').forEach(row => {
+          [...row.children].forEach((cell, index) => {
+            if (!(cell instanceof HTMLTableCellElement)) return;
+            cell.dataset.label = headers[index] || 'Details';
+          });
         });
-      });
-      table.dataset.placeaiTableEnhanced = '1';
+        table.dataset.placeaiTableEnhanced = '1';
+      }
+      applyResponsiveTableSizing(table);
     }
   }
 
@@ -295,6 +322,16 @@
     });
 
     observer.observe(document.body, {childList: true, subtree: true});
+
+    let resizeScheduled = false;
+    window.addEventListener('resize', () => {
+      if (resizeScheduled) return;
+      resizeScheduled = true;
+      requestAnimationFrame(() => {
+        resizeScheduled = false;
+        refreshResponsiveTableSizing(document);
+      });
+    }, {passive: true});
 
     document.addEventListener('click', event => {
       const moreButton = event.target.closest?.('[data-action="toggle-placeai-nav-more"]');
