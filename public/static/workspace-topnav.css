@@ -311,7 +311,7 @@
 }
 #app-shell .account-trigger{display:flex;align-items:center;gap:9px;padding:5px 10px 5px 6px}
 #app-shell .account-trigger>span:first-child,
-#app-shell .account-avatar-large{
+.account-avatar-large{
   display:grid;
   place-items:center;
   border-radius:50%;
@@ -422,8 +422,8 @@
   border-color:#a36a7b!important;
   box-shadow:0 0 0 3px rgba(104,45,66,.1)!important;
 }
-#app-shell .account-drawer-backdrop{position:fixed;inset:0;z-index:390;border:0;background:rgba(35,25,28,.34);backdrop-filter:blur(3px)}
-#app-shell .account-drawer{
+.account-drawer-backdrop{position:fixed;inset:0;z-index:390;border:0;background:rgba(35,25,28,.34);backdrop-filter:blur(3px)}
+.account-drawer{
   position:fixed;
   z-index:400;
   top:0;
@@ -440,17 +440,17 @@
   animation:paDrawerIn .2s ease-out;
 }
 @keyframes paDrawerIn{from{opacity:.5;transform:translateX(22px)}to{opacity:1;transform:none}}
-#app-shell .account-drawer header{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--workspace-line)}
-#app-shell .account-avatar-large{width:52px;height:52px;font-size:20px}
-#app-shell .account-drawer header strong,#app-shell .account-drawer header span{display:block}
-#app-shell .account-drawer header strong{font-size:16px;color:var(--workspace-ink)}
-#app-shell .account-drawer header span{margin-top:2px;color:#786970;font-size:12px;text-transform:capitalize}
-#app-shell .account-drawer nav{display:grid;gap:7px}
-#app-shell .account-drawer nav button,#app-shell .account-drawer nav a{display:grid;gap:2px;width:100%;padding:13px 14px;border:1px solid #ece2e4;border-radius:12px;background:#fff;text-align:left;color:var(--workspace-ink);transition:background .18s ease,border-color .18s ease,transform .18s ease}
-#app-shell .account-drawer nav button:hover,#app-shell .account-drawer nav a:hover{background:#fcf2f4;border-color:#e3c4cc;transform:translateX(2px)}
-#app-shell .account-drawer nav span{font-size:14px;font-weight:750}
-#app-shell .account-drawer nav small{font-size:11px;color:#7d6c72}
-#app-shell .account-drawer-note{padding:15px;border:1px solid #ecd9de;border-radius:13px;background:#fbf1f3}
+.account-drawer header{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--workspace-line)}
+.account-avatar-large{width:52px;height:52px;font-size:20px}
+.account-drawer header strong,.account-drawer header span{display:block}
+.account-drawer header strong{font-size:16px;color:var(--workspace-ink)}
+.account-drawer header span{margin-top:2px;color:#786970;font-size:12px;text-transform:capitalize}
+.account-drawer nav{display:grid;gap:7px}
+.account-drawer nav button,.account-drawer nav a{display:grid;gap:2px;width:100%;padding:13px 14px;border:1px solid #ece2e4;border-radius:12px;background:#fff;text-align:left;color:var(--workspace-ink);transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.account-drawer nav button:hover,.account-drawer nav a:hover{background:#fcf2f4;border-color:#e3c4cc;transform:translateX(2px)}
+.account-drawer nav span{font-size:14px;font-weight:750}
+.account-drawer nav small{font-size:11px;color:#7d6c72}
+.account-drawer-note{padding:15px;border:1px solid #ecd9de;border-radius:13px;background:#fbf1f3}
 .account-signout{margin-top:auto;min-height:44px;border:1px solid #552437;border-radius:11px;background:#6a3044;color:#fff8ed;font-size:13px;font-weight:750;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
 .account-signout:hover{background:#552437;transform:translateY(-1px);box-shadow:0 8px 20px rgba(85,36,55,.18)}
 
@@ -487,7 +487,7 @@
 @media(max-width:520px){
   #app-shell .help-centre-button{display:none!important}
   #app-shell .topbar-context{max-width:125px}
-  #app-shell .account-drawer{padding:20px 16px}
+  .account-drawer{padding:20px 16px}
 }
 /* PlaceAI Theme A approval — Warm Graphite + Burgundy */
 #app-shell{
