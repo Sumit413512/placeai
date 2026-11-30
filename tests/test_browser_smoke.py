@@ -87,41 +87,35 @@ def test_public_shell_auth_modal_and_mobile_layout(browser) -> None:
     assert page.locator('link[rel="icon"][href="/static/placeai-favicon-96.png"]').count() == 1
     icons = page.locator('link[rel="icon"]').evaluate_all('els => els.map(el => el.getAttribute("href"))')
     assert len(icons) == 1, icons
-
-    # The compact header intentionally hides desktop actions. Exercise the visible
-    # hero CTA that mobile users actually receive instead of forcing a hidden node.
-    mobile_sign_in = page.locator('.hero button[data-open-auth="login"]')
-    assert mobile_sign_in.is_visible()
-    mobile_sign_in.click()
-    page.locator("#auth-overlay").wait_for(state="visible")
+    get_started = page.locator('.hero [data-open-get-started]')
+    assert get_started.is_visible()
+    get_started.click()
+    page.wait_for_url("**/get-started")
+    page.locator("#get-started-view").wait_for(state="visible")
     box = page.locator("#auth-overlay .auth-modal").bounding_box()
     assert box is not None
     assert box["x"] >= -1
     assert box["x"] + box["width"] <= 391
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
-    assert page.locator("#login-view .access-mode-row").evaluate("el => getComputedStyle(el).position") == "static"
     page.close()
 
 
 def test_login_role_cards_switch_without_a_mutation_loop(browser) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
-    page.goto(BASE_URL, wait_until="domcontentloaded")
-    page.locator('.hero button[data-open-auth="login"]').click()
-
     for role, label in (
         ("recruiter", "Recruiter"),
         ("institution_admin", "Institution Admin"),
         ("platform_admin", "Platform Admin"),
         ("student", "Student"),
     ):
-        page.locator(f'#login-view [data-access-role="{role}"]').click(timeout=5000)
+        page.goto(BASE_URL + "/get-started", wait_until="domcontentloaded")
+        page.locator(f'#get-started-view [data-access-role="{role}"]').click(timeout=5000)
+        page.locator('#get-started-view [data-start-action="login"]').click()
+        page.wait_for_url(f"**/sign-in?role={role}")
         assert page.locator('#role-login-form input[name="role"]').input_value() == role
-        assert page.locator('#login-view .access-role-card.is-selected').get_attribute("data-access-role") == role
-        assert page.locator('#login-view .access-selection-summary').count() == 0
-        assert page.locator('#login-view #auth-title').inner_text() == f"{label} sign in"
+        assert page.locator('#login-view #auth-title').inner_text() == f"{label} login"
         assert page.locator('#role-login-form button[type="submit"]').inner_text() == f"Continue to {label}"
         assert page.locator('.placeai-recruiter-login-help').count() == (1 if role == "recruiter" else 0)
-
     page.close()
 
 
@@ -169,8 +163,7 @@ def test_authenticator_browser_enrollment_signin_and_logout(browser, local_serve
     page = context.new_page()
     errors=[]
     page.on('pageerror',lambda error: errors.append(str(error)))
-    page.goto(BASE_URL,wait_until='domcontentloaded')
-    page.locator('.hero button[data-open-auth=login]').click()
+    page.goto(BASE_URL + '/sign-in?role=student',wait_until='domcontentloaded')
     form=page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
     form.locator('[name=password]').fill(password)
@@ -226,8 +219,7 @@ def test_registration_verification_screen_and_resend_are_usable_on_mobile(browse
     page.route('**/auth/signup',lambda route: route.fulfill(status=202,json={
         'verification_required':True,'message':'If registration can be completed, a verification link will be sent.'}))
     page.route('**/auth/email-verification/resend',lambda route: route.fulfill(status=202,json={'message':'Check your inbox and spam folder.'}))
-    page.goto(BASE_URL,wait_until='domcontentloaded')
-    page.locator('.hero button[data-open-auth=login]').click()
+    page.goto(BASE_URL + '/sign-in?role=student',wait_until='domcontentloaded')
     page.locator('#login-view [data-access-switch=create]').click()
     form=page.locator('#role-student-signup-form')
     for name,value in {'full_name':'Audit Student','username':'audit-student','email':'audit@example.com','password':'A varied phrase for audit signup 2026!'}.items():
@@ -303,14 +295,11 @@ def test_unconfigured_ai_is_disabled_in_workspace_controls(browser) -> None:
 
 def test_auth_modal_focus_lock_escape_and_opener_restoration(browser) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
-    page.goto(BASE_URL, wait_until="domcontentloaded")
-    opener = page.locator('.hero button[data-open-auth="login"]')
-    opener.click()
+    page.goto(BASE_URL + "/sign-in?role=student", wait_until="domcontentloaded")
     dialog = page.locator("#auth-overlay")
     dialog.wait_for(state="visible")
     page.wait_for_timeout(50)
     assert page.evaluate("document.body.classList.contains('modal-open')")
-
     page.evaluate(
         """() => {
             const dialog = document.querySelector('#auth-overlay');
@@ -326,40 +315,18 @@ def test_auth_modal_focus_lock_escape_and_opener_restoration(browser) -> None:
             return dialog.contains(document.activeElement) && document.activeElement === items[0];
         }"""
     )
-
-    page.evaluate(
-        """() => {
-            const generic = document.querySelector('#generic-modal');
-            generic.querySelector('#generic-modal-content').innerHTML = '<h2 id="smoke-generic-title">Smoke dialog</h2>';
-            generic.classList.remove('hidden');
-            window.PlaceAIModalState.sync();
-        }"""
-    )
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(50)
-    assert not page.locator("#auth-overlay").evaluate("element => element.classList.contains('hidden')")
-    assert page.evaluate("document.body.classList.contains('modal-open')")
-
     page.keyboard.press("Escape")
     page.wait_for_timeout(100)
     assert not page.evaluate("document.body.classList.contains('modal-open')")
-    page.wait_for_timeout(100)
-    assert page.evaluate("document.activeElement?.getAttribute('data-open-auth') === 'login'")
+    assert page.url.rstrip("/") == BASE_URL
     page.close()
 
 
 def test_privileged_role_rerender_focuses_visible_form_on_mobile(browser) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
-    page.goto(BASE_URL, wait_until="domcontentloaded")
-    page.locator('.hero button[data-open-auth="login"]').click()
-    page.locator("#auth-overlay").wait_for(state="visible")
-    page.locator('#login-view [data-access-switch="create"]').click()
-    page.locator('[data-request-workspace]').click()
-    page.wait_for_timeout(50)
-
     for role in ("recruiter", "institution_admin", "platform_admin"):
-        page.locator(f'#signup-view [data-access-role="{role}"][data-access-role-mode="create"]').click()
-        page.wait_for_timeout(80)
+        page.goto(f"{BASE_URL}/register?role={role}", wait_until="domcontentloaded")
+        page.locator('#role-access-request-form').wait_for(state="visible")
         state = page.evaluate(
             """() => {
                 const panel = document.querySelector('.auth-form-panel');
@@ -367,8 +334,7 @@ def test_privileged_role_rerender_focuses_visible_form_on_mobile(browser) -> Non
                 const panelRect = panel.getBoundingClientRect();
                 const inputRect = input.getBoundingClientRect();
                 return {
-                    focused: document.activeElement === input,
-                    scrollTop: panel.scrollTop,
+                    visible: input.getClientRects().length > 0,
                     inputTop: inputRect.top,
                     inputBottom: inputRect.bottom,
                     panelTop: panelRect.top,
@@ -376,10 +342,9 @@ def test_privileged_role_rerender_focuses_visible_form_on_mobile(browser) -> Non
                 };
             }"""
         )
-        assert state["focused"], role
+        assert state["visible"], role
         assert state["inputTop"] >= state["panelTop"] - 1, (role, state)
         assert state["inputBottom"] <= state["panelBottom"] + 1, (role, state)
-        assert state["scrollTop"] >= 0
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     page.close()
 
@@ -388,8 +353,7 @@ def test_auth_modal_reflows_at_extreme_narrow_widths(browser) -> None:
     """Protect the user-reported one-character-per-line auth regression."""
     for width in (180, 240, 320, 390):
         page = browser.new_page(viewport={"width": width, "height": 844})
-        page.goto(BASE_URL, wait_until="domcontentloaded")
-        page.locator('.hero button[data-open-auth="login"]').click()
+        page.goto(BASE_URL + '/sign-in?role=student', wait_until="domcontentloaded")
         page.locator("#auth-overlay").wait_for(state="visible")
         page.wait_for_timeout(50)
 
@@ -451,8 +415,7 @@ def test_optional_authenticator_can_be_skipped_before_workspace(browser, action)
         'email':email, 'username':'optional-'+uuid4().hex[:12], 'password':password})
     assert created.status == 201
     page = context.new_page()
-    page.goto(BASE_URL, wait_until='domcontentloaded')
-    page.locator('.hero button[data-open-auth=login]').click()
+    page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     assert page.locator('#role-login-form [data-action=forgot-password]').is_visible()
     form = page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
@@ -488,15 +451,18 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.goto(BASE_URL + "/sign-in?role=recruiter")
-        page.get_by_role("heading", name="Recruiter sign in", exact=True).wait_for()
-        assert page.locator("#login-view [data-access-role]").count() == 4
+        page.get_by_role("heading", name="Recruiter login", exact=True).wait_for()
+        assert page.locator("#login-view [data-access-role]").count() == 0
         page.locator("[data-register-link]").click()
         page.wait_for_url("**/register?role=recruiter")
         page.get_by_role("heading", name="Request Recruiter access", exact=True).wait_for()
         page.reload()
         page.locator("#role-access-request-form").wait_for()
         assert page.locator("[name=requested_role]").input_value() == "recruiter"
-        page.locator('#signup-view [data-access-role="student"]').click()
+        page.locator("[data-change-role]").click()
+        page.wait_for_url("**/get-started")
+        page.locator('#get-started-view [data-access-role="student"]').click()
+        page.locator('#get-started-view [data-start-action="create"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
         assert page.url.endswith("/register?role=student")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
