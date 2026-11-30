@@ -60,8 +60,8 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     logout = page.locator('.account-signout')
     logout_box = logout.bounding_box()
     assert logout.is_visible()
-    assert logout.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(106, 48, 68)'
-    assert logout.evaluate('el => getComputedStyle(el).color') == 'rgb(255, 248, 237)'
+    assert logout.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(255, 255, 255)'
+    assert logout.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 28, 73)'
     assert logout_box['height'] >= 44
     assert logout.evaluate('el => parseFloat(getComputedStyle(el).borderTopWidth)') >= 1
     page.locator('[data-action="close-account-drawer"]').last.click()

@@ -2300,3 +2300,43 @@ a:hover{color:var(--pa-logo-blue-deep)}
   background:linear-gradient(180deg,var(--pa-logo-blue),var(--pa-logo-navy))!important;
 }
 
+
+
+/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_2 — tonal surfaces + readability contracts. */
+#marketing-site :is(.placeai-footer,.site-footer){
+  background:#fff!important;
+  color:var(--pa-ink)!important;
+  border-top:1px solid var(--pa-line)!important;
+  border-color:var(--pa-line)!important;
+}
+#marketing-site :is(.placeai-footer,.site-footer) :is(h3,strong,a){
+  color:var(--pa-logo-navy)!important;
+}
+#marketing-site :is(.placeai-footer,.site-footer) :is(p,span,small){
+  color:var(--pa-muted)!important;
+}
+#marketing-site .placeai-footer .placeai-social-button{
+  background:var(--pa-blue-50)!important;
+  color:var(--pa-logo-navy)!important;
+  border-color:var(--pa-line)!important;
+}
+#marketing-site .placeai-footer .placeai-social-button:hover{
+  background:var(--pa-blue-100)!important;
+}
+#marketing-site .placeai-footer-bottom{border-top-color:var(--pa-line)!important}
+#marketing-site :is(.placeai-footer,.site-footer) a:focus-visible{
+  outline:3px solid rgba(0,117,251,.28)!important;
+}
+#marketing-site .journey-grid .journey-card:nth-child(1){background:#fff!important}
+#marketing-site .journey-grid .journey-card:nth-child(2){background:var(--pa-blue-50)!important}
+#marketing-site .journey-grid .journey-card:nth-child(3){background:var(--pa-blue-100)!important}
+#marketing-site .journey-card .journey-symbol{
+  color:var(--pa-logo-blue-deep)!important;
+  background:var(--pa-blue-100)!important;
+}
+#app-shell .metric-grid .metric-card:nth-child(4n+1){background:#fff!important}
+#app-shell .metric-grid .metric-card:nth-child(4n+2){background:var(--pa-blue-50)!important}
+#app-shell .metric-grid .metric-card:nth-child(4n+3){background:var(--pa-blue-100)!important}
+#app-shell .metric-grid .metric-card:nth-child(4n+4){background:var(--pa-blue-75)!important}
+#app-shell .roadmap-phase-stack .check-list li{color:var(--pa-ink)!important}
+

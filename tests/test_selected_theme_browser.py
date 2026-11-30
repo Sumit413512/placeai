@@ -4,7 +4,7 @@ from test_browser_smoke import BASE_URL, browser, local_server  # noqa: F401
 def test_selected_palette_survives_dynamic_styles_and_auth_dialog(browser):  # noqa: F811
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.goto(BASE_URL, wait_until="load")
-    assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(247, 245, 239)"
+    assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(255, 255, 255)"
     assert page.locator(".sidebar-bottom").count() == 0
     for role in ("student", "recruiter", "institution_admin", "platform_admin"):
         page.goto(BASE_URL + f"/sign-in?role={role}", wait_until="load")
@@ -12,7 +12,7 @@ def test_selected_palette_survives_dynamic_styles_and_auth_dialog(browser):  # n
         assert page.locator('#role-login-form input[name="role"]').input_value() == role
         submit = page.locator('#role-login-form button[type="submit"]')
         page.mouse.move(0, 0)
-        assert submit.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(106, 48, 68)"
+        assert submit.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(0, 104, 230)"
         assert submit.evaluate("el => getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
@@ -22,26 +22,26 @@ def test_theme_covers_assessment_and_legal_pages_without_revealing_hidden_panels
     page = browser.new_page(viewport={"width": 390, "height": 844})
     for path in ("/privacy", "/terms", "/acceptable-use", "/static/contact.html", "/mock-interview?preview=1"):
         page.goto(BASE_URL + path, wait_until="load")
-        assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(247, 245, 239)"
+        assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(255, 255, 255)"
         if path.startswith("/mock-interview"):
             assert (
                 page.locator(".assessment-sidebar").evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(241, 238, 229)"
+                == "rgb(255, 255, 255)"
             )
             assert (
                 page.locator(".proctor-header strong").evaluate("el => getComputedStyle(el).color")
-                == "rgb(255, 253, 248)"
+                == "rgb(11, 35, 64)"
             )
             assert (
                 page.locator(".assessment-camera-meta span").evaluate("el => getComputedStyle(el).color")
-                == "rgb(255, 253, 248)"
+                == "rgb(11, 35, 64)"
             )
             assert page.locator("#result-panel").is_hidden()
             assert page.locator("#interview-panel").is_hidden()
         else:
             assert (
                 page.locator(".legal-card").evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(255, 253, 248)"
+                == "rgb(11, 35, 64)"
             )
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
@@ -70,12 +70,12 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
         footer = page.locator("#marketing-site .placeai-footer")
         footer.wait_for(state="visible")
         footer_bg = footer.evaluate("el => getComputedStyle(el).backgroundColor")
-        assert footer_bg == "rgb(52, 56, 50)"
+        assert footer_bg == "rgb(255, 255, 255)"
         for label in footer.locator("p, h3, a").all():
             if label.is_visible():
                 colour = label.evaluate("el => getComputedStyle(el).color")
                 assert _contrast(colour, footer_bg) >= 4.5
-        assert page.locator(".hero h1 span").evaluate("el => getComputedStyle(el).color") == "rgb(48, 43, 50)"
+        assert page.locator(".hero h1 span").evaluate("el => getComputedStyle(el).color") == "rgb(0, 104, 230)"
         cards = page.locator(".journey-card")
         backgrounds = cards.evaluate_all("els => els.map(el => getComputedStyle(el).backgroundColor)")
         assert len(set(backgrounds)) == 3
