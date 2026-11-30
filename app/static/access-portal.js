@@ -81,7 +81,7 @@
     area.className = 'google-sign-in';
     area.setAttribute('aria-live', 'polite');
     view.querySelector('.access-login-methods').append(area);
-    area.textContent = 'Loading Google sign-in.';
+    area.textContent = 'Loading Google sign-in…';
     try {
       const config = await getGoogleConfiguration();
       if (!area.isConnected) return;
@@ -106,7 +106,7 @@
         signingIn = true;
         const errorArea = $(signup ? '#role-create-error' : '#role-login-error', view);
         if (errorArea) errorArea.textContent = '';
-        feedback.textContent = 'Finishing Google sign-in.';
+        feedback.textContent = 'Finishing Google sign-in…';
         try {
           const session = await requestJson('/auth/google', {method:'POST', body:JSON.stringify({credential, role, ...proof})});
           if (session.email_link_required) {
@@ -253,7 +253,7 @@
   function controlledAccessForm(roleKey) {
     const role = roles[roleKey];
     const organizationRequired = roleKey !== 'platform_admin';
-    return `<div class="access-selection-summary"><span class="access-role-dot" aria-hidden="true"></span><div><b>${role.label}</b><span>${role.access}</span></div></div><form id="role-access-request-form" class="form-stack"><input type="hidden" name="requested_role" value="${roleKey}"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Work email<input type="email" name="work_email" autocomplete="email" required placeholder="you@organization.com"></label></div><label>Organization ${organizationRequired ? '' : '<span class="optional">optional</span>'}<input name="organization_name" ${organizationRequired ? 'required' : ''} maxlength="250" placeholder="Institution or company"></label><label>Phone <span class="optional">optional</span><input name="phone" maxlength="40" placeholder="+91 ."></label><label>Access context <span class="optional">optional</span><textarea name="message" rows="4" maxlength="3000" placeholder="Describe your role and why you need this workspace."></textarea></label><label class="hidden" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Submit ${role.label} access request</button></form><div class="access-security-note"><strong>No automatic privileged account creation.</strong> Your request is stored in the production database for review. Access is activated only after authorized provisioning.</div>`;
+    return `<div class="access-selection-summary"><span class="access-role-dot" aria-hidden="true"></span><div><b>${role.label}</b><span>${role.access}</span></div></div><form id="role-access-request-form" class="form-stack"><input type="hidden" name="requested_role" value="${roleKey}"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Work email<input type="email" name="work_email" autocomplete="email" required placeholder="you@organization.com"></label></div><label>Organization ${organizationRequired ? '' : '<span class="optional">optional</span>'}<input name="organization_name" ${organizationRequired ? 'required' : ''} maxlength="250" placeholder="Institution or company"></label><label>Phone <span class="optional">optional</span><input name="phone" maxlength="40" placeholder="+91 …"></label><label>Access context <span class="optional">optional</span><textarea name="message" rows="4" maxlength="3000" placeholder="Describe your role and why you need this workspace."></textarea></label><label class="hidden" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Submit ${role.label} access request</button></form><div class="access-security-note"><strong>No automatic privileged account creation.</strong> Your request is stored in the production database for review. Access is activated only after authorized provisioning.</div>`;
   }
 
   function renderCreate() {
@@ -385,7 +385,7 @@
     if (!button) return;
     if (!button.dataset.originalLabel) button.dataset.originalLabel = button.textContent;
     button.disabled = busy;
-    button.textContent = busy ? 'Please wait.' : button.dataset.originalLabel;
+    button.textContent = busy ? 'Please wait…' : button.dataset.originalLabel;
   }
 
   async function loginSubmit(form) {
@@ -448,7 +448,7 @@
       const result = await requestJson('/public/access-requests', {method: 'POST', body: JSON.stringify(body)});
       const view = $('#signup-view');
       if (view) {
-        view.innerHTML = `${modeTabs('create')}<div class="access-request-success" tabindex="-1"><div class="success-mark">�</div><span class="section-kicker">Request received</span><h2 id="auth-access-success-title">Your ${roles[body.requested_role]?.label || 'account'} access request is recorded.</h2><p>${esc(result.message || 'An authorized administrator will review the request before any account is provisioned.')}</p><button type="button" class="button button-primary button-full" data-access-switch="login">Return to sign in</button></div>`;
+        view.innerHTML = `${modeTabs('create')}<div class="access-request-success" tabindex="-1"><div class="success-mark">✓</div><span class="section-kicker">Request received</span><h2 id="auth-access-success-title">Your ${roles[body.requested_role]?.label || 'account'} access request is recorded.</h2><p>${esc(result.message || 'An authorized administrator will review the request before any account is provisioned.')}</p><button type="button" class="button button-primary button-full" data-access-switch="login">Return to sign in</button></div>`;
         $('#auth-overlay')?.setAttribute('aria-labelledby', 'auth-access-success-title');
         const panel = $('.auth-form-panel');
         if (panel) panel.scrollTop = 0;
@@ -586,4 +586,3 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
   else init();
 })();
-
