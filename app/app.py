@@ -491,7 +491,7 @@ def root(request: Request):
         '<script src="/static/release-ux-fixes.js" defer></script>\n'
         '<script src="/static/integration-readiness.js" defer></script>\n'
         '<script src="/static/ai-readiness.js" defer></script>\n'
-        '<script src="/static/workspace-experience.js?v=20261123-student-guidance1" defer></script>\n'
+        '<script src="/static/workspace-experience.js?v=20261201-mobile-stability1" defer></script>\n'
         '<script src="/static/career-roadmap.js?v=20261123-student-guidance1" defer></script>\n'
         '<script src="/static/legal-links.js?v=20261123-student-guidance1" defer></script>\n'
     )

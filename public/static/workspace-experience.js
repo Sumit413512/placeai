@@ -143,6 +143,13 @@
       if (!headers.length) continue;
 
       table.dataset.placeaiResponsive = 'true';
+      // Neutralize legacy desktop table minimum widths at the element level.
+      // The responsive card layout can then follow the viewport after a resize,
+      // even when a later stylesheet still carries the old 680px desktop rule.
+      table.style.setProperty('width', '100%', 'important');
+      table.style.setProperty('max-width', '100%', 'important');
+      table.style.setProperty('min-width', '0', 'important');
+      table.style.setProperty('box-sizing', 'border-box', 'important');
       table.querySelectorAll('tbody tr').forEach(row => {
         [...row.children].forEach((cell, index) => {
           if (!(cell instanceof HTMLTableCellElement)) return;

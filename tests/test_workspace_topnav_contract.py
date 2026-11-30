@@ -12,11 +12,19 @@ def test_premium_left_workspace_assets_and_account_drawer_are_mirrored():
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
     public_index = (ROOT / "public/index.html").read_text(encoding="utf-8")
     bootstrap = (ROOT / "public/static/app.js").read_text(encoding="utf-8")
+    workspace_js = (ROOT / "app/static/workspace-experience.js").read_text(encoding="utf-8")
+    public_workspace_js = (ROOT / "public/static/workspace-experience.js").read_text(encoding="utf-8")
 
     assert app_css == public_css
     assert app_js == public_core
     assert template == public_index
-    assert "workspace-topnav.css?v=20261130-leftnav1" in bootstrap
+    assert "workspace-topnav.css?v=20261201-mobile-stability1" in bootstrap
+    assert "workspace-experience.js?v=20261201-mobile-stability1" in bootstrap
+    assert workspace_js == public_workspace_js
+    assert "table.style.setProperty('min-width', '0', 'important')" in workspace_js
+    assert "Mobile stability: keep the account menu" in app_css
+    assert "animation:none!important" in app_css
+    assert "position:sticky" in app_css
     assert 'aria-label="Return to PlaceAI home"' in template
     assert "--workspace-sidebar:#211c1e" in app_css
     assert "background:#6a3044!important" in app_css
