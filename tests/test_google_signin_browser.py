@@ -134,10 +134,10 @@ def test_google_first_signup_returning_signin_refresh_and_logout(google_server):
         page.on("pageerror",lambda error: errors.append(str(error)))
         page.goto(URL,wait_until="load")
         assert page.evaluate("window.__googleInitializations || 0") == 0
-        page.locator('.hero [data-open-auth=login]').click()
+        page.goto(URL + '/sign-in?role=student', wait_until='load')
         page.get_by_role("button",name="Continue with Google",exact=True).wait_for()
         page.locator('[data-action=close-auth]').click()
-        page.locator('.hero [data-open-auth=login]').click()
+        page.goto(URL + '/sign-in?role=student', wait_until='load')
         assert page.evaluate("window.__googleInitializations") == 1
         # A real signature failure must remain visible; no reload or empty login.
         page.evaluate("window.__invalidGoogle=true")
@@ -147,7 +147,7 @@ def test_google_first_signup_returning_signin_refresh_and_logout(google_server):
         with sqlite3.connect(database) as db:
             assert db.execute('select count(*) from users').fetchone()[0] == int(kind != 'new')
         page.evaluate("window.__invalidGoogle=false")
-        page.locator('#login-view [data-access-switch=create]').click()
+        page.goto(URL + '/register?role=student', wait_until='load')
         expect(page.locator('#auth-create-title')).to_have_text('Create your student account')
         # Google is independent of the email/password form and its constraints.
         page.locator('#role-student-signup-form [name=password]').fill('weak')
@@ -192,9 +192,9 @@ def test_google_first_signup_returning_signin_refresh_and_logout(google_server):
         page.set_viewport_size({"width":390,"height":844})
         page.locator('.sidebar-trigger').click()
         page.locator('[data-action=logout]').first.click()
-        page.locator('.hero [data-open-auth=login]').wait_for(state="visible")
+        page.locator('.hero [data-open-get-started]').wait_for(state="visible")
         assert not any(c['name']=='placeai_refresh' for c in context.cookies())
-        page.locator('.hero [data-open-auth=login]').click()
+        page.goto(URL + '/sign-in?role=student', wait_until='load')
         # Password login failures also remain visible without navigation.
         form = page.locator('#role-login-form')
         form.locator('[name=email]').fill(email)
