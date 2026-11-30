@@ -1,4 +1,4 @@
-/* PlaceAI 5.0 — premium left workspace
+/* PlaceAI 5.0 - premium left workspace
    Logged-in product UI only. The public homepage remains unchanged. */
 #app-shell{
   --workspace-ink:#241d20;
@@ -487,3 +487,65 @@
   #app-shell .topbar-context{max-width:125px}
   #app-shell .account-drawer{padding:20px 16px}
 }
+/* PlaceAI Theme A approval - Warm Graphite + Burgundy */
+#app-shell{
+  --workspace-ink:#251f21;
+  --workspace-muted:#6f6569;
+  --workspace-sidebar:#211c1e;
+  --workspace-sidebar-2:#211c1e;
+  --workspace-plum:#6a3044;
+  --workspace-plum-deep:#552437;
+  --workspace-copper:#d18a68;
+  --workspace-ivory:#faf9f7;
+  --workspace-line:#e6dfe1;
+}
+#app-shell .app-sidebar{
+  background:#211c1e!important;
+  box-shadow:10px 0 32px rgba(33,28,30,.10)!important;
+}
+#app-shell .sidebar-brand .brand-mark{
+  background:#6a3044!important;
+  box-shadow:none!important;
+}
+#app-shell .workspace-pill{
+  border-color:rgba(255,255,255,.13)!important;
+  background:#2a2326!important;
+}
+#app-shell .workspace-pill small{color:#cdbfc4!important}
+#app-shell .nav-group-label{color:#d6cbd0!important}
+#app-shell .app-nav>button[data-view],
+#app-shell .nav-menu-panel button{
+  color:#f2eaed!important;
+  background:transparent!important;
+}
+#app-shell .app-nav>button[data-view]:hover,
+#app-shell .nav-menu-panel button:hover{
+  color:#fff!important;
+  background:#332a2e!important;
+  border-color:#46383e!important;
+}
+#app-shell .app-nav>button[data-view].active,
+#app-shell .nav-menu-panel button.active{
+  color:#fff!important;
+  background:#6a3044!important;
+  border-color:#82445a!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18)!important;
+}
+#app-shell .app-nav>button[data-view].active .nav-icon,
+#app-shell .nav-menu-panel button.active .nav-icon{
+  color:#fff!important;
+  background:rgba(255,255,255,.10)!important;
+  border-color:rgba(255,255,255,.18)!important;
+}
+#app-shell .nav-icon{color:#d18a68!important;background:rgba(209,138,104,.09)!important}
+#app-shell .nav-label{color:inherit!important}
+#app-shell .app-content-wrap,
+#app-shell .app-content{background:#faf9f7!important}
+#app-shell .button-primary,
+#app-shell .row-button.primary{
+  border-color:#552437!important;
+  background:#6a3044!important;
+}
+#app-shell .button-primary:hover,
+#app-shell .row-button.primary:hover{background:#552437!important}
+
