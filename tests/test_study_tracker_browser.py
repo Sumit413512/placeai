@@ -27,8 +27,7 @@ def test_real_student_can_track_read_delete_restore_and_resume_notes(browser,loc
         db.add_all([book,roadmap]);db.commit();book_id=book.id
     page=browser.new_page(viewport={'width':1440,'height':1000})
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
-    page.goto(BASE_URL,wait_until='load')
-    page.locator('.hero [data-open-auth="login"]').click()
+    page.goto(BASE_URL + '/sign-in?role=student',wait_until='load')
     page.locator('#role-login-form input[name=email]').fill(email)
     page.locator('#role-login-form input[name=password]').fill(password)
     with page.expect_response(lambda r:'/auth/login-role' in r.url) as login:
