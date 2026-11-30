@@ -135,12 +135,12 @@
   function applyResponsiveTableSizing(table) {
     if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
     const mobile = window.matchMedia('(max-width: 760px)').matches;
-    const props = ['display','width','max-width','min-width','inline-size','max-inline-size','min-inline-size','table-layout'];
+    const props = ['display','width','max-width','min-width','inline-size','max-inline-size','min-inline-size','table-layout','grid-template-columns','contain'];
     if (!mobile) {
       for (const prop of props) table.style.removeProperty(prop);
       return;
     }
-    table.style.setProperty('display', 'block', 'important');
+    table.style.setProperty('display', 'grid', 'important');
     table.style.setProperty('width', '100%', 'important');
     table.style.setProperty('max-width', '100%', 'important');
     table.style.setProperty('min-width', '0', 'important');
@@ -148,6 +148,8 @@
     table.style.setProperty('max-inline-size', '100%', 'important');
     table.style.setProperty('min-inline-size', '0', 'important');
     table.style.setProperty('table-layout', 'fixed', 'important');
+    table.style.setProperty('grid-template-columns', 'minmax(0,1fr)', 'important');
+    table.style.setProperty('contain', 'inline-size', 'important');
   }
 
   function refreshResponsiveTableSizing(root = document) {
