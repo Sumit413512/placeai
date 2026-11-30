@@ -91,7 +91,7 @@ def test_public_shell_auth_modal_and_mobile_layout(browser) -> None:
     assert get_started.is_visible()
     get_started.click()
     page.locator("#get-started-view").wait_for(state="visible")
-    assert page.url.endswith("/get-started")
+    assert page.url.endswith("/get-started?role=choose")
     box = page.locator("#auth-overlay .auth-modal").bounding_box()
     assert box is not None
     assert box["x"] >= -1
@@ -459,9 +459,9 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.reload()
         page.locator("#role-access-request-form").wait_for()
         assert page.locator("[name=requested_role]").input_value() == "recruiter"
-        page.locator("[data-back-to-roles]").click()
+        page.locator("#signup-view [data-back-to-roles]").click()
         page.locator('#get-started-view [data-access-role="student"]').wait_for()
-        assert page.url.endswith("/get-started")
+        assert page.url.endswith("/get-started?role=choose")
         page.locator('#get-started-view [data-access-role="student"]').click()
         page.locator('#get-started-view [data-start-action="create"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
