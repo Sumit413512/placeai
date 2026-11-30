@@ -55,13 +55,16 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     assert page.locator('#workspace-name').is_hidden()
     assert page.locator('#sidebar-user-role').is_hidden()
     assert page.locator('#workspace-avatar').is_hidden()
-    logout = page.get_by_role('button', name='Sign out', exact=True)
+    assert page.locator('.sidebar-bottom').count() == 0
+    page.locator('[data-action="toggle-account-drawer"]').click()
+    logout = page.locator('.account-signout')
     logout_box = logout.bounding_box()
-    assert page.locator('.sidebar-bottom').get_by_role('button', name='Sign out', exact=True).is_visible()
-    assert logout.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(97, 39, 55)'
+    assert logout.is_visible()
+    assert logout.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(106, 48, 68)'
     assert logout.evaluate('el => getComputedStyle(el).color') == 'rgb(255, 248, 237)'
     assert logout_box['height'] >= 44
     assert logout.evaluate('el => parseFloat(getComputedStyle(el).borderTopWidth)') >= 1
+    page.locator('[data-action="close-account-drawer"]').last.click()
     assert page.locator('.workspace-role-chip').count() == 0
     if role != 'institution_admin':
         assert page.locator('#page-eyebrow').is_hidden()
@@ -127,7 +130,8 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
         assert page.locator('.workspace-role-chip').count() == 0
         assert page.locator('#learning-hub input[name="topic"]').is_visible()
     assert page.locator('.account-security-button, [data-auth-protection]').count() == 0
-    sign_out = page.locator('[data-action="logout"]').first
+    page.locator('[data-action="toggle-account-drawer"]').click()
+    sign_out = page.locator('.account-signout')
     page.keyboard.press('Tab')
     sign_out.focus()
     assert sign_out.evaluate('el => getComputedStyle(el).outlineStyle') != 'none'

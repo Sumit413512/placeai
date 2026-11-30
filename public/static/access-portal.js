@@ -31,8 +31,9 @@
 
   const roleOrder = ['student', 'recruiter', 'institution_admin', 'platform_admin'];
   let loginRole = 'student';
-  const accessPages = {login: '/sign-in', create: '/register'};
+  const accessPages = {start: '/get-started', login: '/sign-in', create: '/register'};
   let returnTo = '/';
+  let startRole = '';
   let createRole = 'student';
   let googleLibrary;
   let googleConfiguration;
@@ -199,11 +200,23 @@
     return `<div class="access-mode-row" role="tablist" aria-label="Account access"><button type="button" role="tab" aria-selected="${active === 'login'}" class="${active === 'login' ? 'is-active' : ''}" data-access-switch="login">Sign in</button><button type="button" role="tab" aria-selected="${active === 'create'}" class="${active === 'create' ? 'is-active' : ''}" data-access-switch="create">Sign up</button></div>`;
   }
 
+  function selectionSummary(roleKey) {
+    const role = roles[roleKey];
+    return `<div class="access-selection-summary access-selection-summary-large"><span class="access-role-dot" aria-hidden="true"></span><div><b>${role.label}</b><span>${role.description}</span></div><button type="button" class="text-button" data-back-to-roles>Change role</button></div>`;
+  }
+
+  function renderGetStarted() {
+    const view = $('#get-started-view');
+    if (!view) return;
+    const actions = startRole ? `<div class="access-next-step"><span class="section-kicker">Selected workspace</span><h3>${roles[startRole].label}</h3><p>Choose how you want to continue.</p><div class="access-next-actions"><button type="button" class="button button-primary" data-start-action="login">Login</button><button type="button" class="button button-secondary" data-start-action="create">Register now</button></div></div>` : `<div class="access-role-prompt">Select your role to see the correct login and registration options.</div>`;
+    view.innerHTML = `<span class="section-kicker">Get started</span><h2 id="auth-start-title">Choose your PlaceAI role</h2><p class="form-intro">Each role opens a focused workspace with the correct permissions and information.</p>${roleCards(startRole, 'start')}${actions}`;
+  }
+
   function renderLogin() {
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `${roleCards(loginRole, 'login')}${modeTabs('login')}<h2 id="auth-title">${role.label} sign in</h2><p class="form-intro">Continue with Google or use your email and password.</p><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form><p class="access-new-account">New to PlaceAI? <button type="button" class="text-button" data-register-link>${loginRole === 'student' ? 'Create an account' : 'Request workspace access'}</button></p>`;
+    view.innerHTML = `${selectionSummary(loginRole)}<span class="section-kicker">Secure access</span><h2 id="auth-title">${role.label} login</h2><p class="form-intro">Continue with Google or use your email and password.</p><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form><p class="access-new-account">New to PlaceAI? <button type="button" class="text-button" data-register-link>${loginRole === 'student' ? 'Create an account' : 'Request workspace access'}</button></p>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -252,7 +265,7 @@
     const intro = student ? 'Create an account with Google or your email address.' : 'College, recruiter and platform access is reviewed before activation.';
     const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or sign up with email</div>' : '';
     const requestLink = student ? '<p class="form-intro">Need a college or recruiter workspace? <button type="button" class="text-button" data-request-workspace>Request access</button></p>' : '';
-    view.innerHTML = `${roleCards(createRole, 'create')}${modeTabs('create')}<h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${methods}${form}${requestLink}`;
+    view.innerHTML = `${selectionSummary(createRole)}<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${methods}${form}${requestLink}`;
     if (student && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -303,18 +316,23 @@
     }
     const role = new URLSearchParams(location.search).get('role');
     loginRole = createRole = Object.hasOwn(roles, role) ? role : 'student';
+    if (mode === 'start') startRole = Object.hasOwn(roles, role) ? role : '';
     showView(mode);
   }
 
   function showView(name, opener = null) {
     const overlay = $('#auth-overlay');
     if (!overlay) return;
-    writeAccessPage(name, name === 'login' ? loginRole : createRole);
+    const selectedRole = name === 'start' ? startRole : (name === 'login' ? loginRole : createRole);
+    writeAccessPage(name, selectedRole || 'choose');
     window.PlaceAIModalState?.rememberOpener?.('auth', opener || document.activeElement);
     overlay.classList.remove('hidden');
-    overlay.setAttribute('aria-labelledby', name === 'create' ? 'auth-create-title' : 'auth-title');
-    ['login-view', 'signup-view', 'reset-view'].forEach(id => $("#" + id)?.classList.add('hidden'));
-    if (name === 'create') {
+    overlay.setAttribute('aria-labelledby', name === 'start' ? 'auth-start-title' : (name === 'create' ? 'auth-create-title' : 'auth-title'));
+    ['get-started-view', 'login-view', 'signup-view', 'reset-view'].forEach(id => $("#" + id)?.classList.add('hidden'));
+    if (name === 'start') {
+      renderGetStarted();
+      $('#get-started-view')?.classList.remove('hidden');
+    } else if (name === 'create') {
       renderCreate();
       $('#signup-view')?.classList.remove('hidden');
     } else if (name === 'reset') {
@@ -323,14 +341,15 @@
       renderLogin();
       $('#login-view')?.classList.remove('hidden');
     }
-    if (name === 'create' || name === 'login') {
+    if (name === 'start' || name === 'create' || name === 'login') {
       const panel = $('.auth-form-panel');
       if (panel) panel.scrollTop = 0;
     }
     const modalState = window.PlaceAIModalState;
     if (modalState?.sync) modalState.sync();
     else document.body.classList.add('modal-open');
-    if (name === 'login') focusVisibleForm('role-login-form');
+    if (name === 'start') $('#get-started-view [data-access-role]')?.focus({preventScroll:true});
+    else if (name === 'login') focusVisibleForm('role-login-form');
     else if (name === 'create') focusVisibleForm(createRole === 'student' ? 'role-student-signup-form' : 'role-access-request-form');
     else modalState?.focusAuth?.();
   }
@@ -448,6 +467,14 @@
   }
 
   document.addEventListener('click', event => {
+    const getStarted = event.target.closest('[data-open-get-started]');
+    if (getStarted) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      startRole = '';
+      showView('start', getStarted);
+      return;
+    }
     const loginOpen = event.target.closest('[data-open-auth="login"]');
     if (loginOpen) {
       event.preventDefault();
@@ -472,6 +499,22 @@
       showView(switcher.dataset.accessSwitch === 'login' ? 'login' : 'create', switcher);
       return;
     }
+    const backToRoles = event.target.closest('[data-back-to-roles]');
+    if (backToRoles) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      startRole = '';
+      showView('start', backToRoles);
+      return;
+    }
+    const startAction = event.target.closest('[data-start-action]');
+    if (startAction && startRole) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      loginRole = createRole = startRole;
+      showView(startAction.dataset.startAction === 'login' ? 'login' : 'create', startAction);
+      return;
+    }
     const workspaceRequest = event.target.closest('[data-request-workspace]');
     if (workspaceRequest) {
       event.preventDefault(); event.stopImmediatePropagation();
@@ -481,7 +524,12 @@
     if (roleButton) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (roleButton.dataset.accessRoleMode === 'login') {
+      if (roleButton.dataset.accessRoleMode === 'start') {
+        startRole = roleButton.dataset.accessRole;
+        writeAccessPage('start', startRole);
+        renderGetStarted();
+        $('#get-started-view [data-start-action="login"]')?.focus({preventScroll:true});
+      } else if (roleButton.dataset.accessRoleMode === 'login') {
         updateLoginRole(roleButton.dataset.accessRole);
       } else {
         createRole = roleButton.dataset.accessRole;
@@ -516,10 +564,7 @@
   const observer = new MutationObserver(() => relabelPlatformNavigation());
 
   function init() {
-    const signIn = $('#marketing-site .site-header [data-open-auth="login"]');
-    if (signIn) {
-      signIn.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h11m-4-4 4 4-4 4"/></svg>');
-    }
+    renderGetStarted();
     renderLogin();
     renderCreate();
     const overlay = $('#auth-overlay');

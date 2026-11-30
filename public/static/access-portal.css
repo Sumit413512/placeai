@@ -393,3 +393,49 @@ body.placeai-access-page #auth-overlay .auth-modal { box-shadow: 0 12px 38px rgb
 @media (min-width: 1180px) {
   #auth-overlay .access-login-roles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Approved access journey and Theme A palette. */
+#auth-overlay{
+  --pa-blue:#6a3044;
+  --pa-blue-dark:#552437;
+  --pa-navy:#211c1e;
+  --pa-ink:#251f21;
+  --pa-muted:#6f6569;
+  --pa-line:#e6dfe1;
+  --pa-soft:#faf9f7;
+}
+#auth-overlay .auth-brand-panel{background:#211c1e!important}
+#auth-overlay .auth-panel-kicker{color:#d18a68!important}
+#auth-overlay .auth-brand-panel p{color:#d8cdd1!important}
+#auth-overlay .auth-proof span{color:#cfc3c7!important}
+#auth-overlay .access-role-card{border-color:#e6dfe1!important;color:#251f21!important}
+#auth-overlay .access-role-card:hover{border-color:#b98b9a!important;background:#fdf9fa!important}
+#auth-overlay .access-role-card.is-selected{
+  border-color:#6a3044!important;
+  background:#fbf3f5!important;
+  box-shadow:inset 0 -3px #6a3044!important;
+}
+#auth-overlay .access-role-card strong{color:#251f21!important}
+#auth-overlay .access-role-card span{color:#6f6569!important}
+#auth-overlay .access-role-card em{color:#765c65!important}
+#auth-overlay .access-role-dot{background:#6a3044!important}
+#auth-overlay .text-button{color:#6a3044!important}
+#auth-overlay .button-primary{background:#6a3044!important;border-color:#552437!important;color:#fff!important}
+#auth-overlay .button-primary:hover{background:#552437!important}
+#auth-overlay .form-stack input:focus,
+#auth-overlay .form-stack textarea:focus,
+#auth-overlay .form-stack select:focus{border-color:#8d586a!important;box-shadow:0 0 0 3px rgba(106,48,68,.12)!important}
+#auth-overlay .access-selection-summary-large{grid-template-columns:10px minmax(0,1fr) auto;margin-bottom:22px!important}
+#auth-overlay .access-selection-summary-large .text-button{align-self:center;white-space:nowrap}
+#auth-overlay .access-next-step{margin-top:18px;padding:18px;border:1px solid #e6dfe1;border-radius:12px;background:#faf9f7}
+#auth-overlay .access-next-step h3{margin:7px 0 4px;color:#251f21;font:750 20px/1.2 Manrope,DM Sans,sans-serif}
+#auth-overlay .access-next-step p{margin:0 0 15px;color:#6f6569;font-size:13px}
+#auth-overlay .access-next-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#auth-overlay .access-next-actions .button{min-height:44px}
+#auth-overlay .access-role-prompt{margin-top:18px;padding:15px;border:1px dashed #cdbfc4;border-radius:10px;color:#6f6569;background:#faf9f7;font-size:13px;text-align:center}
+body.placeai-access-page #auth-overlay.modal-overlay{background:#faf9f7!important}
+@media(max-width:760px){
+  #auth-overlay .access-selection-summary-large{grid-template-columns:10px minmax(0,1fr)}
+  #auth-overlay .access-selection-summary-large .text-button{grid-column:2;justify-self:start;margin-top:6px}
+  #auth-overlay .access-next-actions{grid-template-columns:1fr}
+}

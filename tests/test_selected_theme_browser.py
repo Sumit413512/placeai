@@ -5,26 +5,14 @@ def test_selected_palette_survives_dynamic_styles_and_auth_dialog(browser):  # n
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.goto(BASE_URL, wait_until="load")
     assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(247, 245, 239)"
-    sidebar = page.locator(".app-sidebar")
-    assert "linear-gradient" in sidebar.evaluate("el => getComputedStyle(el).backgroundImage")
-    assert sidebar.evaluate("el => getComputedStyle(el).color") == "rgb(43, 48, 42)"
-    assert (
-        page.locator(".sidebar-bottom").evaluate("el => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
-    )
-    sign_in = page.locator('.hero button[data-open-auth="login"]')
-    sign_in.click()
-    assert page.locator("#auth-overlay").is_visible()
-    assert "linear-gradient" in page.locator("#auth-overlay .auth-brand-panel").evaluate(
-        "el => getComputedStyle(el).backgroundImage")
+    assert page.locator(".sidebar-bottom").count() == 0
     for role in ("student", "recruiter", "institution_admin", "platform_admin"):
-        page.locator(f'#login-view [data-access-role="{role}"]').click()
+        page.goto(BASE_URL + f"/sign-in?role={role}", wait_until="load")
+        assert page.locator("#auth-overlay").is_visible()
         assert page.locator('#role-login-form input[name="role"]').input_value() == role
         submit = page.locator('#role-login-form button[type="submit"]')
         page.mouse.move(0, 0)
-        page.wait_for_function(
-            "() => getComputedStyle(document.querySelector('#role-login-form button[type=submit]')).backgroundImage.includes('linear-gradient')"
-        )
-        assert "linear-gradient" in submit.evaluate("el => getComputedStyle(el).backgroundImage")
+        assert submit.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(106, 48, 68)"
         assert submit.evaluate("el => getComputedStyle(el).color") == "rgb(255, 255, 255)"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
@@ -94,7 +82,7 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
         for card, background in zip(cards.all(), backgrounds):
             colour = card.locator("p").evaluate("el => getComputedStyle(el).color")
             assert _contrast(colour, background) >= 4.5
-        primary = page.locator('.hero button[data-open-auth="login"]')
+        primary = page.locator('.hero [data-open-get-started]')
         colours = primary.evaluate("el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]")
         assert _contrast(*colours) >= 4.5
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -114,7 +102,7 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
     page.close()
 
 
-def test_homepage_header_leads_directly_to_hero_and_sign_in_keeps_roles(browser):
+def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(browser):
     page = browser.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1', 'declined')")
     for width in (1440, 390):
@@ -125,7 +113,11 @@ def test_homepage_header_leads_directly_to_hero_and_sign_in_keeps_roles(browser)
         hero = page.locator("#marketing-site .home-hero-surface").bounding_box()
         assert abs(hero["y"] - header["y"] - header["height"]) <= 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        page.locator('.hero button[data-open-auth="login"]').click()
-        assert page.locator('#login-view [data-access-role]').count() == 4
+        page.locator('.hero [data-open-get-started]').click()
+        page.locator('#get-started-view [data-access-role]').first.wait_for()
+        assert page.url.endswith("/get-started?role=choose")
+        assert page.locator('#get-started-view [data-access-role]').count() == 4
+        page.locator('#get-started-view [data-access-role="student"]').click()
+        page.locator('#get-started-view [data-start-action="login"]').click()
         assert page.url.endswith("/sign-in?role=student")
     page.close()

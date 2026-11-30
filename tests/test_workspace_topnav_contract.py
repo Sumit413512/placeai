@@ -18,11 +18,14 @@ def test_premium_left_workspace_assets_and_account_drawer_are_mirrored():
     assert template == public_index
     assert "workspace-topnav.css?v=20261130-leftnav1" in bootstrap
     assert 'aria-label="Return to PlaceAI home"' in template
-    assert "--workspace-sidebar:#201a1d" in app_css
+    assert "--workspace-sidebar:#211c1e" in app_css
+    assert "background:#6a3044!important" in app_css
     assert "grid-template-columns:286px minmax(0,1fr)!important" in app_css
     assert "font-size:14px!important" in app_css
     assert "width:46px!important" in app_css
     assert 'id="account-drawer"' in template
+    assert 'class="sidebar-signout"' not in template
+    assert 'class="account-signout"' in template
     assert 'id="account-avatar"' in template
     assert "id !== 'profile'" in app_js
     assert "open-account-profile" in app_js
@@ -32,7 +35,10 @@ def test_premium_left_workspace_assets_and_account_drawer_are_mirrored():
 
 def test_registration_remains_role_first_and_minimal():
     access_js = (ROOT / "app/static/access-portal.js").read_text(encoding="utf-8")
-    assert "roleCards(createRole, 'create')" in access_js
+    assert "roleCards(startRole, 'start')" in access_js
+    assert "Choose your PlaceAI role" in access_js
+    assert 'data-start-action="login"' in access_js
+    assert 'data-start-action="create"' in access_js
     assert "studentSignupForm" in access_js
     assert "controlledAccessForm" in access_js
     assert "No automatic privileged account creation." in access_js

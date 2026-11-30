@@ -311,7 +311,7 @@
 }
 #app-shell .account-trigger{display:flex;align-items:center;gap:9px;padding:5px 10px 5px 6px}
 #app-shell .account-trigger>span:first-child,
-#app-shell .account-avatar-large{
+.account-avatar-large{
   display:grid;
   place-items:center;
   border-radius:50%;
@@ -385,7 +385,7 @@
 #app-shell .metric-card:nth-child(2):before{background:var(--workspace-copper)}
 #app-shell .metric-card:nth-child(3):before{background:var(--workspace-gold)}
 #app-shell .metric-card:nth-child(4):before{background:#8a5a6c}
-#app-shell .metric-card small{color:#74696d!important;font-size:12px!important}
+#app-shell .metric-card small{color:#6c6064!important;font-size:12px!important}
 #app-shell .metric-card strong{color:#2d2327!important;font-size:29px!important}
 #app-shell .metric-card span{font-size:12px!important;line-height:1.45!important}
 #app-shell .panel,
@@ -422,8 +422,8 @@
   border-color:#a36a7b!important;
   box-shadow:0 0 0 3px rgba(104,45,66,.1)!important;
 }
-#app-shell .account-drawer-backdrop{position:fixed;inset:0;z-index:390;border:0;background:rgba(35,25,28,.34);backdrop-filter:blur(3px)}
-#app-shell .account-drawer{
+.account-drawer-backdrop{position:fixed;inset:0;z-index:390;border:0;background:rgba(35,25,28,.34);backdrop-filter:blur(3px)}
+.account-drawer{
   position:fixed;
   z-index:400;
   top:0;
@@ -440,18 +440,19 @@
   animation:paDrawerIn .2s ease-out;
 }
 @keyframes paDrawerIn{from{opacity:.5;transform:translateX(22px)}to{opacity:1;transform:none}}
-#app-shell .account-drawer header{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--workspace-line)}
-#app-shell .account-avatar-large{width:52px;height:52px;font-size:20px}
-#app-shell .account-drawer header strong,#app-shell .account-drawer header span{display:block}
-#app-shell .account-drawer header strong{font-size:16px;color:var(--workspace-ink)}
-#app-shell .account-drawer header span{margin-top:2px;color:#786970;font-size:12px;text-transform:capitalize}
-#app-shell .account-drawer nav{display:grid;gap:7px}
-#app-shell .account-drawer nav button,#app-shell .account-drawer nav a{display:grid;gap:2px;width:100%;padding:13px 14px;border:1px solid #ece2e4;border-radius:12px;background:#fff;text-align:left;color:var(--workspace-ink);transition:background .18s ease,border-color .18s ease,transform .18s ease}
-#app-shell .account-drawer nav button:hover,#app-shell .account-drawer nav a:hover{background:#fcf2f4;border-color:#e3c4cc;transform:translateX(2px)}
-#app-shell .account-drawer nav span{font-size:14px;font-weight:750}
-#app-shell .account-drawer nav small{font-size:11px;color:#7d6c72}
-#app-shell .account-drawer-note{padding:15px;border:1px solid #ecd9de;border-radius:13px;background:#fbf1f3}
-#app-shell .account-signout{margin-top:auto;min-height:44px;border:1px solid #d8bbc2;border-radius:11px;background:#fff;color:var(--workspace-plum-deep);font-size:13px;font-weight:750}
+.account-drawer header{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--workspace-line)}
+.account-avatar-large{width:52px;height:52px;font-size:20px}
+.account-drawer header strong,.account-drawer header span{display:block}
+.account-drawer header strong{font-size:16px;color:var(--workspace-ink)}
+.account-drawer header span{margin-top:2px;color:#786970;font-size:12px;text-transform:capitalize}
+.account-drawer nav{display:grid;gap:7px}
+.account-drawer nav button,.account-drawer nav a{display:grid;gap:2px;width:100%;padding:13px 14px;border:1px solid #ece2e4;border-radius:12px;background:#fff;text-align:left;color:var(--workspace-ink);transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.account-drawer nav button:hover,.account-drawer nav a:hover{background:#fcf2f4;border-color:#e3c4cc;transform:translateX(2px)}
+.account-drawer nav span{font-size:14px;font-weight:750}
+.account-drawer nav small{font-size:11px;color:#7d6c72}
+.account-drawer-note{padding:15px;border:1px solid #ecd9de;border-radius:13px;background:#fbf1f3}
+.account-signout{margin-top:auto;min-height:44px;border:1px solid #552437;border-radius:11px;background:#6a3044;color:#fff8ed;font-size:13px;font-weight:750;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+.account-signout:hover{background:#552437;transform:translateY(-1px);box-shadow:0 8px 20px rgba(85,36,55,.18)}
 
 @media(max-width:1060px) and (min-width:761px){
   #app-shell.app-shell:not(.hidden){grid-template-columns:248px minmax(0,1fr)!important}
@@ -479,11 +480,73 @@
   #app-shell .command-launch{font-size:0!important}
   #app-shell .account-trigger{min-height:40px;padding:4px!important;border:0!important}
   #app-shell .app-content{padding:24px 15px 52px!important}
+  #app-shell table[data-placeai-responsive="true"]{width:100%!important;min-width:0!important}
   #app-shell .page-head h1{font-size:27px!important}
   #app-shell .page-head p{font-size:14px!important}
 }
 @media(max-width:520px){
   #app-shell .help-centre-button{display:none!important}
   #app-shell .topbar-context{max-width:125px}
-  #app-shell .account-drawer{padding:20px 16px}
+  .account-drawer{padding:20px 16px}
 }
+/* PlaceAI Theme A approval — Warm Graphite + Burgundy */
+#app-shell{
+  --workspace-ink:#251f21;
+  --workspace-muted:#6f6569;
+  --workspace-sidebar:#211c1e;
+  --workspace-sidebar-2:#211c1e;
+  --workspace-plum:#6a3044;
+  --workspace-plum-deep:#552437;
+  --workspace-copper:#d18a68;
+  --workspace-ivory:#faf9f7;
+  --workspace-line:#e6dfe1;
+}
+#app-shell .app-sidebar{
+  background:#211c1e!important;
+  box-shadow:10px 0 32px rgba(33,28,30,.10)!important;
+}
+#app-shell .sidebar-brand .brand-mark{
+  background:#6a3044!important;
+  box-shadow:none!important;
+}
+#app-shell .workspace-pill{
+  border-color:rgba(255,255,255,.13)!important;
+  background:#2a2326!important;
+}
+#app-shell .workspace-pill small{color:#cdbfc4!important}
+#app-shell .nav-group-label{color:#d6cbd0!important}
+#app-shell .app-nav>button[data-view],
+#app-shell .nav-menu-panel button{
+  color:#f2eaed!important;
+  background:transparent!important;
+}
+#app-shell .app-nav>button[data-view]:hover,
+#app-shell .nav-menu-panel button:hover{
+  color:#fff!important;
+  background:#332a2e!important;
+  border-color:#46383e!important;
+}
+#app-shell .app-nav>button[data-view].active,
+#app-shell .nav-menu-panel button.active{
+  color:#fff!important;
+  background:#6a3044!important;
+  border-color:#82445a!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18)!important;
+}
+#app-shell .app-nav>button[data-view].active .nav-icon,
+#app-shell .nav-menu-panel button.active .nav-icon{
+  color:#fff!important;
+  background:rgba(255,255,255,.10)!important;
+  border-color:rgba(255,255,255,.18)!important;
+}
+#app-shell .nav-icon{color:#d18a68!important;background:rgba(209,138,104,.09)!important}
+#app-shell .nav-label{color:inherit!important}
+#app-shell .app-content-wrap,
+#app-shell .app-content{background:#faf9f7!important}
+#app-shell .button-primary,
+#app-shell .row-button.primary{
+  border-color:#552437!important;
+  background:#6a3044!important;
+}
+#app-shell .button-primary:hover,
+#app-shell .row-button.primary:hover{background:#552437!important}

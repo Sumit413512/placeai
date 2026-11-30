@@ -11,9 +11,7 @@ from test_resume_evidence_vault import pdf_bytes
 
 
 def sign_in(page,email,password,role='student'):
-    page.goto(BASE_URL,wait_until='load')
-    page.locator('.hero [data-open-auth="login"]').click()
-    page.locator(f'#login-view [data-access-role="{role}"]').click()
+    page.goto(BASE_URL + f'/sign-in?role={role}',wait_until='load')
     page.locator('#role-login-form input[name=email]').fill(email)
     page.locator('#role-login-form input[name=password]').fill(password)
     page.locator('#role-login-form button[type=submit]').click()

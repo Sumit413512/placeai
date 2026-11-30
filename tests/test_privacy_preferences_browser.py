@@ -22,7 +22,7 @@ def test_optional_analytics_require_consent_and_can_be_withdrawn(browser):  # no
     page.get_by_role("button", name="Privacy choices", exact=True).click()
     page.get_by_role("button", name="Essential only", exact=True).click()
     assert page.evaluate("localStorage.getItem('placeai_visitor_id')") is None
-    page.locator('.hero button[data-open-auth="login"]').click()
+    page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     assert page.locator("#auth-overlay").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()

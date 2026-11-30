@@ -33,6 +33,8 @@ INDEX_HTML = '''<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
 <link rel="stylesheet" href="/static/selected-theme.css?v=20261127-photo-placement1">
+<link rel="stylesheet" href="/static/workspace-topnav.css?v=20261130-theme-a">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 </head>
 <body>
@@ -55,8 +57,7 @@ INDEX_HTML = '''<!doctype html>
         <a href="/static/help.html">Help &amp; Support</a>
       </nav>
       <div class="header-actions">
-        <button class="button button-ghost" data-open-auth="login" form="home-sign-in" type="submit">Sign in</button>
-        <button class="button button-primary" data-open-access="request">Request access</button>
+        <a class="button button-primary" href="/get-started" data-open-get-started>Get started</a>
       </div>
       <a class="mobile-support-link" href="/static/help.html" aria-label="Open Help and Support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.8-2.3 2.1-2.3 3.7"/><path d="M12 17h.01"/></svg></a>
       <button class="mobile-menu" data-action="toggle-mobile-menu" aria-label="Open navigation">Menu</button>
@@ -71,8 +72,8 @@ INDEX_HTML = '''<!doctype html>
             <p class="hero-journey-line">Learn · Practice · Get Placed</p>
             <p class="hero-lead">Learn with video lessons, quizzes and downloadable notes. Prepare with proctored mock interviews and assessments, then track your campus applications from eligibility through offers.</p>
             <div class="hero-actions">
-              <button class="button button-primary button-large" data-open-auth="login" form="home-sign-in" type="submit">Sign in to PlaceAI <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
-              <button class="button button-secondary button-large" data-open-access="request">Request workspace access</button>
+              <a class="button button-primary button-large" href="/get-started" data-open-get-started>Get started</a>
+              <a class="button button-secondary button-large" href="#platform">Explore the platform</a>
             </div>
             <div class="hero-trust">
               <div><strong>One connected workspace</strong><span>For students, placement teams and recruiters</span></div>
@@ -196,7 +197,7 @@ INDEX_HTML = '''<!doctype html>
         </div>
       </section>
 
-      <section class="cta-section"><div class="section-shell cta-inner"><div><span>Need a PlaceAI workspace?</span><h2>Choose the correct role<br>and request controlled access.</h2></div><button class="button button-light button-large" data-open-access="request">Request access</button></div></section>
+      <section class="cta-section"><div class="section-shell cta-inner"><div><span>Ready for your PlaceAI workspace?</span><h2>Choose your role<br>and continue securely.</h2></div><a class="button button-light button-large" href="/get-started" data-open-get-started>Get started</a></div></section>
     </main>
 
     <footer class="site-footer section-shell"><a class="brand" href="#top"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><div><p>AI-assisted campus placement operating system.</p><p class="footer-location">Pune, Maharashtra, India</p></div><nav class="site-footer-quick-links" aria-label="Support"><a href="/static/help.html">Help Centre</a><a href="/static/contact.html">Contact</a></nav><span>© 2026 PlaceAI · Privacy-first campus hiring.</span></footer>
@@ -208,7 +209,7 @@ INDEX_HTML = '''<!doctype html>
       <div class="sidebar-brand"><a class="brand brand-light" href="/" aria-label="Return to PlaceAI home" title="PlaceAI home"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><button class="sidebar-close" data-action="toggle-sidebar" aria-label="Close sidebar">×</button></div>
       <div class="workspace-pill"><span class="workspace-avatar" id="workspace-avatar" hidden aria-hidden="true">P</span><div><small id="workspace-kind">Workspace</small><strong id="workspace-name">PlaceAI</strong></div></div>
       <nav id="app-nav" class="app-nav" aria-label="Workspace"></nav>
-      <div class="sidebar-bottom"><div class="ai-policy"><span>AI</span><p><strong>Human-reviewed intelligence</strong><small>AI features support—not replace—placement decisions.</small></p></div><div class="sidebar-user"><div hidden><span id="sidebar-avatar" aria-hidden="true"></span><span id="sidebar-user-role"></span></div><button class="sidebar-signout" type="button" data-action="logout">Sign out</button></div></div>
+      <div class="sidebar-user-state" hidden aria-hidden="true"><span id="sidebar-avatar"></span><span id="sidebar-user-role"></span></div>
     </aside>
     <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" data-action="toggle-sidebar" aria-label="Close navigation"></button>
     <div class="app-content-wrap">
@@ -230,6 +231,7 @@ INDEX_HTML = '''<!doctype html>
       <button class="modal-close" data-action="close-auth" aria-label="Close">×</button>
       <div class="auth-brand-panel"><a class="brand brand-light" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><div><span class="auth-panel-kicker">Secure access</span><h2>Sign in to the workspace assigned to you.</h2><p>Choose the role provided with your PlaceAI account. Admin access is limited to approved accounts.</p></div><div class="auth-proof"><span>Verified roles</span><span>Institution data boundaries</span><span>Privacy-first candidate access</span></div></div>
       <div class="auth-form-panel">
+        <div id="get-started-view" class="hidden"></div>
         <div id="login-view"><span class="section-kicker">Secure access</span><h2 id="auth-title">Sign in to PlaceAI</h2></div>
         <div id="signup-view" class="hidden"><span class="section-kicker">Account access</span><h2 id="auth-create-title">Create or request access</h2></div>
         <div id="reset-view" class="hidden"><span class="section-kicker">Account recovery</span><h2 id="auth-reset-title">Reset your password</h2><p class="form-intro">Enter your email to request a one-time reset link. For privacy, PlaceAI shows the same confirmation whether or not an account exists.</p><form id="forgot-form" class="form-stack"><label>Email address<input type="email" name="email" required autocomplete="email"></label><button class="button button-primary button-full">Send reset link</button></form><button class="text-button back-link" data-action="show-login">← Back to sign in</button></div>
