@@ -211,3 +211,126 @@ a:hover{color:var(--pa-logo-blue-deep)}
   #auth-overlay .auth-brand-panel .brand-mark{width:156px!important;height:54px!important}
   #marketing-site .site-header{background:#fff!important}
 }
+
+
+/* PLACEAI_LOGO_BLUE_WHITE_SYSTEM_V1_1 — complete remaining warm legacy states. */
+:root{
+  --font-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  --font-display:"Manrope","DM Sans",system-ui,sans-serif!important;
+  --radius:14px!important;
+  --radius-sm:10px!important;
+}
+#marketing-site .site-header .header-actions [data-open-auth="login"]{
+  color:var(--pa-logo-navy)!important;
+  background:#fff!important;
+  border:1px solid var(--pa-line-strong)!important;
+  box-shadow:none!important;
+}
+#marketing-site .site-header .header-actions [data-open-auth="login"]:hover{
+  color:var(--pa-logo-blue-deep)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-blue-300)!important;
+}
+#app-shell .nav-icon,
+#app-shell button[data-view] .nav-icon,
+#app-shell .nav-menu-panel button .nav-icon{
+  color:var(--pa-logo-blue-deep)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-line)!important;
+}
+#app-shell .app-nav>button[data-view].active .nav-icon,
+#app-shell .nav-menu-panel button.active .nav-icon{
+  color:#fff!important;
+  background:var(--pa-logo-blue-aa)!important;
+  border-color:var(--pa-logo-blue-aa)!important;
+}
+#app-shell .app-nav>button[data-view].active:after,
+#app-shell .nav-menu-panel button.active:after{
+  background:var(--pa-logo-blue)!important;
+  box-shadow:0 0 0 4px rgba(0,117,251,.12)!important;
+}
+#app-shell .account-trigger{
+  color:var(--pa-logo-navy)!important;
+  background:#fff!important;
+  border-color:var(--pa-line)!important;
+  box-shadow:none!important;
+}
+#app-shell .account-trigger:hover{
+  color:var(--pa-logo-blue-deep)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-blue-300)!important;
+  box-shadow:var(--pa-shadow-soft)!important;
+}
+#app-shell .account-trigger>span:first-child,
+.account-avatar-large{
+  color:#fff!important;
+  background:linear-gradient(145deg,var(--pa-logo-blue),var(--pa-logo-blue-deep))!important;
+}
+#app-shell .account-trigger-copy small{color:var(--pa-muted)!important}
+.account-drawer-backdrop{background:rgba(0,28,73,.22)!important}
+.account-drawer{
+  background:#fff!important;
+  border-left-color:var(--pa-line)!important;
+  box-shadow:-24px 0 70px rgba(0,28,73,.13)!important;
+}
+.account-drawer header{border-bottom-color:var(--pa-line)!important}
+.account-drawer header strong{color:var(--pa-logo-navy)!important}
+.account-drawer header span{color:var(--pa-muted)!important}
+.account-drawer nav button,.account-drawer nav a{
+  color:var(--pa-ink)!important;
+  background:#fff!important;
+  border-color:var(--pa-line)!important;
+}
+.account-drawer nav button:hover,.account-drawer nav a:hover{
+  color:var(--pa-logo-navy)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-blue-300)!important;
+}
+.account-drawer-note{
+  color:var(--pa-muted)!important;
+  background:var(--pa-blue-50)!important;
+  border-color:var(--pa-line)!important;
+}
+.account-drawer-note strong{color:var(--pa-logo-navy)!important}
+.account-signout{
+  color:var(--pa-logo-navy)!important;
+  background:#fff!important;
+  border-color:var(--pa-line-strong)!important;
+  box-shadow:none!important;
+}
+.account-signout:hover{
+  color:#fff!important;
+  background:var(--pa-logo-navy)!important;
+  border-color:var(--pa-logo-navy)!important;
+  box-shadow:0 8px 20px rgba(0,28,73,.16)!important;
+}
+#app-shell .row-button.primary{
+  color:#fff!important;
+  background:var(--pa-logo-blue-aa)!important;
+  border-color:var(--pa-logo-blue-aa)!important;
+  box-shadow:0 7px 18px rgba(0,104,230,.16)!important;
+}
+#app-shell .row-button.primary:hover{
+  color:#fff!important;
+  background:var(--pa-logo-blue-deep)!important;
+  border-color:var(--pa-logo-blue-deep)!important;
+}
+#app-shell .table-wrap{scrollbar-color:var(--pa-blue-200) transparent!important}
+#app-shell :is(input,textarea,select,.field-input,.form-control):hover{border-color:var(--pa-blue-300)!important}
+#app-shell :is(input,textarea,select,.field-input,.form-control):focus{
+  border-color:var(--pa-logo-blue)!important;
+  box-shadow:0 0 0 3px rgba(0,117,251,.10)!important;
+}
+#app-shell .roadmap-form-step>span{
+  background:var(--pa-blue-100)!important;
+  color:var(--pa-logo-blue-deep)!important;
+}
+#app-shell .roadmap-focus-panel{
+  border-color:var(--pa-line)!important;
+  background:linear-gradient(135deg,#fff 0%,var(--pa-blue-50) 100%)!important;
+  box-shadow:var(--pa-shadow-soft)!important;
+}
+#app-shell .roadmap-phase-stack>.panel:before{
+  background:linear-gradient(180deg,var(--pa-logo-blue),var(--pa-logo-navy))!important;
+}
+
