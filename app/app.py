@@ -202,28 +202,32 @@ async def security_headers(request: Request, call_next):
         )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' https://cdn.jsdelivr.net; "
+            "script-src 'self' https://cdn.jsdelivr.net https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
             "img-src 'self' data: https:; "
-            "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; "
+            "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.google.com; "
             "media-src 'self' blob:; "
-            "frame-src https://tavus.daily.co; "
+            "frame-src https://tavus.daily.co https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
     else:
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        adsense_scripts = " https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com"
         google_script = " https://accounts.google.com/gsi/client" if account_entry else ""
         google_style = " https://accounts.google.com/gsi/style" if account_entry else ""
-        google_frames = "frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; " if account_entry else ""
+        google_frame = " https://accounts.google.com/gsi/" if account_entry else ""
+        google_connect = " https://accounts.google.com/gsi/" if account_entry else ""
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            f"script-src 'self'{google_script}; "
+            f"script-src 'self'{adsense_scripts}{google_script}; "
             f"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com{google_style}; "
             "font-src 'self' https://fonts.gstatic.com; "
             "img-src 'self' data: https:; "
             "media-src 'self' blob:; "
-            f"{google_frames}object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+            f"frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com{google_frame}; "
+            f"connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.google.com{google_connect}; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
     if path == "/static/proctor-worker.js":
         # WebAssembly is confined to this same-origin worker; page JS eval stays blocked.

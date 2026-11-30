@@ -16,7 +16,10 @@ def test_top_navigation_assets_and_account_drawer_are_mirrored():
     assert app_css == public_css
     assert app_js == public_core
     assert template == public_index
-    assert "workspace-topnav.css?v=20261129-topnav1" in bootstrap
+    assert "workspace-topnav.css?v=20261130-topnav2" in bootstrap
+    assert 'aria-label="Return to PlaceAI home"' in template
+    assert "font-size:14px!important" in app_css
+    assert "border-radius:999px!important" in app_css
     assert 'id="account-drawer"' in template
     assert 'id="account-avatar"' in template
     assert "id !== 'profile'" in app_js

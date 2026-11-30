@@ -9,7 +9,7 @@
     '/static/ui-fixes.css',
     '/static/account-security.css?v=20261123-role-pages1',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261129-topnav1'
+    '/static/workspace-topnav.css?v=20261130-topnav2'
   ];
   for (const href of styles) {
     if (document.querySelector(`link[href="${href}"]`)) continue;
