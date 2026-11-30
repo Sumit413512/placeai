@@ -42,4 +42,3 @@ def test_registration_remains_role_first_and_minimal():
     assert "studentSignupForm" in access_js
     assert "controlledAccessForm" in access_js
     assert "No automatic privileged account creation." in access_js
-
