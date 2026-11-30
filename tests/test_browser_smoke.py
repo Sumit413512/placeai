@@ -90,8 +90,8 @@ def test_public_shell_auth_modal_and_mobile_layout(browser) -> None:
     get_started = page.locator('.hero [data-open-get-started]')
     assert get_started.is_visible()
     get_started.click()
-    page.wait_for_url("**/get-started")
     page.locator("#get-started-view").wait_for(state="visible")
+    assert page.url.endswith("/get-started")
     box = page.locator("#auth-overlay .auth-modal").bounding_box()
     assert box is not None
     assert box["x"] >= -1
@@ -195,7 +195,8 @@ def test_authenticator_browser_enrollment_signin_and_logout(browser, local_serve
     recovery.get_by_role('button',name='I saved my codes - continue').click()
     page.wait_for_load_state('domcontentloaded')
     page.locator('[data-action="toggle-account-drawer"]').click()
-    page.locator('.account-signout').click()
+    with page.expect_response('**/auth/logout'):
+        page.locator('.account-signout').click()
     page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     form=page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
@@ -230,7 +231,7 @@ def test_registration_verification_screen_and_resend_are_usable_on_mobile(browse
     dialog.get_by_role('button',name='Resend verification link').click()
     expect(dialog.get_by_role('status')).to_contain_text('Check your inbox')
     dialog.get_by_role('button',name='Back to sign in').click()
-    page.locator('#role-login-form').wait_for(state='visible')
+    dialog.wait_for(state='hidden')
     page.close()
 
 
@@ -458,8 +459,9 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.reload()
         page.locator("#role-access-request-form").wait_for()
         assert page.locator("[name=requested_role]").input_value() == "recruiter"
-        page.locator("[data-change-role]").click()
-        page.wait_for_url("**/get-started")
+        page.locator("[data-back-to-roles]").click()
+        page.locator('#get-started-view [data-access-role="student"]').wait_for()
+        assert page.url.endswith("/get-started")
         page.locator('#get-started-view [data-access-role="student"]').click()
         page.locator('#get-started-view [data-start-action="create"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
