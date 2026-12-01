@@ -132,6 +132,12 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator(".nutshell-highlights > div").count() == 3
         assert page.locator(".nutshell-item").count() == 13
         assert page.locator(".nutshell-item svg").count() == 13
+        icon_keys = page.locator(".nutshell-icon").evaluate_all("els => els.map(el => el.dataset.icon)")
+        assert icon_keys == [
+            "ai-powered", "easy-to-use", "industry-focused", "workflow-efficiency",
+            "support", "data-driven", "private-design", "end-to-end",
+            "placement-ready", "cloud-deployed", "https-secure", "startup-built", "built-india"
+        ]
         labels = page.locator(".nutshell-item strong").all_inner_texts()
         assert "AI Powered" in labels
         assert "Data Driven" in labels
@@ -147,7 +153,8 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
             assert unsupported not in section_text
         icon = page.locator(".nutshell-icon").first
         assert icon.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(232, 250, 245)"
-        assert icon.evaluate("el => getComputedStyle(el).color") == "rgb(0, 28, 73)"
+        assert icon.evaluate("el => getComputedStyle(el).color") == "rgb(105, 101, 121)"
+        assert icon.locator("svg").evaluate("el => getComputedStyle(el).strokeWidth") == "1.45px"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
