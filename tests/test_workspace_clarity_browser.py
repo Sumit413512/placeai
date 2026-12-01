@@ -48,7 +48,7 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     page.locator('#app-shell').wait_for(state='visible')
     assert page.locator('.workspace-welcome').inner_text() == 'Welcome, MIT account'
     if role == 'student':
-        assert page.locator('#workspace-kind').inner_text() == 'STUDENT WORKSPACE'
+        assert page.locator('#workspace-kind').inner_text() == 'Student Workspace'
         assert page.locator('#workspace-kind').evaluate('el => Number(getComputedStyle(el).fontWeight) >= 700')
     assert page.locator('.app-sidebar').get_by_text('MIT account', exact=True).count() == 0
     assert page.locator('#page-title').is_hidden()
@@ -69,12 +69,13 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     if role != 'institution_admin':
         assert page.locator('#page-eyebrow').is_hidden()
     assert page.locator('#app-nav button[aria-current="page"]').count() == 1
-    assert page.locator('.app-sidebar').evaluate('el => getComputedStyle(el).backgroundImage').find('linear-gradient') >= 0
+    sidebar_gradient = page.locator('.app-sidebar').evaluate('el => getComputedStyle(el).backgroundImage')
+    assert 'linear-gradient' in sidebar_gradient
+    assert 'rgb(241, 247, 255)' in sidebar_gradient
+    assert 'rgb(220, 236, 255)' in sidebar_gradient
     active_nav = page.locator('#app-nav button[aria-current="page"]')
-    assert active_nav.evaluate('el => getComputedStyle(el).color') == 'rgb(255, 255, 255)'
-    assert active_nav.evaluate('el => getComputedStyle(el).backgroundColor') in {
-        'rgb(0, 104, 230)', 'rgba(0, 0, 0, 0)'
-    }
+    assert active_nav.evaluate('el => getComputedStyle(el).color') == 'rgb(18, 59, 102)'
+    assert active_nav.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(207, 228, 251)'
     sidebar_colours = page.locator('.app-sidebar').evaluate(r'''root => {
       const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
       return [...root.querySelectorAll('.nav-icon,.nav-group-label,#workspace-kind')]
