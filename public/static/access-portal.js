@@ -245,7 +245,7 @@
   }
 
   function studentSignupForm() {
-    return `<form id="role-student-signup-form" class="form-stack"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Username<input name="username" required minlength="3" maxlength="80" placeholder="e.g. student.name"></label></div><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label><label>Institution code <span class="optional">optional</span><input name="organization_slug" maxlength="120" placeholder="Provided by your placement office"></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="student-password-help" placeholder="12+ chars, upper/lowercase, number and symbol"><small id="student-password-help">Use 12+ characters with uppercase, lowercase, a number and a symbol.</small></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Create student account</button></form>`;
+    return `<form id="role-student-signup-form" class="form-stack"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Username<input name="username" required minlength="3" maxlength="80" placeholder="e.g. student.name"></label></div><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label><label>Institution code <span class="optional">optional</span><input name="organization_slug" maxlength="120" placeholder="Provided by your placement office"></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="12+ chars, upper/lowercase, number and symbol"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Create student account</button></form>`;
   }
 
   function controlledAccessForm(roleKey) {
@@ -260,9 +260,8 @@
     const student = createRole === 'student';
     const form = createRole === 'student' ? studentSignupForm() : controlledAccessForm(createRole);
     const title = student ? 'Create your student account' : 'Request ' + roles[createRole].label + ' access';
-    const intro = student ? 'Choose Student and register with Google or your email address.' : 'Select the correct role. College, recruiter and platform access is reviewed before activation.';
     const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or register with email</div>' : '';
-    view.innerHTML = `<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
+    view.innerHTML = `<h2 id="auth-create-title">${title}</h2>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
     if (student && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
