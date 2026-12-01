@@ -63,9 +63,12 @@ def test_public_landing_uses_plain_resume_spelling_and_minimal_hero():
     assert "PLACEAI_PREVIOUS_DARK_FOOTER_RESTORE_V1" in theme
     assert "background:#302733!important" in theme
     assert "color:#faf6f1!important" in theme
-    assert "brand-system.css?v=20261201-dark-footer1" in app_html
+    assert "brand-system.css?v=20261201-soft-sidebar1" in app_html
     assert "Final brand-system exception: the public footer intentionally retains" in app_brand_system
     assert "background:#302733!important" in app_brand_system
+    assert "PLACEAI_SOFT_BLUE_WORKSPACE_SIDEBAR_V1" in app_brand_system
+    assert "background:linear-gradient(180deg,var(--workspace-sidebar-soft-start)" in app_brand_system
+    assert "width:190px!important" in app_brand_system
 
 
 def test_footer_location_and_sign_in_trust_badges_are_mirrored():
@@ -75,6 +78,8 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert app_js == _text("public/static/site-refresh.js")
     assert app_theme == _text("public/static/selected-theme.css")
     assert app_workspace_runtime == _text("public/static/workspace-runtime.js")
+    assert _text("app/static/workspace-topnav.css") == _text("public/static/workspace-topnav.css")
+    assert _text("app/static/brand-system.css") == _text("public/static/brand-system.css")
     assert "/static/site-refresh.js?v=20261201-dark-footer2" in app_workspace_runtime
     assert "/static/site-refresh.css?v=20261201-dark-footer2" in app_js
     assert "footer.dataset.footerTheme = 'previous-dark'" in app_js
