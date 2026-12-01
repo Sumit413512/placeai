@@ -70,8 +70,8 @@ def test_learning_journey_is_readable_responsive_and_links_to_existing_flows(bro
     get_started = page.locator('.hero [data-open-get-started]')
     assert get_started.bounding_box()['height'] >= 44
     get_started.click()
-    page.locator("#get-started-view").wait_for(state="visible")
-    assert page.url.endswith("/get-started?role=choose")
+    page.locator("#login-view").wait_for(state="visible")
+    assert page.url.endswith("/sign-in?role=student")
     from pathlib import Path
     page.locator('[data-action="close-auth"]').click()
     icon = page.locator('.placeai-social-button svg')
