@@ -2558,3 +2558,49 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   #marketing-site .nutshell-heading h2 { font-size:34px !important; }
 }
 
+/* PLACEAI_PREVIOUS_DARK_FOOTER_RESTORE_V1
+   Restore the prior charcoal-plum public footer treatment from the established PlaceAI theme. */
+body #marketing-site :is(footer.placeai-footer, footer.site-footer){
+  background:#302733!important;
+  color:#faf6f1!important;
+  border-color:#302733!important;
+  border-top:1px solid #302733!important;
+}
+body #marketing-site :is(footer.placeai-footer, footer.site-footer) :is(p,a,span,small,strong,h3){
+  color:#faf6f1!important;
+}
+body #marketing-site footer.placeai-footer h3{
+  color:#dfd1dc!important;
+  letter-spacing:.06em;
+  font-weight:500!important;
+}
+body #marketing-site :is(footer.placeai-footer, footer.site-footer) .brand{
+  color:#faf6f1!important;
+}
+body #marketing-site footer.placeai-footer .brand{
+  width:fit-content;
+  padding:4px 12px;
+  background:#fff!important;
+  border-radius:8px;
+}
+body #marketing-site footer.placeai-footer .placeai-social-button{
+  background:#49394b!important;
+  color:#faf6f1!important;
+  border-color:#a391a1!important;
+}
+body #marketing-site footer.placeai-footer .placeai-social-button:hover{
+  background:#5b475b!important;
+}
+body #marketing-site footer.placeai-footer .placeai-footer-bottom{
+  border-top-color:#8c7b8b!important;
+}
+body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:hover{
+  color:#fff!important;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visible{
+  outline:2px solid #faf6f1!important;
+  outline-offset:4px;
+}
+
