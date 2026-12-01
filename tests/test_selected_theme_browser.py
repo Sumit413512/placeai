@@ -132,8 +132,8 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator(".nutshell-highlights > div").count() == 3
         assert page.locator(".nutshell-item").count() == 13
         assert page.locator(".nutshell-icon").count() == 13
-        assert page.locator(".nutshell-startup-reference .startup-reference-image").count() == 1
-        assert page.locator(".nutshell-india-lion .india-lion-reference-image").count() == 1
+        assert page.locator(".nutshell-startup-reference .startup-vector-mark").count() == 1
+        assert page.locator(".nutshell-india-lion .india-lion-vector-mark").count() == 1
         icon_keys = page.locator(".nutshell-icon").evaluate_all("els => els.map(el => el.dataset.icon)")
         assert icon_keys == [
             "ai-powered", "easy-to-use", "industry-focused", "workflow-efficiency",
@@ -149,12 +149,18 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert "HTTPS Secure" in labels
         assert "Startup Built" in labels
         assert "Built in India" in labels
-        startup_src = page.locator(".startup-reference-image").get_attribute("src")
-        lion_src = page.locator(".india-lion-reference-image").get_attribute("src")
-        assert startup_src.startswith("data:image/png;base64,")
-        assert lion_src.startswith("data:image/png;base64,")
-        assert page.locator(".startup-reference-image").bounding_box()["width"] >= 58
-        assert page.locator(".india-lion-reference-image").bounding_box()["width"] >= 50
+        assert page.locator(".startup-reference-image").count() == 0
+        assert page.locator(".india-lion-reference-image").count() == 0
+        startup_box = page.locator(".startup-vector-mark").bounding_box()
+        lion_box = page.locator(".india-lion-vector-mark").bounding_box()
+        assert 64 <= startup_box["width"] <= 68
+        assert 28 <= startup_box["height"] <= 32
+        assert 66 <= lion_box["width"] <= 70
+        assert 30 <= lion_box["height"] <= 34
+        assert page.locator(".startup-vector-mark text").text_content() == "#startupindia"
+        assert page.locator(".india-lion-vector-mark text").text_content() == "BUILT IN INDIA"
+        for selector in (".startup-vector-mark", ".india-lion-vector-mark"):
+            assert page.locator(selector).evaluate("el => getComputedStyle(el).shapeRendering") == "geometricprecision"
         section_text = section.inner_text()
         for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
                             "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
