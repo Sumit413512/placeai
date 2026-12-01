@@ -32,7 +32,7 @@ INDEX_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-user-lion5">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-feature-carousel1">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
@@ -124,20 +124,143 @@ INDEX_HTML = '''<!doctype html>
         </div>
       </section>
 
-      <section id="preparation-lab" class="section-shell preparation-section">
-        <div class="section-heading compact preparation-heading">
-          <div><span class="section-kicker">Core features</span><h2>Everything students need to prepare and get placed.</h2></div>
-          <p>Learn, practise, plan and track placement progress from one workspace.</p>
+      <section id="preparation-lab" class="section-shell preparation-section feature-carousel-section" aria-labelledby="feature-carousel-title">
+        <div class="section-heading compact preparation-heading feature-carousel-heading">
+          <div><span class="section-kicker">Core features</span><h2 id="feature-carousel-title">Everything students need<br>to prepare and <span>get placed.</span></h2></div>
+          <p>Learn, practice, plan and track placement progress from one workspace.</p>
         </div>
-        <div class="preparation-grid">
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M10 9l5 3-5 3z"/></svg></div><h3>Video learning</h3><p>Structured lessons, quizzes, captions and downloadable study material.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6m-6 4h6"/></svg></div><h3>Notes and PDFs</h3><p>Clear explanations, diagrams and downloadable revision notes.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6z M9 12l2 2 4-4"/></svg></div><h3>Mock interviews &amp; assessments</h3><p>Role-based interview practice, timed assessments and actionable feedback.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2"/></svg></div><h3>Study tracker &amp; roadmap</h3><p>Set targets, follow milestones and keep your preparation moving forward.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z M7 7V4h10v3 M9 12h6m-5 0v3h4v-3"/></svg></div><h3>Resume &amp; profile</h3><p>Improve your resume and keep placement-ready profile information organized.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16v12H4z M9 8V5h6v3 M4 13h16 M10 13v2h4v-2"/></svg></div><h3>Campus opportunities</h3><p>Check eligibility, apply, and track applications, interviews and offers.</p></article>
+
+        <div class="feature-carousel" data-feature-carousel>
+          <button class="feature-carousel-arrow feature-carousel-prev" type="button" aria-label="Previous feature" data-feature-prev>‹</button>
+          <div class="feature-carousel-stage">
+            <article class="feature-slide is-active" data-feature-slide="0">
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M10 9l5 3-5 3z"/></svg></span>
+                <div><span class="feature-slide-kicker">Learn with structure</span><h3>Video learning</h3><p>Structured lessons, quizzes, captions and downloadable study material with an industry-relevant learning flow.</p></div>
+                <ul><li>Concept-to-interview-ready lessons</li><li>Practice with quizzes and exercises</li><li>Downloadable resources for revision</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore video learning <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-learning-hero.webp" alt="PlaceAI video learning workspace" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="1" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6m-6 4h6"/></svg></span>
+                <div><span class="feature-slide-kicker">Revise clearly</span><h3>Notes and PDFs</h3><p>Clear explanations, visual diagrams and downloadable notes designed for fast revision before assessments and interviews.</p></div>
+                <ul><li>Topic-wise revision material</li><li>Downloadable PDFs and notes</li><li>Visual explanations for difficult concepts</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore notes &amp; PDFs <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-study-clock-detail.webp" alt="PlaceAI study notes and revision experience" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="2" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6z M9 12l2 2 4-4"/></svg></span>
+                <div><span class="feature-slide-kicker">Practice under pressure</span><h3>Mock interviews &amp; assessments</h3><p>Role-based interview practice, timed assessments and actionable feedback that helps students improve attempt by attempt.</p></div>
+                <ul><li>HR and technical mock interviews</li><li>Timed, proctored assessment practice</li><li>Structured feedback after each attempt</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore interview practice <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-interview-hero.webp" alt="PlaceAI mock interview experience" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="3" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18l5-5 4 3 7-9 M17 7h3v3"/></svg></span>
+                <div><span class="feature-slide-kicker">Plan your preparation</span><h3>Study tracker &amp; roadmap</h3><p>Set targets, follow milestones and keep preparation moving forward with a clear role-focused roadmap and progress view.</p></div>
+                <ul><li>Daily and weekly study targets</li><li>Career roadmap milestones</li><li>Progress visibility across preparation</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore study planning <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/roadmap-board-hero.webp" alt="PlaceAI career roadmap and planning experience" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="4" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-5 4-7 7-7s6 2 7 7"/></svg></span>
+                <div><span class="feature-slide-kicker">Build your candidate identity</span><h3>Resume &amp; profile</h3><p>Keep placement-ready profile information organized and improve the resume students present to opportunities and recruiters.</p></div>
+                <ul><li>Organized student profile</li><li>Resume-readiness guidance</li><li>Skills and placement details in one place</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore profile readiness <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-students-hero.webp" alt="PlaceAI student profile and resume preparation" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="5" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10l9-5 9 5-9 5-9-5z M6 13v5h12v-5"/></svg></span>
+                <div><span class="feature-slide-kicker">Connect preparation to campus hiring</span><h3>Campus opportunities</h3><p>Check eligibility, apply and track campus applications, interviews and offers from the same connected PlaceAI journey.</p></div>
+                <ul><li>Eligibility-aware campus opportunities</li><li>Application and interview tracking</li><li>Offer-stage visibility</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore campus opportunities <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/opportunity-workplace.webp" alt="PlaceAI campus opportunity workflow" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="6" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z M8 7V4h8v3 M4 12h16 M10 12v2h4v-2"/></svg></span>
+                <div><span class="feature-slide-kicker">Discover beyond campus</span><h3>Job opportunities</h3><p>Surface recent role-aligned opportunities and help students discover openings that match their degree, year and preparation.</p></div>
+                <ul><li>Role-aligned opportunity discovery</li><li>Recent listings and eligibility context</li><li>Connected preparation-to-application journey</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore job opportunities <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-hero-approved-hd.webp" alt="PlaceAI job opportunity discovery experience" loading="lazy" decoding="async"></figure>
+            </article>
+          </div>
+          <button class="feature-carousel-arrow feature-carousel-next" type="button" aria-label="Next feature" data-feature-next>›</button>
+
+          <div class="feature-carousel-tabs" role="tablist" aria-label="PlaceAI features">
+            <button type="button" class="is-active" role="tab" aria-selected="true" data-feature-tab="0"><span>Video learning</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="1"><span>Notes &amp; PDFs</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="2"><span>Mock interviews<br>&amp; assessments</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="3"><span>Study tracker<br>&amp; roadmap</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="4"><span>Resume &amp; profile</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="5"><span>Campus opportunities</span></button>
+            <button type="button" role="tab" aria-selected="false" data-feature-tab="6"><span>Job opportunities</span></button>
+          </div>
+
+          <div class="feature-carousel-dots" aria-label="Feature slide position">
+            <button type="button" class="is-active" aria-label="Show feature 1" data-feature-dot="0"></button>
+            <button type="button" aria-label="Show feature 2" data-feature-dot="1"></button>
+            <button type="button" aria-label="Show feature 3" data-feature-dot="2"></button>
+            <button type="button" aria-label="Show feature 4" data-feature-dot="3"></button>
+            <button type="button" aria-label="Show feature 5" data-feature-dot="4"></button>
+            <button type="button" aria-label="Show feature 6" data-feature-dot="5"></button>
+            <button type="button" aria-label="Show feature 7" data-feature-dot="6"></button>
+          </div>
         </div>
       </section>
+
+      <script>
+      (() => {
+        const root = document.querySelector('[data-feature-carousel]');
+        if (!root || root.dataset.ready === '1') return;
+        root.dataset.ready = '1';
+        const slides = [...root.querySelectorAll('[data-feature-slide]')];
+        const tabs = [...root.querySelectorAll('[data-feature-tab]')];
+        const dots = [...root.querySelectorAll('[data-feature-dot]')];
+        let active = 0;
+        const show = index => {
+          active = (index + slides.length) % slides.length;
+          slides.forEach((slide, i) => {
+            const on = i === active;
+            slide.hidden = !on;
+            slide.classList.toggle('is-active', on);
+          });
+          tabs.forEach((tab, i) => {
+            const on = i === active;
+            tab.classList.toggle('is-active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          dots.forEach((dot, i) => dot.classList.toggle('is-active', i === active));
+        };
+        root.querySelector('[data-feature-prev]')?.addEventListener('click', () => show(active - 1));
+        root.querySelector('[data-feature-next]')?.addEventListener('click', () => show(active + 1));
+        tabs.forEach(tab => tab.addEventListener('click', () => show(Number(tab.dataset.featureTab))));
+        dots.forEach(dot => dot.addEventListener('click', () => show(Number(dot.dataset.featureDot))));
+        root.addEventListener('keydown', event => {
+          if (event.key === 'ArrowLeft') show(active - 1);
+          if (event.key === 'ArrowRight') show(active + 1);
+        });
+        show(0);
+      })();
+      </script>
 
       <section class="cta-section"><div class="section-shell cta-inner"><div><span>Ready for your PlaceAI workspace?</span><h2>Choose your role<br>and continue securely.</h2></div><a class="button button-light button-large" href="/get-started" data-open-get-started>Get started</a></div></section>
     </main>
