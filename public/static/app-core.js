@@ -1136,14 +1136,39 @@
     openModal(`<span class="section-kicker">Human publication review</span><h2>${esc(item.title)}</h2><p class="form-intro">${esc((item.parent_title?item.parent_title+' · ':'')+item.editorial_status.replaceAll('_',' '))}</p>${media}${lessons}<details class="ai-box"><summary>Generated plan and source record</summary><pre style="white-space:pre-wrap;max-height:48vh;overflow:auto">${esc(JSON.stringify(payload,null,2))}</pre></details><div class="form-footer"><button class="button button-secondary" data-action="close-generic-modal">Close</button><button class="button button-secondary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="changes_requested">Request changes</button><button class="button button-primary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="approved" ${!canApprove?'disabled title="All planned videos and independent checks must finish first"':''}>${kind==='course'?'Approve complete course':'Approve'}</button></div>`);
   }
 
-  function setAccountDrawerOpen(open) {
+  let accountDrawerOpen = false;
+  let accountDrawerStateObserver = null;
+
+  function applyAccountDrawerState() {
     const drawer = $('#account-drawer');
     const backdrop = $('#account-drawer-backdrop');
     const trigger = $('.account-trigger');
-    drawer?.classList.toggle('hidden', !open);
-    backdrop?.classList.toggle('hidden', !open);
-    drawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
-    trigger?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    drawer?.classList.toggle('hidden', !accountDrawerOpen);
+    backdrop?.classList.toggle('hidden', !accountDrawerOpen);
+    drawer?.setAttribute('aria-hidden', accountDrawerOpen ? 'false' : 'true');
+    trigger?.setAttribute('aria-expanded', accountDrawerOpen ? 'true' : 'false');
+  }
+
+  function ensureAccountDrawerStateObserver() {
+    if (accountDrawerStateObserver || typeof MutationObserver !== 'function') return;
+    const drawer = $('#account-drawer');
+    const backdrop = $('#account-drawer-backdrop');
+    if (!drawer || !backdrop) return;
+    accountDrawerStateObserver = new MutationObserver(() => {
+      if (!accountDrawerOpen) return;
+      if (drawer.classList.contains('hidden') || backdrop.classList.contains('hidden') ||
+          drawer.getAttribute('aria-hidden') === 'true') {
+        applyAccountDrawerState();
+      }
+    });
+    accountDrawerStateObserver.observe(drawer, {attributes:true, attributeFilter:['class','aria-hidden']});
+    accountDrawerStateObserver.observe(backdrop, {attributes:true, attributeFilter:['class']});
+  }
+
+  function setAccountDrawerOpen(open) {
+    accountDrawerOpen = Boolean(open);
+    ensureAccountDrawerStateObserver();
+    applyAccountDrawerState();
   }
 
   document.addEventListener('click', async e => {
