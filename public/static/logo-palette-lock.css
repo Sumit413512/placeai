@@ -105,8 +105,8 @@ html body #app-shell .nav-menu-panel button.active{
 }
 html body #app-shell .app-nav>button[data-view].active:after,
 html body #app-shell .nav-menu-panel button.active:after{
-  background:var(--pa-lock-blue-200)!important;
-  box-shadow:0 0 0 4px rgba(169,206,255,.15)!important;
+  background:var(--pa-lock-blue-500)!important;
+  box-shadow:0 0 0 4px rgba(0,117,251,.16)!important;
 }
 html body #app-shell .nav-icon,
 html body #app-shell button[data-view] .nav-icon,
@@ -371,5 +371,55 @@ html body #auth-overlay .access-role-card.is-selected{
 @media(max-width:760px){
   html body #app-shell .app-sidebar{
     box-shadow:12px 0 34px rgba(0,28,73,.20)!important;
+  }
+}
+
+
+/* Final mobile table contract: every responsive table must shrink to its actual
+   workspace container, regardless of legacy 620/680/760px desktop minima. */
+@media(max-width:760px){
+  html body #app-shell #app-content table[data-placeai-responsive="true"]{
+    box-sizing:border-box!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    contain:inline-size!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+    table-layout:fixed!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>thead{
+    position:absolute!important;
+    inline-size:1px!important;
+    width:1px!important;
+    block-size:1px!important;
+    height:1px!important;
+    overflow:hidden!important;
+    clip:rect(0,0,0,0)!important;
+    white-space:nowrap!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody{
+    box-sizing:border-box!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody>tr,
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody>tr>td{
+    box-sizing:border-box!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
   }
 }
