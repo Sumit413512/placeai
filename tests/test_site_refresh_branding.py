@@ -36,7 +36,7 @@ def test_site_refresh_modules_are_mirrored_and_loaded() -> None:
     assert app_css == public_css
     assert runtime == public_runtime
     assert "loadSiteRefresh" in runtime
-    assert "'/static/site-refresh.js?v=20261201-dark-footer2'" in runtime
+    assert "'/static/site-refresh.js?v=20261201-home-trim1'" in runtime
     assert "'/static/site-refresh.css?v=20261201-dark-footer2'" in app_js
     assert "footer.dataset.footerTheme = 'previous-dark'" in app_js
 
