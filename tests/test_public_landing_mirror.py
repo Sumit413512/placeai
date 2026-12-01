@@ -71,8 +71,14 @@ def test_public_landing_uses_plain_resume_spelling_and_minimal_hero():
 def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     app_js = _text("app/static/site-refresh.js")
     app_theme = _text("app/static/selected-theme.css")
+    app_workspace_runtime = _text("app/static/workspace-runtime.js")
     assert app_js == _text("public/static/site-refresh.js")
     assert app_theme == _text("public/static/selected-theme.css")
+    assert app_workspace_runtime == _text("public/static/workspace-runtime.js")
+    assert "/static/site-refresh.js?v=20261201-dark-footer2" in app_workspace_runtime
+    assert "/static/site-refresh.css?v=20261201-dark-footer2" in app_js
+    assert "footer.dataset.footerTheme = 'previous-dark'" in app_js
+    assert "setProperty('background-color', '#302733', 'important')" in app_js
     assert '<strong>Pune, Maharashtra, India</strong>' in app_js
     assert 'placeai-footer-location' in app_js
     assert '#auth-overlay .auth-brand-panel .auth-proof > span' in app_theme
