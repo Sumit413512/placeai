@@ -620,3 +620,48 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   stroke-linecap:round;
   stroke-linejoin:round;
 }
+
+
+/* PLACEAI_AUTH_LOGO_OUTSIDE_DIALOG_V1 — Pod-style top-left page branding. */
+#auth-overlay > .auth-placeai-brand{
+  position:fixed;
+  top:34px;
+  left:36px;
+  z-index:4;
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  margin:0;
+  padding:0;
+  pointer-events:none;
+}
+#auth-overlay > .auth-placeai-brand img{
+  display:block;
+  width:190px;
+  max-width:22vw;
+  height:auto;
+  object-fit:contain;
+}
+@media(max-width:1100px){
+  #auth-overlay > .auth-placeai-brand{
+    top:24px;
+    left:24px;
+  }
+  #auth-overlay > .auth-placeai-brand img{
+    width:160px;
+    max-width:20vw;
+  }
+}
+@media(max-width:760px){
+  #auth-overlay > .auth-placeai-brand{
+    top:20px;
+    left:22px;
+  }
+  #auth-overlay > .auth-placeai-brand img{
+    width:150px;
+    max-width:54vw;
+  }
+  #auth-overlay .auth-form-panel{
+    padding-top:84px!important;
+  }
+}
