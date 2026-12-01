@@ -131,7 +131,9 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator("#nutshell-title").inner_text() == "PlaceAI In A Nutshell"
         assert page.locator(".nutshell-highlights > div").count() == 3
         assert page.locator(".nutshell-item").count() == 13
-        assert page.locator(".nutshell-item svg").count() == 13
+        assert page.locator(".nutshell-icon").count() == 13
+        assert page.locator(".nutshell-startup-reference .startup-india-wordmark").count() == 1
+        assert page.locator(".nutshell-india-lion svg").count() == 1
         icon_keys = page.locator(".nutshell-icon").evaluate_all("els => els.map(el => el.dataset.icon)")
         assert icon_keys == [
             "ai-powered", "easy-to-use", "industry-focused", "workflow-efficiency",
@@ -145,7 +147,10 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert "End-To-End" in labels
         assert "Cloud Deployed" in labels
         assert "HTTPS Secure" in labels
+        assert "Startup Built" in labels
         assert "Built in India" in labels
+        assert page.locator(".startup-india-wordmark").inner_text().replace(" ", "").lower() == "#startupindia"
+        assert page.locator(".nutshell-india-lion svg").evaluate("el => getComputedStyle(el).fill") == "rgb(17, 17, 17)"
         section_text = section.inner_text()
         for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
                             "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
@@ -195,5 +200,19 @@ def test_workspace_sidebar_uses_soft_blue_fade_and_clear_identity(browser):  # n
     assert active.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(207, 228, 251)"
     assert active.evaluate("el => getComputedStyle(el).color") == "rgb(18, 59, 102)"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.close()
+
+
+def test_homepage_trust_section_is_removed(browser):  # noqa: F811
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto(BASE_URL, wait_until="load")
+    assert page.locator("#security").count() == 0
+    assert page.locator('a[href="#security"]').count() == 0
+    body = page.locator("#marketing-site").inner_text()
+    assert "Built for institutional trust" not in body
+    assert "Candidate data stays behind authenticated, role-aware controls." not in body
+    assert "Verified workspace access" not in body
+    assert "Secure account recovery" not in body
+    assert "Reliable AI behavior" not in body
     page.close()
 
