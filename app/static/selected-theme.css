@@ -2733,3 +2733,53 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   #app-shell #workspace-kind{font-size:15px!important}
 }
 
+/* PLACEAI_HOME_TRIM_INDIA_REFERENCE_V1 — reference-style lower Nutshell marks without certification claims. */
+#marketing-site .nutshell-icon.nutshell-brand-reference{
+  color:#111!important;
+}
+#marketing-site .nutshell-icon.nutshell-brand-reference svg{
+  width:56px!important;
+  height:36px!important;
+  fill:#111!important;
+  stroke:none!important;
+}
+#marketing-site .nutshell-startup-reference{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+#marketing-site .startup-india-wordmark{
+  display:inline-flex;
+  align-items:baseline;
+  justify-content:center;
+  color:#111!important;
+  font-family:Manrope,"DM Sans",sans-serif!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  letter-spacing:-.045em!important;
+  line-height:1!important;
+  text-transform:lowercase!important;
+  transform:scaleX(.92);
+  transform-origin:center;
+}
+#marketing-site .startup-india-wordmark b{
+  margin-right:1px;
+  font-size:11px!important;
+  font-weight:900!important;
+}
+#marketing-site .startup-india-wordmark strong{
+  margin-left:0;
+  color:#111!important;
+  font-size:12px!important;
+  font-weight:900!important;
+}
+#marketing-site .nutshell-india-lion svg{
+  width:62px!important;
+  height:38px!important;
+  overflow:visible;
+}
+#marketing-site .nutshell-india-lion :is(.lion-body,.lion-head,.lion-tail,.lion-legs){
+  fill:#111!important;
+  stroke:none!important;
+}
+
