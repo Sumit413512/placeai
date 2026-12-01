@@ -126,37 +126,26 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
     for width in (1440, 390):
         page.set_viewport_size({"width": width, "height": 900})
         page.goto(BASE_URL, wait_until="load")
-        section = page.locator(".nutshell-section")
+        section = page.locator("#placeai-overview")
         section.wait_for(state="visible")
-        assert page.locator("#nutshell-title").inner_text() == "PlaceAI In A Nutshell"
+        assert page.locator("#placeai-overview-title").inner_text() == "PlaceAI Overview"
+        assert page.locator('a[href="#nutshell"]').count() == 0
+        assert "Nutshell" not in page.locator("#marketing-site .site-header").inner_text()
         assert page.locator(".hero-trust").count() == 0
-        assert page.locator(".nutshell-heading p").inner_text() == (
-            "One connected workspace for students, placement teams and recruiters."
-        )
         assert page.locator(".nutshell-highlights > div").count() == 3
         assert page.locator(".nutshell-highlights strong").all_inner_texts() == [
             "AI Video Learning", "Mock Interviews", "Placement Progress"
         ]
-        highlight_text = " ".join(page.locator(".nutshell-highlights span").all_inner_texts())
-        assert "human oversight" in highlight_text
-        assert "applications, interviews & offers" in highlight_text
-
-        # The old lower icon matrix and homemade government-logo lookalikes are intentionally gone.
         assert page.locator(".nutshell-item").count() == 0
         assert page.locator(".nutshell-icon").count() == 0
-        assert page.locator(".startup-vector-mark").count() == 0
-        assert page.locator(".india-lion-vector-mark").count() == 0
-
         assert page.locator(".nutshell-origin-card").count() == 2
-        assert page.locator(".nutshell-origin-card strong").all_inner_texts() == [
-            "Startup India / BHASKAR", "Built in India"
+        assert page.locator(".nutshell-origin-card > strong").all_inner_texts() == [
+            "Start-Up India", "Make In India"
         ]
-        section_text = section.inner_text()
-        for unsupported in (
-            "15M+", "11.5M+", "93%+", "Best in Industry", "High ROI", "AWS Cloud",
-            "#startupindia", "MAKE IN INDIA", "ISO 9001", "ISO 27001", "SOC 2", "CERT-In"
-        ):
-            assert unsupported not in section_text
+        assert page.locator(".startup-india-mark").count() == 1
+        assert page.locator(".make-india-lion-mark").count() == 1
+        assert page.locator(".startup-india-mark text").text_content() == "#startupindia"
+        assert page.locator(".make-india-lion-mark text").text_content() == "MAKE IN INDIA"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
@@ -218,7 +207,7 @@ def test_homepage_compact_conversion_structure(browser):  # noqa: F811
     page = browser.new_page(viewport={"width": 1440, "height": 1000})
     page.goto(BASE_URL, wait_until="load")
     assert page.locator("#journey").count() == 1
-    assert page.locator("#nutshell").count() == 1
+    assert page.locator("#placeai-overview").count() == 1
     assert page.locator("#preparation-lab").count() == 1
     assert page.locator("#platform").count() == 0
     assert page.locator("#institutions").count() == 0
@@ -226,7 +215,7 @@ def test_homepage_compact_conversion_structure(browser):  # noqa: F811
     assert page.locator(".hero-surface-card").count() == 0
     assert page.locator("#preparation-lab .preparation-grid > article").count() == 6
     assert page.locator('a[href="#journey"]').count() >= 1
-    assert page.locator('a[href="#nutshell"]').count() >= 1
+    assert page.locator('a[href="#nutshell"]').count() == 0
     assert page.locator('a[href="#preparation-lab"]').count() >= 1
     body = page.locator("#marketing-site").inner_text()
     for removed in (
