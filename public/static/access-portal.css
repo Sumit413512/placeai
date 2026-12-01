@@ -551,3 +551,12 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   #auth-overlay .access-login-return{align-items:flex-start;flex-direction:column}
 }
 
+
+/* Single-column auth shell after removal of the informational side panel. */
+#auth-overlay .auth-modal{
+  width:min(720px,100%);
+  grid-template-columns:minmax(0,1fr)!important;
+}
+#auth-overlay .auth-form-panel{
+  width:100%;
+}
