@@ -158,3 +158,42 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
+
+def test_workspace_sidebar_uses_soft_blue_fade_and_clear_identity(browser):  # noqa: F811
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto(BASE_URL, wait_until="load")
+    page.evaluate("""
+        () => {
+          document.querySelector('#marketing-site').classList.add('hidden');
+          const shell = document.querySelector('#app-shell');
+          shell.classList.remove('hidden');
+          document.querySelector('#workspace-kind').textContent = 'Student Workspace';
+          document.querySelector('#workspace-name').hidden = true;
+          document.querySelector('#app-nav').innerHTML =
+            '<div class="nav-group-label">Workspace</div>' +
+            '<button type="button" data-view="dashboard" class="active">' +
+            '<span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Dashboard</span></button>';
+        }
+    """)
+    sidebar = page.locator("#app-shell .app-sidebar")
+    background = sidebar.evaluate("el => getComputedStyle(el).backgroundImage")
+    assert "linear-gradient" in background
+    assert "rgb(241, 247, 255)" in background
+    assert "rgb(220, 236, 255)" in background
+
+    logo = page.locator("#app-shell .sidebar-brand .brand-mark")
+    assert logo.bounding_box()["width"] >= 185
+    assert logo.bounding_box()["height"] >= 60
+
+    identity = page.locator("#workspace-kind")
+    assert identity.inner_text() == "Student Workspace"
+    assert identity.evaluate("el => getComputedStyle(el).whiteSpace") == "nowrap"
+    assert identity.evaluate("el => getComputedStyle(el).fontWeight") == "700"
+    assert identity.evaluate("el => getComputedStyle(el).color") == "rgb(23, 60, 100)"
+
+    active = page.locator('#app-nav button[data-view="dashboard"]')
+    assert active.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(207, 228, 251)"
+    assert active.evaluate("el => getComputedStyle(el).color") == "rgb(18, 59, 102)"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.close()
+
