@@ -1140,6 +1140,7 @@
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
       await navigate(view.dataset.view);
+      document.body.classList.remove('account-drawer-open');
       $('#account-drawer')?.classList.add('hidden');
       $('#account-drawer-backdrop')?.classList.add('hidden');
       $('.account-trigger')?.setAttribute('aria-expanded','false');
@@ -1158,18 +1159,22 @@
       else if(a==='toggle-password'){const input=action.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';action.textContent=input.type==='password'?'Show':'Hide';}
       else if(a==='toggle-sidebar'){const sidebar=$('.app-sidebar');const open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);$('#sidebar-backdrop')?.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);}
       else if(a==='toggle-account-drawer'){
-        const drawer=$('#account-drawer');const open=drawer?.classList.contains('hidden');
-        drawer?.classList.toggle('hidden',!open);$('#account-drawer-backdrop')?.classList.toggle('hidden',!open);
+        const drawer=$('#account-drawer');
+        const open=!document.body.classList.contains('account-drawer-open');
+        document.body.classList.toggle('account-drawer-open',open);
+        drawer?.classList.toggle('hidden',!open);
+        $('#account-drawer-backdrop')?.classList.toggle('hidden',!open);
         action.setAttribute('aria-expanded',open?'true':'false');
       }
-      else if(a==='close-account-drawer'){$('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');$('.account-trigger')?.setAttribute('aria-expanded','false');}
+      else if(a==='close-account-drawer'){document.body.classList.remove('account-drawer-open');$('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');$('.account-trigger')?.setAttribute('aria-expanded','false');}
       else if(a==='open-account-profile'){
+        document.body.classList.remove('account-drawer-open');
         $('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');
         if(state.nav.some(([,view])=>view==='profile')) await navigate('profile');
         else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
       }
       else if(a==='open-privacy-centre')window.open('/static/privacy.html','_blank','noopener');
-      else if(a==='logout'){await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
+      else if(a==='logout'){document.body.classList.remove('account-drawer-open');await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
       else if(a==='reload-view')navigate(state.view);
       else if(a==='open-notifications')navigate('notifications');
       else if(a==='open-help-centre')window.open('/static/help.html','_blank','noopener');
