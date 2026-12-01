@@ -9,7 +9,8 @@
     '/static/ui-fixes.css',
     '/static/account-security.css?v=20261123-role-pages1',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261130-leftnav1'
+    '/static/workspace-topnav.css?v=20261130-leftnav1',
+    '/static/logo-palette-lock.css?v=20261201-placeai-logo-only1'
   ];
   for (const href of styles) {
     if (document.querySelector(`link[href="${href}"]`)) continue;
@@ -18,6 +19,12 @@
     link.href = href;
     document.head.appendChild(link);
   }
+
+  // Keep the logo palette as the final cascade layer even when legacy feature
+  // styles live later in the body or workspace styles are injected dynamically.
+  const paletteHref = '/static/logo-palette-lock.css?v=20261201-placeai-logo-only1';
+  const paletteLink = document.querySelector(`link[href="${paletteHref}"]`);
+  if (paletteLink && document.body) document.body.appendChild(paletteLink);
 
   const scripts = [
     '/static/workspace-runtime.js?v=20261124-workspace-guide1',

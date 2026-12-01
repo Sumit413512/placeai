@@ -132,6 +132,20 @@
     setMoreButtonLabel(button, expanded);
   }
 
+  const responsiveTableObservers = new WeakMap();
+
+  function observeResponsiveTable(table) {
+    if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
+    const parent = table.parentElement;
+    if (!parent || typeof ResizeObserver !== 'function') return;
+    const current = responsiveTableObservers.get(table);
+    if (current?.parent === parent) return;
+    current?.observer?.disconnect();
+    const observer = new ResizeObserver(() => applyResponsiveTableSizing(table));
+    observer.observe(parent);
+    responsiveTableObservers.set(table, {observer, parent});
+  }
+
   function applyResponsiveTableSizing(table) {
     if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
     const mobile = window.matchMedia('(max-width: 760px)').matches;
@@ -140,16 +154,10 @@
       for (const prop of props) table.style.removeProperty(prop);
       return;
     }
-    table.style.setProperty('display', 'grid', 'important');
-    table.style.setProperty('width', '100%', 'important');
-    table.style.setProperty('max-width', '100%', 'important');
-    table.style.setProperty('min-width', '0', 'important');
-    table.style.setProperty('inline-size', '100%', 'important');
-    table.style.setProperty('max-inline-size', '100%', 'important');
-    table.style.setProperty('min-inline-size', '0', 'important');
-    table.style.setProperty('table-layout', 'fixed', 'important');
-    table.style.setProperty('grid-template-columns', 'minmax(0,1fr)', 'important');
-    table.style.setProperty('contain', 'inline-size', 'important');
+    // Mobile rows are card grids. Removing the outer table box avoids Chromium's
+    // legacy intrinsic table minimum (620/680/760px) while preserving table content.
+    table.style.setProperty('display', 'contents', 'important');
+    for (const prop of props.slice(1)) table.style.removeProperty(prop);
   }
 
   function refreshResponsiveTableSizing(root = document) {
@@ -179,6 +187,7 @@
         table.dataset.placeaiTableEnhanced = '1';
       }
       applyResponsiveTableSizing(table);
+      observeResponsiveTable(table);
     }
   }
 

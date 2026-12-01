@@ -1,0 +1,442 @@
+/* PlaceAI logo palette lock — 2026-12-01
+   Final presentation layer. Only official PlaceAI navy/blue/white tonal families
+   are used for workspace navigation, cards, controls and decorative states. */
+:root{
+  --pa-lock-navy-950:#00112e;
+  --pa-lock-navy-900:#001c49;
+  --pa-lock-navy-800:#002a63;
+  --pa-lock-navy-700:#003d80;
+  --pa-lock-blue-700:#0052b8;
+  --pa-lock-blue-600:#0068e6;
+  --pa-lock-blue-500:#0075fb;
+  --pa-lock-blue-400:#2d8cff;
+  --pa-lock-blue-300:#67adff;
+  --pa-lock-blue-200:#a9ceff;
+  --pa-lock-blue-150:#cfe3ff;
+  --pa-lock-blue-100:#dfedff;
+  --pa-lock-blue-075:#eaf4ff;
+  --pa-lock-blue-050:#f6faff;
+  --pa-lock-white:#fff;
+  --pa-lock-ink:#0b2340;
+  --pa-lock-line:#d9e7f6;
+}
+
+/* Authenticated left navigation: logo-derived dark/medium/light blue only. */
+html body #app-shell .app-sidebar{
+  background:linear-gradient(180deg,var(--pa-lock-navy-950) 0%,var(--pa-lock-navy-900) 36%,var(--pa-lock-navy-800) 72%,var(--pa-lock-navy-700) 100%)!important;
+  color:var(--pa-lock-white)!important;
+  border-right:1px solid rgba(169,206,255,.34)!important;
+  box-shadow:10px 0 34px rgba(0,28,73,.16)!important;
+}
+html body #app-shell .sidebar-brand{
+  background:transparent!important;
+  border-bottom:1px solid rgba(169,206,255,.30)!important;
+}
+html body #app-shell .sidebar-brand .brand,
+html body #app-shell .sidebar-brand a{
+  color:var(--pa-lock-white)!important;
+}
+html body #app-shell .sidebar-brand .brand-mark{
+  background:transparent url("/static/placeai-logo.png") center/contain no-repeat!important;
+  border:0!important;
+  box-shadow:none!important;
+  filter:none!important;
+}
+html body #app-shell .workspace-pill,
+html body #app-shell .workspace-context,
+html body #app-shell .sidebar-workspace-card{
+  background:rgba(255,255,255,.075)!important;
+  border:1px solid rgba(169,206,255,.25)!important;
+  color:var(--pa-lock-white)!important;
+  box-shadow:none!important;
+}
+html body #app-shell :is(.workspace-pill,.workspace-context,.sidebar-workspace-card) :is(strong,b,span){
+  color:var(--pa-lock-white)!important;
+}
+html body #app-shell :is(.workspace-pill,.workspace-context,.sidebar-workspace-card) :is(small,p){
+  color:var(--pa-lock-blue-200)!important;
+}
+html body #app-shell #workspace-kind{
+  color:var(--pa-lock-blue-200)!important;
+  border-color:rgba(169,206,255,.24)!important;
+  background:rgba(0,117,251,.12)!important;
+}
+html body #app-shell .workspace-avatar{
+  color:var(--pa-lock-white)!important;
+  background:linear-gradient(145deg,var(--pa-lock-blue-500),var(--pa-lock-blue-700))!important;
+  border:1px solid rgba(169,206,255,.35)!important;
+  box-shadow:none!important;
+}
+html body #app-shell .nav-group-label{
+  color:var(--pa-lock-blue-200)!important;
+  opacity:.9!important;
+}
+html body #app-shell .app-nav{
+  scrollbar-color:var(--pa-lock-blue-300) transparent!important;
+}
+html body #app-shell .app-nav::-webkit-scrollbar-thumb{
+  background:var(--pa-lock-blue-300)!important;
+}
+html body #app-shell .app-nav>button[data-view],
+html body #app-shell .nav-menu-panel button{
+  color:var(--pa-lock-blue-075)!important;
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+html body #app-shell .app-nav>button[data-view] :is(.nav-label,span:not(.nav-icon)),
+html body #app-shell .nav-menu-panel button :is(.nav-label,span:not(.nav-icon)){
+  color:inherit!important;
+}
+html body #app-shell .app-nav>button[data-view]:hover,
+html body #app-shell .nav-menu-panel button:hover{
+  color:var(--pa-lock-white)!important;
+  background:rgba(0,117,251,.18)!important;
+  border-color:rgba(103,173,255,.35)!important;
+  box-shadow:none!important;
+  transform:translateX(2px)!important;
+}
+html body #app-shell .app-nav>button[data-view].active,
+html body #app-shell .nav-menu-panel button.active{
+  color:var(--pa-lock-white)!important;
+  background:linear-gradient(135deg,var(--pa-lock-blue-600),var(--pa-lock-blue-700))!important;
+  border-color:var(--pa-lock-blue-400)!important;
+  box-shadow:0 10px 24px rgba(0,82,184,.28),inset 3px 0 0 var(--pa-lock-blue-200)!important;
+}
+html body #app-shell .app-nav>button[data-view].active:after,
+html body #app-shell .nav-menu-panel button.active:after{
+  background:var(--pa-lock-blue-500)!important;
+  box-shadow:0 0 0 4px rgba(0,117,251,.16)!important;
+}
+html body #app-shell .nav-icon,
+html body #app-shell button[data-view] .nav-icon,
+html body #app-shell .nav-menu-panel button .nav-icon{
+  color:var(--pa-lock-blue-200)!important;
+  background:rgba(0,117,251,.12)!important;
+  border:1px solid rgba(169,206,255,.38)!important;
+  box-shadow:none!important;
+}
+html body #app-shell .app-nav>button[data-view].active .nav-icon,
+html body #app-shell .nav-menu-panel button.active .nav-icon{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-blue-700)!important;
+  border-color:var(--pa-lock-blue-300)!important;
+}
+html body #app-shell :is(.sidebar-user,.sidebar-bottom,.ai-policy,.sidebar-user-card){
+  color:var(--pa-lock-white)!important;
+  border-color:rgba(169,206,255,.25)!important;
+}
+html body #app-shell .ai-policy{
+  background:rgba(0,117,251,.11)!important;
+}
+html body #app-shell .ai-policy>span{
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-blue-200)!important;
+}
+html body #app-shell :is(.ai-policy small,.sidebar-user small,.sidebar-user em){
+  color:var(--pa-lock-blue-200)!important;
+}
+html body #app-shell .sidebar-signout{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-blue-700)!important;
+  border-color:var(--pa-lock-blue-400)!important;
+  box-shadow:none!important;
+}
+html body #app-shell .sidebar-signout:hover{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-blue-600)!important;
+  border-color:var(--pa-lock-blue-300)!important;
+}
+
+/* Workspace canvas + cards: white/light logo-blue only. */
+html body #app-shell,
+html body #app-shell .app-content-wrap,
+html body #app-shell .app-content{
+  background:var(--pa-lock-white)!important;
+  color:var(--pa-lock-ink)!important;
+}
+html body #app-shell .app-topbar{
+  background:rgba(255,255,255,.98)!important;
+  border-bottom:1px solid var(--pa-lock-line)!important;
+}
+html body #app-shell :is(
+  .panel,.metric-card,.data-panel,.form-panel,.operation-card,.enterprise-card,
+  .notification-panel,.assistant-card,.account-card,.roadmap-card,.workspace-shortcut,
+  .learning-video-card,.verified-opportunity-card,.study-card,.trust-card,.score-card,
+  .score-tile,.score-summary-card,.checks-card,.setup-form,.answer-review,.answer-pane,
+  .evidence-card,.prep-card,.report-card,.feature-card
+){
+  background-color:var(--pa-lock-white)!important;
+  border-color:var(--pa-lock-line)!important;
+  color:var(--pa-lock-ink)!important;
+  box-shadow:0 10px 28px rgba(0,28,73,.055)!important;
+}
+html body #app-shell .metric-grid .metric-card:nth-child(4n+1){background:var(--pa-lock-white)!important}
+html body #app-shell .metric-grid .metric-card:nth-child(4n+2){background:var(--pa-lock-blue-050)!important}
+html body #app-shell .metric-grid .metric-card:nth-child(4n+3){background:var(--pa-lock-blue-075)!important}
+html body #app-shell .metric-grid .metric-card:nth-child(4n+4){background:var(--pa-lock-blue-100)!important}
+html body #app-shell .metric-card:before{background:var(--pa-lock-blue-500)!important}
+html body #app-shell :is(.metric-card,.panel,.data-panel,.form-panel,.operation-card,.workspace-shortcut):hover{
+  border-color:var(--pa-lock-blue-300)!important;
+  box-shadow:0 16px 38px rgba(0,28,73,.09)!important;
+}
+html body #app-shell :is(h1,h2,h3,h4,h5,h6,.panel-head h2,.metric-card strong,.table-primary){
+  color:var(--pa-lock-navy-900)!important;
+}
+html body #app-shell :is(p,small,.panel-head p,.metric-card small,.metric-card span,.table-secondary){
+  color:#52657c!important;
+}
+html body #app-shell .workspace-role-chip,
+html body #app-shell[data-placeai-role] .workspace-role-chip{
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-050)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell .data-toolbar,
+html body #app-shell .data-table thead th{
+  background:var(--pa-lock-blue-050)!important;
+  color:var(--pa-lock-navy-900)!important;
+  border-color:var(--pa-lock-line)!important;
+}
+html body #app-shell .data-table td{border-color:var(--pa-lock-blue-075)!important}
+
+/* All decorative/category states use logo tones rather than unrelated colours. */
+html body #app-shell :is(
+  .status-badge,.status-pill,.skill-tag,.tag,.chip,.pill,.notification-type,
+  .priority-label,.risk-flags span,.match-score,.trust-state-partial,.trust-state-missing
+){
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-075)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell :is(.status-badge,.status-pill)[class*="rejected"],
+html body #app-shell :is(.status-badge,.status-pill)[class*="danger"],
+html body #app-shell :is(.status-badge,.status-pill)[class*="warning"]{
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-blue-100)!important;
+  border-color:var(--pa-lock-blue-300)!important;
+}
+html body #app-shell :is(.progress-bar,.analysis-meter,.signal-meter){
+  background:var(--pa-lock-blue-075)!important;
+}
+html body #app-shell :is(.progress-bar i,.signal-meter i.on,.analysis-meter>span){
+  background:linear-gradient(90deg,var(--pa-lock-blue-500),var(--pa-lock-blue-700))!important;
+}
+html body #app-shell :is(.activity-icon,.metric-symbol,.roadmap-form-step>span){
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-075)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell .roadmap-phase-node-1,
+html body #app-shell .roadmap-phase-node-2,
+html body #app-shell .roadmap-phase-node-3,
+html body #app-shell .roadmap-phase-node-4{
+  background:linear-gradient(145deg,var(--pa-lock-white),var(--pa-lock-blue-050))!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell :is(.roadmap-phase-node-1,.roadmap-phase-node-2,.roadmap-phase-node-3,.roadmap-phase-node-4)>span{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-blue-600)!important;
+}
+html body #app-shell .roadmap-phase-stack>.panel:before{
+  background:linear-gradient(180deg,var(--pa-lock-blue-500),var(--pa-lock-navy-900))!important;
+}
+html body #app-shell :is(a,.text-button,.section-kicker,.card-kicker,.panel-head button,.auth-helper-link,.forgot-password,.workspace-tool .nav-icon){
+  color:var(--pa-lock-blue-700)!important;
+}
+html body #app-shell :is(input[type="checkbox"],input[type="radio"],input[type="range"]){
+  accent-color:var(--pa-lock-blue-600)!important;
+}
+html body #app-shell :is(input,textarea,select,.field-input,.form-control){
+  background:var(--pa-lock-white)!important;
+  color:var(--pa-lock-ink)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell :is(input,textarea,select,.field-input,.form-control):focus{
+  border-color:var(--pa-lock-blue-500)!important;
+  box-shadow:0 0 0 3px rgba(0,117,251,.12)!important;
+}
+html body #app-shell :is(.button-primary,.row-button.primary){
+  color:var(--pa-lock-white)!important;
+  background:linear-gradient(135deg,var(--pa-lock-blue-600),var(--pa-lock-blue-700))!important;
+  border-color:var(--pa-lock-blue-700)!important;
+  box-shadow:0 8px 20px rgba(0,82,184,.20)!important;
+}
+html body #app-shell :is(.button-primary,.row-button.primary):hover{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-blue-700)!important;
+  border-color:var(--pa-lock-blue-700)!important;
+}
+html body #app-shell :is(.button-secondary,.row-button,.icon-button,.command-launch){
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-white)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #app-shell :is(.button-secondary,.row-button,.icon-button,.command-launch):hover{
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-050)!important;
+  border-color:var(--pa-lock-blue-300)!important;
+}
+html body #app-shell :is(.button,.row-button,.app-nav button):focus-visible{
+  outline:2px solid var(--pa-lock-blue-400)!important;
+  outline-offset:3px!important;
+}
+
+/* Account drawer remains light but logo-bound. */
+html body .account-drawer-backdrop{background:rgba(0,28,73,.26)!important}
+html body .account-drawer{
+  background:var(--pa-lock-white)!important;
+  border-left-color:var(--pa-lock-line)!important;
+  box-shadow:-24px 0 70px rgba(0,28,73,.14)!important;
+}
+html body .account-drawer :is(h2,h3,strong){color:var(--pa-lock-navy-900)!important}
+html body .account-drawer :is(p,small,span){color:#52657c!important}
+html body .account-drawer nav :is(button,a){
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-white)!important;
+  border-color:var(--pa-lock-line)!important;
+}
+html body .account-drawer nav :is(button,a):hover{
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-050)!important;
+  border-color:var(--pa-lock-blue-300)!important;
+}
+html body .account-signout{
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-white)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body .account-signout:hover{
+  color:var(--pa-lock-white)!important;
+  background:var(--pa-lock-navy-900)!important;
+  border-color:var(--pa-lock-navy-900)!important;
+}
+
+/* Public marketing cards use only white + logo-blue fades. */
+html body #marketing-site :is(
+  .journey-card,.bento-card,.prep-role-card,.production-surface-card,.security-card,
+  .trust-card,.feature-card,.report-card,.verified-opportunity-card
+){
+  color:var(--pa-lock-ink)!important;
+  border-color:var(--pa-lock-line)!important;
+  box-shadow:0 10px 28px rgba(0,28,73,.055)!important;
+}
+html body #marketing-site .journey-grid .journey-card:nth-child(1){background:var(--pa-lock-white)!important}
+html body #marketing-site .journey-grid .journey-card:nth-child(2){background:var(--pa-lock-blue-050)!important}
+html body #marketing-site .journey-grid .journey-card:nth-child(3){background:var(--pa-lock-blue-075)!important}
+html body #marketing-site :is(.journey-symbol,.card-number,.section-kicker,.surface-kicker){
+  color:var(--pa-lock-blue-700)!important;
+}
+html body #marketing-site :is(.button-primary,[data-open-get-started]){
+  color:var(--pa-lock-white)!important;
+  background:linear-gradient(135deg,var(--pa-lock-blue-600),var(--pa-lock-blue-700))!important;
+  border-color:var(--pa-lock-blue-700)!important;
+}
+html body #marketing-site :is(.journey-card,.bento-card,.prep-role-card):hover{
+  border-color:var(--pa-lock-blue-300)!important;
+  box-shadow:0 16px 38px rgba(0,28,73,.09)!important;
+}
+html body #marketing-site .hero .eyebrow{
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-blue-050)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #marketing-site .hero .eyebrow::before{background:var(--pa-lock-blue-500)!important}
+html body #marketing-site .hero-journey-line{color:var(--pa-lock-blue-700)!important}
+html body #marketing-site .match-score{
+  color:var(--pa-lock-blue-700)!important;
+  background:var(--pa-lock-blue-075)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+
+/* Authentication surfaces stay premium white/light-blue. */
+html body #auth-overlay .auth-brand-panel,
+html body #auth-overlay .auth-form-panel,
+html body #auth-overlay .auth-modal{
+  background:var(--pa-lock-white)!important;
+  color:var(--pa-lock-navy-900)!important;
+  border-color:var(--pa-lock-line)!important;
+}
+html body #auth-overlay :is(.access-role-card,.access-selection-summary,.access-security-note,.auth-proof span){
+  color:var(--pa-lock-navy-900)!important;
+  background:var(--pa-lock-blue-050)!important;
+  border-color:var(--pa-lock-blue-150)!important;
+}
+html body #auth-overlay .access-role-card.is-selected{
+  background:var(--pa-lock-blue-075)!important;
+  border-color:var(--pa-lock-blue-500)!important;
+  box-shadow:0 0 0 3px rgba(0,117,251,.10)!important;
+}
+
+@media(max-width:760px){
+  html body #app-shell .app-sidebar{
+    box-shadow:12px 0 34px rgba(0,28,73,.20)!important;
+  }
+}
+
+
+/* Final mobile table contract: remove the outer HTML table box so legacy
+   intrinsic desktop widths cannot participate in the mobile card layout. */
+@media(max-width:760px){
+  html body #app-shell #app-content table[data-placeai-responsive="true"]{
+    display:contents!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>thead{
+    position:absolute!important;
+    inline-size:1px!important;
+    width:1px!important;
+    block-size:1px!important;
+    height:1px!important;
+    overflow:hidden!important;
+    clip:rect(0,0,0,0)!important;
+    white-space:nowrap!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody{
+    box-sizing:border-box!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+  }
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody>tr,
+  html body #app-shell #app-content table[data-placeai-responsive="true"]>tbody>tr>td{
+    box-sizing:border-box!important;
+    inline-size:100%!important;
+    width:100%!important;
+    max-inline-size:100%!important;
+    max-width:100%!important;
+    min-inline-size:0!important;
+    min-width:0!important;
+  }
+}
+
+/* Account drawer interaction contract: stay above the workspace shell. */
+html body .account-drawer-backdrop{z-index:10000!important}
+html body .account-drawer{z-index:10001!important;pointer-events:auto!important}
+
+
+/* Account drawer interaction stability.
+   Critical account actions must not move under the pointer during click. */
+html body .account-drawer-backdrop{
+  z-index:2147483000!important;
+  pointer-events:auto!important;
+}
+html body .account-drawer{
+  z-index:2147483001!important;
+  pointer-events:auto!important;
+  animation:none!important;
+  transition:none!important;
+  transform:none!important;
+  will-change:auto!important;
+}
+html body .account-signout,
+html body .account-signout:hover,
+html body .account-signout:focus,
+html body .account-signout:active{
+  transform:none!important;
+  transition:none!important;
+}

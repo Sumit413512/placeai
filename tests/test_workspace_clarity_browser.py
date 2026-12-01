@@ -69,6 +69,23 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     if role != 'institution_admin':
         assert page.locator('#page-eyebrow').is_hidden()
     assert page.locator('#app-nav button[aria-current="page"]').count() == 1
+    assert page.locator('.app-sidebar').evaluate('el => getComputedStyle(el).backgroundImage').find('linear-gradient') >= 0
+    active_nav = page.locator('#app-nav button[aria-current="page"]')
+    assert active_nav.evaluate('el => getComputedStyle(el).color') == 'rgb(255, 255, 255)'
+    assert active_nav.evaluate('el => getComputedStyle(el).backgroundColor') in {
+        'rgb(0, 104, 230)', 'rgba(0, 0, 0, 0)'
+    }
+    sidebar_colours = page.locator('.app-sidebar').evaluate(r'''root => {
+      const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+      return [...root.querySelectorAll('.nav-icon,.nav-group-label,#workspace-kind')]
+        .filter(visible).map(el => ({
+          color:getComputedStyle(el).color,
+          background:getComputedStyle(el).backgroundColor,
+          border:getComputedStyle(el).borderTopColor
+        }));
+    }''')
+    forbidden = ('106, 48, 68', '115, 43, 61', '209, 138, 104', '201, 155, 88', '139, 64, 86')
+    assert not [entry for entry in sidebar_colours if any(token in str(entry) for token in forbidden)], sidebar_colours
 
     page.locator('.sidebar-brand a').focus()
     page.keyboard.press('Shift+Tab')
