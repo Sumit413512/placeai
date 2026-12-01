@@ -36,7 +36,7 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261130-theme-a">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
-<link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
+<link rel="stylesheet" href="/static/brand-system.css?v=20261201-dark-footer1">
 </head>
 <body>
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
