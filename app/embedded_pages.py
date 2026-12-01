@@ -37,7 +37,6 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
-<link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head>
 <body>
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
@@ -260,6 +259,7 @@ INDEX_HTML = '''<!doctype html>
   <script src="/static/learning-video.js?v=20261123-study-targets1" defer></script>
   <link rel="stylesheet" href="/static/study-tracker.css?v=20261124-learning-visual1">
 <link rel="stylesheet" href="/static/evidence-vault.css?v=20261024-zensar1">
+<link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
   <script src="/static/study-tracker.js?v=20261124-learning-visual1" defer></script>
   <script src="/static/notes-reader.js?v=20261024-zensar1" defer></script>
   <script src="/static/learning-hub.js?v=20261124-learning-visual1" defer></script>
