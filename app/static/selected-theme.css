@@ -2501,16 +2501,17 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   border:1px solid #cfece5;
   border-radius:7px;
   background:#e8faf5 !important;
-  color:#001C49 !important;
+  color:#696579 !important;
 }
 #marketing-site .nutshell-icon svg {
-  width:42px;
-  height:42px;
+  width:44px;
+  height:44px;
   fill:none;
   stroke:currentColor;
-  stroke-width:1.65;
+  stroke-width:1.45;
   stroke-linecap:round;
   stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;
 }
 #marketing-site .nutshell-item strong {
   max-width:124px;
