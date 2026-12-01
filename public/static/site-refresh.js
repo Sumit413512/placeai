@@ -11,7 +11,7 @@
     if (document.querySelector('link[data-placeai-site-refresh]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/static/site-refresh.css';
+    link.href = '/static/site-refresh.css?v=20261201-dark-footer2';
     link.dataset.placeaiSiteRefresh = '';
     document.head.appendChild(link);
   }
@@ -106,6 +106,9 @@
   function buildFooter() {
     const footer = document.createElement('footer');
     footer.className = 'placeai-footer';
+    footer.style.setProperty('background-color', '#302733', 'important');
+    footer.style.setProperty('color', '#faf6f1', 'important');
+    footer.dataset.footerTheme = 'previous-dark';
     footer.innerHTML = `
       <div class="placeai-footer-shell">
         <div class="placeai-footer-main">
@@ -138,6 +141,18 @@
           <span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/acceptable-use">Acceptable use</a></span>
         </div>
       </div>`;
+    footer.querySelectorAll('p, a, span, small, strong, h3').forEach(node => {
+      node.style.setProperty('color', '#faf6f1', 'important');
+    });
+    const headings = footer.querySelectorAll('h3');
+    headings.forEach(node => node.style.setProperty('color', '#dfd1dc', 'important'));
+    const social = footer.querySelector('.placeai-social-button');
+    if (social) {
+      social.style.setProperty('background-color', '#49394b', 'important');
+      social.style.setProperty('border-color', '#a391a1', 'important');
+    }
+    const bottom = footer.querySelector('.placeai-footer-bottom');
+    if (bottom) bottom.style.setProperty('border-top-color', '#8c7b8b', 'important');
     return footer;
   }
 

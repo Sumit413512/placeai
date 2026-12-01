@@ -453,3 +453,38 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   }
 }
 
+/* PLACEAI_PREVIOUS_DARK_FOOTER_RESTORE_V1
+   Final brand-system exception: the public footer intentionally retains the prior charcoal-plum PlaceAI treatment. */
+body #marketing-site footer.placeai-footer,
+body #marketing-site footer.site-footer{
+  background:#302733!important;
+  color:#faf6f1!important;
+  border-color:#302733!important;
+  border-top:1px solid #302733!important;
+}
+body #marketing-site :is(footer.placeai-footer,footer.site-footer) :is(p,a,span,small,strong,h3){
+  color:#faf6f1!important;
+}
+body #marketing-site footer.placeai-footer h3{
+  color:#dfd1dc!important;
+}
+body #marketing-site footer.placeai-footer .placeai-footer-location,
+body #marketing-site footer.placeai-footer .placeai-footer-location strong{
+  color:#faf6f1!important;
+}
+body #marketing-site footer.placeai-footer .placeai-social-button{
+  background:#49394b!important;
+  color:#faf6f1!important;
+  border-color:#a391a1!important;
+}
+body #marketing-site footer.placeai-footer .placeai-social-button:hover{
+  background:#5b475b!important;
+}
+body #marketing-site footer.placeai-footer .placeai-footer-bottom{
+  border-top-color:#8c7b8b!important;
+}
+body #marketing-site :is(footer.placeai-footer,footer.site-footer) a:focus-visible{
+  outline:2px solid #faf6f1!important;
+  outline-offset:4px;
+}
+
