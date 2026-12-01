@@ -1136,13 +1136,21 @@
     openModal(`<span class="section-kicker">Human publication review</span><h2>${esc(item.title)}</h2><p class="form-intro">${esc((item.parent_title?item.parent_title+' · ':'')+item.editorial_status.replaceAll('_',' '))}</p>${media}${lessons}<details class="ai-box"><summary>Generated plan and source record</summary><pre style="white-space:pre-wrap;max-height:48vh;overflow:auto">${esc(JSON.stringify(payload,null,2))}</pre></details><div class="form-footer"><button class="button button-secondary" data-action="close-generic-modal">Close</button><button class="button button-secondary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="changes_requested">Request changes</button><button class="button button-primary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="approved" ${!canApprove?'disabled title="All planned videos and independent checks must finish first"':''}>${kind==='course'?'Approve complete course':'Approve'}</button></div>`);
   }
 
+  function setAccountDrawerOpen(open) {
+    const drawer = $('#account-drawer');
+    const backdrop = $('#account-drawer-backdrop');
+    const trigger = $('.account-trigger');
+    drawer?.classList.toggle('hidden', !open);
+    backdrop?.classList.toggle('hidden', !open);
+    drawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
+    trigger?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   document.addEventListener('click', async e => {
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
       await navigate(view.dataset.view);
-      $('#account-drawer')?.classList.add('hidden');
-      $('#account-drawer-backdrop')?.classList.add('hidden');
-      $('.account-trigger')?.setAttribute('aria-expanded','false');
+      setAccountDrawerOpen(false);
       if (window.matchMedia('(max-width: 760px)').matches) { $('.app-sidebar')?.classList.remove('open'); $('#sidebar-backdrop')?.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
       return;
     }
@@ -1158,13 +1166,13 @@
       else if(a==='toggle-password'){const input=action.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';action.textContent=input.type==='password'?'Show':'Hide';}
       else if(a==='toggle-sidebar'){const sidebar=$('.app-sidebar');const open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);$('#sidebar-backdrop')?.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);}
       else if(a==='toggle-account-drawer'){
-        const drawer=$('#account-drawer');const open=drawer?.classList.contains('hidden');
-        drawer?.classList.toggle('hidden',!open);$('#account-drawer-backdrop')?.classList.toggle('hidden',!open);
-        action.setAttribute('aria-expanded',open?'true':'false');
+        if (bootWorkspaceInFlight) await bootWorkspaceInFlight.catch(() => false);
+        const drawer=$('#account-drawer');
+        setAccountDrawerOpen(Boolean(drawer?.classList.contains('hidden')));
       }
-      else if(a==='close-account-drawer'){$('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');$('.account-trigger')?.setAttribute('aria-expanded','false');}
+      else if(a==='close-account-drawer'){setAccountDrawerOpen(false);}
       else if(a==='open-account-profile'){
-        $('#account-drawer')?.classList.add('hidden');$('#account-drawer-backdrop')?.classList.add('hidden');
+        setAccountDrawerOpen(false);
         if(state.nav.some(([,view])=>view==='profile')) await navigate('profile');
         else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
       }
