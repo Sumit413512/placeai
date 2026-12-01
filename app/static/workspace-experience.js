@@ -132,6 +132,20 @@
     setMoreButtonLabel(button, expanded);
   }
 
+  const responsiveTableObservers = new WeakMap();
+
+  function observeResponsiveTable(table) {
+    if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
+    const parent = table.parentElement;
+    if (!parent || typeof ResizeObserver !== 'function') return;
+    const current = responsiveTableObservers.get(table);
+    if (current?.parent === parent) return;
+    current?.observer?.disconnect();
+    const observer = new ResizeObserver(() => applyResponsiveTableSizing(table));
+    observer.observe(parent);
+    responsiveTableObservers.set(table, {observer, parent});
+  }
+
   function applyResponsiveTableSizing(table) {
     if (!(table instanceof HTMLTableElement) || table.dataset.placeaiResponsive !== 'true') return;
     const mobile = window.matchMedia('(max-width: 760px)').matches;
@@ -181,6 +195,7 @@
         table.dataset.placeaiTableEnhanced = '1';
       }
       applyResponsiveTableSizing(table);
+      observeResponsiveTable(table);
     }
   }
 
