@@ -581,3 +581,42 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
 
 /* Role is already shown by the selected role tab; avoid duplicate summary row. */
 #auth-overlay .access-login-heading{display:none!important;}
+
+/* Password visibility control: icon-only eye button. */
+#auth-overlay .password-wrap input{
+  padding-right:48px!important;
+}
+#auth-overlay .password-wrap button[data-access-toggle-password]{
+  position:absolute;
+  right:10px;
+  bottom:9px;
+  width:28px;
+  height:28px;
+  min-width:28px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#66768a;
+  cursor:pointer;
+  line-height:1;
+}
+#auth-overlay .password-wrap button[data-access-toggle-password]:hover{
+  background:#f3f6f9;
+  color:#22364d;
+}
+#auth-overlay .password-wrap button[data-access-toggle-password]:focus-visible{
+  outline:2px solid #4d7fb9;
+  outline-offset:2px;
+}
+#auth-overlay .password-eye-icon{
+  width:19px;
+  height:19px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
