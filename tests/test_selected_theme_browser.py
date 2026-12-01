@@ -132,8 +132,8 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator(".nutshell-highlights > div").count() == 3
         assert page.locator(".nutshell-item").count() == 13
         assert page.locator(".nutshell-icon").count() == 13
-        assert page.locator(".nutshell-startup-reference .startup-india-wordmark").count() == 1
-        assert page.locator(".nutshell-india-lion svg").count() == 1
+        assert page.locator(".nutshell-startup-reference .startup-reference-image").count() == 1
+        assert page.locator(".nutshell-india-lion .india-lion-reference-image").count() == 1
         icon_keys = page.locator(".nutshell-icon").evaluate_all("els => els.map(el => el.dataset.icon)")
         assert icon_keys == [
             "ai-powered", "easy-to-use", "industry-focused", "workflow-efficiency",
@@ -149,8 +149,12 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert "HTTPS Secure" in labels
         assert "Startup Built" in labels
         assert "Built in India" in labels
-        assert page.locator(".startup-india-wordmark").inner_text().replace(" ", "").lower() == "#startupindia"
-        assert page.locator(".nutshell-india-lion svg").evaluate("el => getComputedStyle(el).fill") == "rgb(17, 17, 17)"
+        startup_src = page.locator(".startup-reference-image").get_attribute("src")
+        lion_src = page.locator(".india-lion-reference-image").get_attribute("src")
+        assert startup_src.startswith("data:image/png;base64,")
+        assert lion_src.startswith("data:image/png;base64,")
+        assert page.locator(".startup-reference-image").bounding_box()["width"] >= 58
+        assert page.locator(".india-lion-reference-image").bounding_box()["width"] >= 50
         section_text = section.inner_text()
         for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
                             "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
