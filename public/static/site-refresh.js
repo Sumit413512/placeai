@@ -123,7 +123,6 @@
               <a href="#institutions">Institutions</a>
               <a href="#recruiters">Recruiters</a>
               <a href="#preparation-lab">Preparation Lab</a>
-              <a href="#security">Security</a>
             </div>
           </div>
           <div>
