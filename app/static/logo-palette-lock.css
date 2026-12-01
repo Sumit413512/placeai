@@ -440,3 +440,25 @@ html body .account-signout:active{
   transform:none!important;
   transition:none!important;
 }
+
+
+/* Persistent account drawer open state.
+   A late workspace refresh may re-add .hidden; body state remains authoritative. */
+html body.account-drawer-open #account-drawer.hidden{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+html body.account-drawer-open #account-drawer-backdrop.hidden{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+html body.account-drawer-open #account-drawer{
+  z-index:2147483001!important;
+}
+html body.account-drawer-open #account-drawer-backdrop{
+  z-index:2147483000!important;
+}

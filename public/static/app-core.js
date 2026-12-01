@@ -1140,6 +1140,7 @@
     const drawer = $('#account-drawer');
     const backdrop = $('#account-drawer-backdrop');
     const trigger = $('.account-trigger');
+    document.body.classList.toggle('account-drawer-open', Boolean(open));
     drawer?.classList.toggle('hidden', !open);
     backdrop?.classList.toggle('hidden', !open);
     drawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
@@ -1177,7 +1178,7 @@
         else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
       }
       else if(a==='open-privacy-centre')window.open('/static/privacy.html','_blank','noopener');
-      else if(a==='logout'){await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
+      else if(a==='logout'){setAccountDrawerOpen(false);await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
       else if(a==='reload-view')navigate(state.view);
       else if(a==='open-notifications')navigate('notifications');
       else if(a==='open-help-centre')window.open('/static/help.html','_blank','noopener');
