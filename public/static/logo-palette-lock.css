@@ -456,3 +456,29 @@ html body.account-drawer-open #account-drawer-backdrop.hidden{
   opacity:1!important;
   pointer-events:auto!important;
 }
+
+
+/* Keep the critical sign-out action at a stable viewport coordinate on mobile.
+   This prevents flex reflow or late async workspace updates from moving the target
+   between pointer-down and click. */
+@media(max-width:760px){
+  html body.account-drawer-open #account-drawer{
+    box-sizing:border-box!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    padding-bottom:88px!important;
+  }
+  html body.account-drawer-open #account-drawer .account-signout{
+    position:fixed!important;
+    right:16px!important;
+    bottom:16px!important;
+    left:auto!important;
+    width:min(358px,calc(100vw - 32px))!important;
+    min-height:48px!important;
+    margin:0!important;
+    z-index:2147483002!important;
+    visibility:visible!important;
+    opacity:1!important;
+    pointer-events:auto!important;
+  }
+}
