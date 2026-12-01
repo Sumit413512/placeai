@@ -91,6 +91,37 @@
     container.dataset.allSkills = 'true';
   }
 
+  function setEarlyAccountDrawerOpen(open) {
+    const drawer = document.querySelector('#account-drawer');
+    const backdrop = document.querySelector('#account-drawer-backdrop');
+    const trigger = document.querySelector('.account-trigger');
+    drawer?.classList.toggle('hidden', !open);
+    backdrop?.classList.toggle('hidden', !open);
+    drawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
+    trigger?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  document.addEventListener('click', event => {
+    if (window.__PLACEAI_APP_CORE_INTERACTIONS_READY__) return;
+    const action = event.target.closest?.('[data-action]');
+    if (!action) return;
+    const name = action.dataset.action;
+    if (name === 'toggle-account-drawer') {
+      const drawer = document.querySelector('#account-drawer');
+      setEarlyAccountDrawerOpen(Boolean(drawer?.classList.contains('hidden')));
+      return;
+    }
+    if (name === 'close-account-drawer') {
+      setEarlyAccountDrawerOpen(false);
+      return;
+    }
+    if (name === 'logout' && !document.querySelector('#account-drawer')?.classList.contains('hidden')) {
+      event.preventDefault();
+      window.fetch('/auth/logout', {method:'POST', credentials:'include'})
+        .finally(() => { location.href = '/'; });
+    }
+  });
+
   function loadScriptOnce(src, datasetKey) {
     if ([...document.scripts].some(script => script.src === new URL(src, document.baseURI).href)) return;
     const script = document.createElement('script');

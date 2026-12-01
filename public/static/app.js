@@ -27,7 +27,7 @@
   if (paletteLink && document.body) document.body.appendChild(paletteLink);
 
   const scripts = [
-    '/static/workspace-runtime.js?v=20261124-workspace-guide1',
+    '/static/workspace-runtime.js?v=20261201-account-drawer1',
     '/static/api-errors.js',
     '/static/auth-protection.js?v=20261123-mfa-layout1',
     '/static/access-portal.js?v=20261123-workspace-clarity1',

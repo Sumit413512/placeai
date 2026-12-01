@@ -1171,6 +1171,15 @@
     applyAccountDrawerState();
   }
 
+  // The shell is interactive before app-core finishes loading. Adopt any
+  // account drawer state opened by the early workspace runtime, then take over.
+  accountDrawerOpen = !$('#account-drawer')?.classList.contains('hidden');
+  if (accountDrawerOpen) {
+    ensureAccountDrawerStateObserver();
+    applyAccountDrawerState();
+  }
+  window.__PLACEAI_APP_CORE_INTERACTIONS_READY__ = true;
+
   document.addEventListener('click', async e => {
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
