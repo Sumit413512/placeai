@@ -1167,9 +1167,11 @@
       else if(a==='toggle-password'){const input=action.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';action.textContent=input.type==='password'?'Show':'Hide';}
       else if(a==='toggle-sidebar'){const sidebar=$('.app-sidebar');const open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);$('#sidebar-backdrop')?.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);}
       else if(a==='toggle-account-drawer'){
-        if (bootWorkspaceInFlight) await bootWorkspaceInFlight.catch(() => false);
         const drawer=$('#account-drawer');
-        setAccountDrawerOpen(Boolean(drawer?.classList.contains('hidden')));
+        const open = document.body.classList.contains('account-drawer-open')
+          ? false
+          : Boolean(drawer?.classList.contains('hidden'));
+        setAccountDrawerOpen(open);
       }
       else if(a==='close-account-drawer'){setAccountDrawerOpen(false);}
       else if(a==='open-account-profile'){
