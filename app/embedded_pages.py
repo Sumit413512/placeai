@@ -34,7 +34,7 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
 <link rel="stylesheet" href="/static/selected-theme.css?v=20261201-approved-art4">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
-<link rel="stylesheet" href="/static/access-portal.css?v=20261202-password-eye1">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261202-auth-logo-left1ssword-eye1">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
 </head>
