@@ -11,7 +11,7 @@
     if (document.querySelector('link[data-placeai-site-refresh]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/static/site-refresh.css';
+    link.href = '/static/site-refresh.css?v=20261201-dark-footer2';
     link.dataset.placeaiSiteRefresh = '';
     document.head.appendChild(link);
   }
