@@ -219,7 +219,7 @@
   <button id="account-drawer-backdrop" class="account-drawer-backdrop hidden" type="button" data-action="close-account-drawer" aria-label="Close account menu"></button>
   <aside id="account-drawer" class="account-drawer hidden" aria-label="Account menu">
     <header><div class="account-avatar-large" id="account-avatar-large" aria-hidden="true">U</div><div><strong id="account-name">User</strong><span id="account-role">Workspace member</span></div><button type="button" data-action="close-account-drawer" aria-label="Close account menu">x</button></header>
-    <nav aria-label="Account settings"><button type="button" data-action="open-account-profile"><span>Profile</span><small>Personal and placement details</small></button><a href="/static/privacy.html"><span>Privacy centre</span><small>Data choices and account privacy</small></a><a href="/static/help.html"><span>Help Centre</span><small>Guides and support</small></a></nav>
+    <nav aria-label="Account settings"><button type="button" data-action="open-account-profile"><span>Profile</span><small>Personal and placement details</small></button><button type="button" id="account-profile-approvals" data-view="approvals" hidden><span>Profile approvals</span><small>Review profile change requests and approval status</small></button><a href="/static/privacy.html"><span>Privacy centre</span><small>Data choices and account privacy</small></a><a href="/static/help.html"><span>Help Centre</span><small>Guides and support</small></a></nav>
     <div class="account-drawer-note"><strong>Protected workspace</strong><p>Your role and institution permissions control every record you can access.</p></div>
     <button class="account-signout" type="button" data-action="logout">Sign out</button>
   </aside>
