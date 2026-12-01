@@ -123,8 +123,10 @@ def test_public_homepage_is_conversion_focused_and_compact():
     assert "One operating layer" not in app_html
     assert "Platform Admin" not in app_html
     assert "production-surface-card hero-surface-card" not in app_html
-    assert app_html.count('class="preparation-icon"') == 6
-    assert "Everything students need to prepare and get placed." in app_html
+    assert app_html.count('data-feature-slide="') == 7
+    assert 'data-feature-carousel' in app_html
+    for title in ("Video learning", "Notes and PDFs", "Mock interview & assessment", "Study tracker & roadmap", "Resume & profile", "Campus opportunities", "Job opportunities"):
+        assert title in app_html
     assert '<a href="#journey">How it works</a>' in site_refresh
     assert '<a href="#nutshell">Nutshell</a>' not in site_refresh
     assert '<a href="#preparation-lab">Features</a>' in site_refresh
