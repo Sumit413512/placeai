@@ -36,13 +36,19 @@ def test_live_interview_is_real_provider_backed_not_static_pretend():
 
 def test_live_routes_are_authenticated():
     client=TestClient(app)
-    for method,path in (("GET","/mock-interview/live/status"),("POST","/mock-interview/live/start"),("POST","/mock-interview/live/end")):
+    for method,path in (
+        ("GET","/mock-interview/live/status"),
+        ("POST","/mock-interview/live/start"),
+        ("POST","/mock-interview/live/end"),
+        ("POST","/mock-interview/live/assessment/test/questions/1"),
+    ):
         response=client.request(method,path)
         assert response.status_code in (401,403,422)
     paths=client.get("/openapi.json").json()["paths"]
     assert "/mock-interview/live/status" in paths
     assert "/mock-interview/live/start" in paths
     assert "/mock-interview/live/end" in paths
+    assert "/mock-interview/live/assessment/{interview_id}/questions/{question_id}" in paths
 
 
 def test_provider_url_must_be_tavus_daily_only():
@@ -169,3 +175,88 @@ def test_live_video_cannot_overlap_secure_proctored_assessment():
     assert "if(window.PlaceAILiveInterview?.isActive())" in js
     assert "End the live AI interview before starting the secure assessment" in js
     assert "isActive:()=>Boolean(session)" in live_js
+
+
+@pytest.mark.parametrize("section,mode,active,echo,expected", [
+    ("behavioral", "video", True, True, None),
+    ("resume", "audio", True, True, 404),
+    ("behavioral", "video", False, True, 409),
+    ("behavioral", "video", True, False, 503),
+])
+def test_module_avatar_starts_only_for_active_demo_hr_question_with_silent_echo_pal(
+    monkeypatch, section, mode, active, echo, expected,
+):
+    import asyncio
+    from datetime import timedelta
+    from fastapi import Response
+    from app.models import utcnow
+
+    now = utcnow()
+    root = SimpleNamespace(
+        exam_started_at=now if active else None,
+        expires_at=now + timedelta(hours=1),
+        submission_json=None,
+    )
+    interview = SimpleNamespace(overall_score=None, job=object())
+    question = {
+        "section": section,
+        "response_mode": mode,
+        "question": "Tell us about a difficult team decision.",
+    }
+    monkeypatch.setattr(live.answer_recording, "owned", lambda *a: (root, interview, question, None))
+    monkeypatch.setattr(live, "is_trial_demo_job", lambda job: job is interview.job)
+    monkeypatch.setattr(live, "enforce_rate_limit", lambda *a, **kw: None)
+    monkeypatch.setenv("TAVUS_API_KEY", "test")
+    monkeypatch.setenv("TAVUS_FACE_ID", "r-test")
+    monkeypatch.setenv("TAVUS_ASSESSMENT_PAL_ID", "p-echo")
+    calls = []
+
+    async def provider(method, url, key, *, payload=None):
+        calls.append((method, url, payload))
+        if method == "GET":
+            return {
+                "pipeline_mode": "echo" if echo else "full",
+                "greeting": "",
+                "dynamic_greeting": False,
+            }
+        return {
+            "conversation_id": "conv-test",
+            "meeting_token": "private-token",
+            "conversation_url": "https://tavus.daily.co/test",
+        }
+
+    monkeypatch.setattr(live, "_provider", provider)
+
+    def start():
+        return asyncio.run(live.module_avatar_start(
+            "interview-test", 42, Response(), None, SimpleNamespace(id="student"), None
+        ))
+
+    if expected is not None:
+        with pytest.raises(HTTPException) as error:
+            start()
+        assert error.value.status_code == expected
+        assert not any(method == "POST" for method, _, _ in calls)
+        return
+
+    result = start()
+    assert result["meeting_token"] == "private-token"
+    assert result["conversation_url"] == "https://tavus.daily.co/test"
+    payload = calls[-1][2]
+    assert payload["require_auth"] is True
+    assert payload["max_participants"] == 2
+    assert payload["dynamic_greeting"] is False
+    assert payload["properties"]["enable_recording"] is False
+
+
+def test_module_avatar_frontend_is_private_echo_and_falls_back_to_browser_speech():
+    html=(ROOT/"app/templates/mock-interview.html").read_text()
+    js=(ROOT/"app/static/mock-interview.js").read_text()
+    avatar=(ROOT/"app/static/module-hr-avatar.js").read_text()
+    assert "module-hr-avatar.js?v=20261201-module-hr2" in html
+    assert "state.session?.module_hr_avatar" in js
+    assert "try { await playback.finished; played = true; }" in js
+    assert "conversation.echo" in avatar
+    assert "meeting_token" in avatar
+    assert "enable_recording" not in avatar
+    assert avatar==(ROOT/"public/static/module-hr-avatar.js").read_text()
