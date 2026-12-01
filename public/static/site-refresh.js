@@ -114,15 +114,14 @@
         <div class="placeai-footer-main">
           <div class="placeai-footer-brand">
             <a class="brand brand-light" href="#top" aria-label="PlaceAI home"><span class="brand-mark" aria-hidden="true"></span><span>PlaceAI</span></a>
-            <p>AI-assisted campus placement operations and preparation for institutions, recruiters and students.</p>
+            <p>AI-assisted learning, placement preparation and campus opportunities in one connected journey.</p>
           </div>
           <div>
             <h3>Explore</h3>
             <div class="placeai-footer-links">
-              <a href="#platform">Platform</a>
-              <a href="#institutions">Institutions</a>
-              <a href="#recruiters">Recruiters</a>
-              <a href="#preparation-lab">Preparation Lab</a>
+              <a href="#journey">How it works</a>
+              <a href="#nutshell">Nutshell</a>
+              <a href="#preparation-lab">Features</a>
             </div>
           </div>
           <div>
