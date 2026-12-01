@@ -3031,3 +3031,280 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   box-shadow:none!important;
 }
 
+/* PLACEAI_FEATURE_CAROUSEL_V1 — blue/logo-themed interactive feature showcase. */
+#marketing-site .feature-carousel-section{
+  max-width:1420px!important;
+  padding-top:72px!important;
+  padding-bottom:76px!important;
+}
+#marketing-site .feature-carousel-heading{
+  align-items:end!important;
+  margin-bottom:30px!important;
+}
+#marketing-site .feature-carousel-heading h2{
+  color:var(--pa-logo-navy)!important;
+  font-size:clamp(38px,4.6vw,64px)!important;
+  line-height:1.06!important;
+  letter-spacing:-.045em!important;
+}
+#marketing-site .feature-carousel-heading h2 span{color:var(--pa-logo-blue-aa)!important}
+#marketing-site .feature-carousel-heading>p{
+  max-width:610px!important;
+  padding-left:28px!important;
+  border-left:4px solid var(--pa-logo-blue)!important;
+  color:#44566f!important;
+  font-size:18px!important;
+  line-height:1.55!important;
+}
+#marketing-site .feature-carousel{
+  position:relative;
+  min-width:0;
+}
+#marketing-site .feature-carousel-stage{
+  overflow:hidden;
+  border:1px solid #cfe0f6;
+  border-radius:26px;
+  background:linear-gradient(135deg,#f7fbff 0%,#eaf4ff 100%);
+  box-shadow:0 22px 55px rgba(0,70,150,.10);
+}
+#marketing-site .feature-slide{
+  min-height:490px;
+  display:grid;
+  grid-template-columns:minmax(390px,.92fr) minmax(0,1.35fr);
+  align-items:stretch;
+  animation:placeaiFeatureIn .38s ease both;
+}
+#marketing-site .feature-slide[hidden]{display:none!important}
+@keyframes placeaiFeatureIn{
+  from{opacity:.35;transform:translateX(18px)}
+  to{opacity:1;transform:translateX(0)}
+}
+#marketing-site .feature-slide-copy{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:18px;
+  padding:48px 44px 44px 52px;
+  background:linear-gradient(135deg,#fff 0%,#f3f8ff 100%);
+}
+#marketing-site .feature-slide-icon{
+  display:grid;
+  place-items:center;
+  width:58px;
+  height:58px;
+  border:1px solid #b8d5fa;
+  border-radius:16px;
+  background:#e4f0ff;
+  color:var(--pa-logo-blue-aa);
+}
+#marketing-site .feature-slide-icon svg{
+  width:29px;
+  height:29px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#marketing-site .feature-slide-kicker{
+  display:block;
+  margin-bottom:7px;
+  color:var(--pa-logo-blue-deep)!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+#marketing-site .feature-slide-copy h3{
+  margin:0 0 9px;
+  color:var(--pa-logo-navy)!important;
+  font-size:clamp(34px,3.2vw,48px)!important;
+  line-height:1.04!important;
+  letter-spacing:-.04em!important;
+}
+#marketing-site .feature-slide-copy p{
+  max-width:520px;
+  margin:0;
+  color:#44566f!important;
+  font-size:17px!important;
+  line-height:1.62!important;
+}
+#marketing-site .feature-slide-copy ul{
+  display:grid;
+  gap:10px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+#marketing-site .feature-slide-copy li{
+  position:relative;
+  padding-left:28px;
+  color:#18345a!important;
+  font-size:15px!important;
+  line-height:1.45!important;
+}
+#marketing-site .feature-slide-copy li:before{
+  content:"✓";
+  position:absolute;
+  left:0;
+  top:-1px;
+  display:grid;
+  place-items:center;
+  width:19px;
+  height:19px;
+  border-radius:50%;
+  background:#dcecff;
+  color:var(--pa-logo-blue-aa);
+  font-size:12px;
+  font-weight:900;
+}
+#marketing-site .feature-slide-cta{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  width:fit-content;
+  min-height:48px;
+  margin-top:4px;
+  padding:0 23px;
+  border:1px solid var(--pa-logo-blue-aa);
+  border-radius:12px;
+  background:var(--pa-logo-blue-aa)!important;
+  color:#fff!important;
+  font-size:15px!important;
+  font-weight:700!important;
+  text-decoration:none!important;
+  box-shadow:0 10px 24px rgba(0,104,230,.18);
+}
+#marketing-site .feature-slide-cta:hover{
+  background:var(--pa-logo-blue-deep)!important;
+  border-color:var(--pa-logo-blue-deep)!important;
+}
+#marketing-site .feature-slide-media{
+  position:relative;
+  min-height:490px;
+  margin:0;
+  overflow:hidden;
+  background:#dbeaff;
+}
+#marketing-site .feature-slide-media:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,rgba(230,242,255,.34),transparent 26%);
+  pointer-events:none;
+}
+#marketing-site .feature-slide-media img{
+  width:100%;
+  height:100%;
+  min-height:490px;
+  display:block;
+  object-fit:cover;
+  object-position:center;
+}
+#marketing-site .feature-carousel-arrow{
+  position:absolute;
+  z-index:5;
+  top:235px;
+  width:54px;
+  height:54px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:1px solid #c9dbef;
+  border-radius:50%;
+  background:#fff!important;
+  color:var(--pa-logo-blue-aa)!important;
+  box-shadow:0 10px 30px rgba(0,28,73,.10);
+  font-size:35px;
+  line-height:1;
+  cursor:pointer;
+}
+#marketing-site .feature-carousel-prev{left:-26px}
+#marketing-site .feature-carousel-next{right:-26px}
+#marketing-site .feature-carousel-arrow:hover{
+  border-color:var(--pa-logo-blue)!important;
+  transform:translateY(-1px);
+}
+#marketing-site .feature-carousel-tabs{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(128px,1fr));
+  gap:10px;
+  margin:20px 0 0;
+  overflow-x:auto;
+  padding:1px 1px 8px;
+  scrollbar-width:thin;
+}
+#marketing-site .feature-carousel-tabs button{
+  min-height:70px;
+  padding:10px 12px;
+  border:1px solid #d7e4f3;
+  border-radius:14px;
+  background:#f7fbff!important;
+  color:#17375f!important;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  line-height:1.25;
+  cursor:pointer;
+}
+#marketing-site .feature-carousel-tabs button:hover{
+  background:#edf5ff!important;
+  border-color:#a9cdf7!important;
+}
+#marketing-site .feature-carousel-tabs button.is-active{
+  background:linear-gradient(135deg,var(--pa-logo-blue-aa),#0b74f0)!important;
+  border-color:var(--pa-logo-blue-aa)!important;
+  color:#fff!important;
+  box-shadow:0 10px 22px rgba(0,104,230,.16);
+}
+#marketing-site .feature-carousel-dots{
+  display:flex;
+  justify-content:center;
+  gap:9px;
+  margin-top:12px;
+}
+#marketing-site .feature-carousel-dots button{
+  width:9px;
+  height:9px;
+  padding:0;
+  border:0;
+  border-radius:999px;
+  background:#c7d9ed!important;
+  cursor:pointer;
+}
+#marketing-site .feature-carousel-dots button.is-active{
+  width:28px;
+  background:var(--pa-logo-blue-aa)!important;
+}
+@media(max-width:980px){
+  #marketing-site .feature-carousel-heading{display:grid!important;gap:18px!important;align-items:start!important}
+  #marketing-site .feature-carousel-heading>p{padding-left:18px!important}
+  #marketing-site .feature-slide{grid-template-columns:1fr}
+  #marketing-site .feature-slide-media{min-height:360px;order:-1}
+  #marketing-site .feature-slide-media img{min-height:360px}
+  #marketing-site .feature-slide-copy{padding:34px 30px 38px}
+  #marketing-site .feature-carousel-arrow{top:170px}
+}
+@media(max-width:760px){
+  #marketing-site .feature-carousel-section{padding-top:48px!important;padding-bottom:54px!important}
+  #marketing-site .feature-carousel-heading h2{font-size:38px!important}
+  #marketing-site .feature-carousel-heading>p{font-size:16px!important}
+  #marketing-site .feature-carousel-stage{border-radius:18px}
+  #marketing-site .feature-slide-media{min-height:250px}
+  #marketing-site .feature-slide-media img{min-height:250px}
+  #marketing-site .feature-slide-copy{padding:26px 22px 30px}
+  #marketing-site .feature-slide-copy h3{font-size:33px!important}
+  #marketing-site .feature-slide-copy p{font-size:16px!important}
+  #marketing-site .feature-carousel-arrow{
+    top:112px;
+    width:44px;
+    height:44px;
+    font-size:30px;
+  }
+  #marketing-site .feature-carousel-prev{left:10px}
+  #marketing-site .feature-carousel-next{right:10px}
+  #marketing-site .feature-carousel-tabs{grid-template-columns:repeat(7,150px);margin-top:14px}
+  #marketing-site .feature-carousel-tabs button{min-height:62px}
+}
+
