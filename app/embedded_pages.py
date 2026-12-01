@@ -32,7 +32,7 @@ INDEX_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-nutshell-compact2">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-india-cards3">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
@@ -51,8 +51,7 @@ INDEX_HTML = '''<!doctype html>
       </a>
       <nav class="marketing-nav" aria-label="Primary navigation">
         <a href="#journey">How it works</a>
-        <a href="#nutshell">Nutshell</a>
-        <a href="#preparation-lab">Features</a>
+                <a href="#preparation-lab">Features</a>
         <a href="/static/help.html">Help &amp; Support</a>
       </nav>
       <div class="header-actions">
@@ -94,10 +93,10 @@ INDEX_HTML = '''<!doctype html>
       </section>
 
 
-      <section id="nutshell" class="nutshell-section" aria-labelledby="nutshell-title">
+      <section id="placeai-overview" class="nutshell-section" aria-labelledby="placeai-overview-title">
         <div class="section-shell nutshell-shell">
           <div class="nutshell-heading">
-            <h2 id="nutshell-title">PlaceAI In A <span>Nutshell</span></h2>
+            <h2 id="placeai-overview-title">PlaceAI <span>Overview</span></h2>
             <p>One connected workspace for students, placement teams and recruiters.</p>
           </div>
 
@@ -107,16 +106,46 @@ INDEX_HTML = '''<!doctype html>
             <div><strong>Placement Progress</strong><span>Roadmaps, applications, interviews &amp; offers in one clear workflow.</span></div>
           </div>
 
-          <div class="nutshell-origin" aria-label="PlaceAI origin and startup ecosystem">
+          <div class="nutshell-origin" aria-label="India initiative references">
             <article class="nutshell-origin-card">
               <span class="nutshell-origin-mark nutshell-origin-startup" aria-hidden="true">
-                <svg viewBox="0 0 72 72" focusable="false"><path d="M18 47h12V35h12V23h12"/><path d="M47 18h9v9"/></svg>
+                <svg class="startup-india-mark" viewBox="0 0 300 120" role="presentation" focusable="false">
+                  <text x="22" y="69" font-family="Arial,Helvetica,sans-serif" font-size="37" font-weight="800" letter-spacing="-2" fill="#050505">#startupindia</text>
+                  <path d="M213 86h28V68h24V50h19" fill="none" stroke="#a96494" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
+                  <circle cx="281" cy="47" r="4.5" fill="#824d79"/>
+                </svg>
               </span>
-              <div><strong>Startup India / BHASKAR</strong><span>Profile registered in India’s startup ecosystem.</span></div>
+              <strong>Start-Up India</strong>
             </article>
+
             <article class="nutshell-origin-card">
-              <span class="nutshell-origin-mark nutshell-origin-india" aria-hidden="true"><b>IN</b></span>
-              <div><strong>Built in India</strong><span>Designed and developed in India.</span></div>
+              <span class="nutshell-origin-mark nutshell-origin-make-india" aria-hidden="true">
+                <svg class="make-india-lion-mark" viewBox="0 0 340 170" role="presentation" focusable="false">
+                  <g fill="#050505">
+                    <path d="M79 58c30-20 91-27 159-12l24 8c14 5 23 16 24 29 1 15-10 26-29 31l-30 2-14 30h-18l8-31-43-2-9 33h-18l7-36-37-6-18 15-19-6 19-27 23-5z"/>
+                    <path d="M245 43l12-15 10 4 10-12 12 10 13-4 5 15 15 5-5 14 12 12-11 12 3 15-15 3-9 14-14-7-12 11-11-12-15 3-4-15-13-8 8-14-9-12 12-9z"/>
+                    <path d="M281 50l20 2 19 13-2 18-18 7-12 14-19-4-6-16 6-17z"/>
+                    <path d="M83 62C58 59 35 49 27 35 19 21 28 7 45 8c13 1 23 10 23 21-6-9-18-11-24-6-8 8 7 21 39 25z"/>
+                    <path d="M105 105h25l-10 42H95zm48 5h23l-3 37h-24zm53 4h24l8 33h-23zm33-4h22l25 29-18 9-29-25z"/>
+                  </g>
+                  <g fill="none" stroke="#fff" stroke-width="3">
+                    <circle cx="112" cy="73" r="12"/><circle cx="112" cy="73" r="4"/>
+                    <path d="M112 57v7m0 18v7m-16-16h7m18 0h7m-27-11 6 5m10 10 6 5m0-20-6 5m-10 10-6 5"/>
+                    <circle cx="153" cy="62" r="10"/><circle cx="153" cy="62" r="3.5"/>
+                    <path d="M153 49v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
+                    <circle cx="206" cy="67" r="13"/><circle cx="206" cy="67" r="4"/>
+                    <path d="M206 50v7m0 20v7m-17-17h7m20 0h7m-29-12 6 6m12 12 6 6m0-24-6 6m-12 12-6 6"/>
+                    <circle cx="247" cy="76" r="10"/><circle cx="247" cy="76" r="3"/>
+                    <path d="M247 63v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
+                    <circle cx="119" cy="111" r="9"/><circle cx="119" cy="111" r="3"/>
+                    <circle cx="183" cy="113" r="10"/><circle cx="183" cy="113" r="3"/>
+                    <circle cx="229" cy="119" r="9"/><circle cx="229" cy="119" r="3"/>
+                    <circle cx="285" cy="74" r="9"/><circle cx="285" cy="74" r="3"/>
+                  </g>
+                  <text x="121" y="96" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="900" fill="#fff" letter-spacing=".5">MAKE IN INDIA</text>
+                </svg>
+              </span>
+              <strong>Make In India</strong>
             </article>
           </div>
         </div>
