@@ -157,8 +157,8 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert 28 <= startup_box["height"] <= 32
         assert 66 <= lion_box["width"] <= 70
         assert 30 <= lion_box["height"] <= 34
-        assert page.locator(".startup-vector-mark text").inner_text() == "#startupindia"
-        assert page.locator(".india-lion-vector-mark text").inner_text() == "BUILT IN INDIA"
+        assert page.locator(".startup-vector-mark text").text_content() == "#startupindia"
+        assert page.locator(".india-lion-vector-mark text").text_content() == "BUILT IN INDIA"
         for selector in (".startup-vector-mark", ".india-lion-vector-mark"):
             assert page.locator(selector).evaluate("el => getComputedStyle(el).shapeRendering") == "geometricprecision"
         section_text = section.inner_text()
