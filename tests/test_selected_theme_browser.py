@@ -114,10 +114,7 @@ def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(brow
         assert abs(hero["y"] - header["y"] - header["height"]) <= 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.locator('.hero [data-open-get-started]').click()
-        page.locator('#get-started-view [data-access-role]').first.wait_for()
-        assert page.url.endswith("/get-started?role=choose")
-        assert page.locator('#get-started-view [data-access-role]').count() == 4
-        page.locator('#get-started-view [data-access-role="student"]').click()
-        page.locator('#get-started-view [data-start-action="login"]').click()
+        page.locator('#login-view [data-access-role]').first.wait_for()
         assert page.url.endswith("/sign-in?role=student")
+        assert page.locator('#login-view [data-access-role]').count() == 4
     page.close()
