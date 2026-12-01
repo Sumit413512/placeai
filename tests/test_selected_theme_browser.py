@@ -144,9 +144,8 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
             "Placement Ready", "Cloud Deployed", "HTTPS Secure", "Start-Up India", "Make In India"
         ]
         assert page.locator(".startup-vector-mark").count() == 1
-        assert page.locator(".india-lion-vector-mark").count() == 1
+        assert page.locator(".make-india-upload-mark").count() == 1
         assert page.locator(".startup-vector-mark text").text_content() == "#startupindia"
-        assert page.locator(".india-lion-vector-mark text").text_content() == "MAKE IN INDIA"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
