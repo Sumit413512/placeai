@@ -67,10 +67,10 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
     for width in (390, 1440):
         page.set_viewport_size({"width": width, "height": 900})
         page.goto(BASE_URL, wait_until="load")
-        footer = page.locator("#marketing-site .placeai-footer")
+        footer = page.locator("#marketing-site .site-footer")
         footer.wait_for(state="visible")
         footer_bg = footer.evaluate("el => getComputedStyle(el).backgroundColor")
-        assert footer_bg == "rgb(48, 39, 51)"
+        assert footer_bg == "rgb(255, 255, 255)"
         for label in footer.locator("p, h3, a").all():
             if label.is_visible():
                 colour = label.evaluate("el => getComputedStyle(el).color")
@@ -82,7 +82,7 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
         for card, background in zip(cards.all(), backgrounds):
             colour = card.locator("p").evaluate("el => getComputedStyle(el).color")
             assert _contrast(colour, background) >= 4.5
-        primary = page.locator('.hero [data-open-get-started]')
+        primary = page.locator('#marketing-site .site-header [data-open-get-started]')
         colours = primary.evaluate("el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]")
         assert _contrast(*colours) >= 4.5
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -113,7 +113,7 @@ def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(brow
         hero = page.locator("#marketing-site .home-hero-surface").bounding_box()
         assert abs(hero["y"] - header["y"] - header["height"]) <= 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        page.locator('.hero [data-open-get-started]').click()
+        page.locator('#marketing-site .site-header [data-open-get-started]').click()
         page.locator('#login-view [data-access-role]').first.wait_for()
         assert page.url.endswith("/sign-in?role=student")
         assert page.locator('#login-view [data-access-role]').count() == 4
@@ -213,7 +213,7 @@ def test_homepage_compact_conversion_structure(browser):  # noqa: F811
     assert page.locator("#institutions").count() == 0
     assert page.locator("#recruiters").count() == 0
     assert page.locator(".hero-surface-card").count() == 0
-    assert page.locator("#preparation-lab .preparation-grid > article").count() == 6
+    assert page.locator("#preparation-lab .feature-slide").count() == 7
     assert page.locator('a[href="#journey"]').count() >= 1
     assert page.locator('a[href="#nutshell"]').count() == 0
     assert page.locator('a[href="#preparation-lab"]').count() >= 1
