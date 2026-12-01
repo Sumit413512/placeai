@@ -216,7 +216,7 @@
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `${selectionSummary(loginRole)}<span class="section-kicker">Secure access</span><h2 id="auth-title">${role.label} login</h2><p class="form-intro">Continue with Google or use your email and password.</p><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form><p class="access-new-account">New to PlaceAI? <button type="button" class="text-button" data-register-link>${loginRole === 'student' ? 'Create an account' : 'Request workspace access'}</button></p>`;
+    view.innerHTML = `<span class="section-kicker">Login</span><h2 id="auth-title">Welcome back</h2><p class="form-intro">Choose your role, then sign in to your PlaceAI workspace.</p><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div class="access-login-heading"><span>Sign in as</span><strong>${role.label}</strong></div><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -230,8 +230,8 @@
       $('#role-login-error', view).textContent = '';
     }
     loginRole = roleKey;
-    $('#auth-title', view).textContent = role.label + ' sign in';
-    $('[data-register-link]', view).textContent = roleKey === 'student' ? 'Create an account' : 'Request workspace access';
+    const roleHeading = $('.access-login-heading strong', view);
+    if (roleHeading) roleHeading.textContent = role.label;
     if (document.body.classList.contains('placeai-access-page')) writeAccessPage('login', roleKey);
     view.querySelectorAll('[data-access-role-mode="login"]').forEach(button => {
       const selected = button.dataset.accessRole === roleKey;
@@ -262,10 +262,9 @@
     const student = createRole === 'student';
     const form = createRole === 'student' ? studentSignupForm() : controlledAccessForm(createRole);
     const title = student ? 'Create your student account' : 'Request ' + roles[createRole].label + ' access';
-    const intro = student ? 'Create an account with Google or your email address.' : 'College, recruiter and platform access is reviewed before activation.';
-    const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or sign up with email</div>' : '';
-    const requestLink = student ? '<p class="form-intro">Need a college or recruiter workspace? <button type="button" class="text-button" data-request-workspace>Request access</button></p>' : '';
-    view.innerHTML = `${selectionSummary(createRole)}<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${methods}${form}${requestLink}`;
+    const intro = student ? 'Choose Student and register with Google or your email address.' : 'Select the correct role. College, recruiter and platform access is reviewed before activation.';
+    const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or register with email</div>' : '';
+    view.innerHTML = `<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
     if (student && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -316,7 +315,11 @@
     }
     const role = new URLSearchParams(location.search).get('role');
     loginRole = createRole = Object.hasOwn(roles, role) ? role : 'student';
-    if (mode === 'start') startRole = Object.hasOwn(roles, role) ? role : '';
+    if (mode === 'start') {
+      loginRole = Object.hasOwn(roles, role) ? role : 'student';
+      showView('login');
+      return;
+    }
     showView(mode);
   }
 
@@ -471,8 +474,8 @@
     if (getStarted) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      startRole = '';
-      showView('start', getStarted);
+      loginRole = 'student';
+      showView('login', getStarted);
       return;
     }
     const loginOpen = event.target.closest('[data-open-auth="login"]');
