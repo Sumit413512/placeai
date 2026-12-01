@@ -599,7 +599,7 @@
     const accountRole = $('#account-role');
     if (accountRole) accountRole.textContent = state.me.role.replaceAll('_',' ');
     $('#workspace-avatar').textContent = state.me.role === 'institution_admin' ? 'I' : state.me.role === 'recruiter' ? 'R' : state.me.role === 'platform_admin' ? 'P' : 'S';
-    $('#workspace-kind').textContent = state.me.role === 'institution_admin' ? 'Institution workspace' : state.me.role === 'recruiter' ? 'Recruiter workspace' : state.me.role === 'platform_admin' ? 'Platform control' : 'Student workspace';
+    $('#workspace-kind').textContent = state.me.role === 'institution_admin' ? 'Institution Workspace' : state.me.role === 'recruiter' ? 'Recruiter Workspace' : state.me.role === 'platform_admin' ? 'Platform Control' : 'Student Workspace';
     // Keep the account name once, beside the sign-out action.
     $('#workspace-name').textContent = '';
     $('#workspace-name').hidden = true;
