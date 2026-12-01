@@ -619,7 +619,10 @@
     run.then(
       result => {
         if (bootWorkspaceInFlight === run) bootWorkspaceInFlight = null;
-        if (result) bootWorkspaceCompleted = true;
+        if (result) {
+          bootWorkspaceCompleted = true;
+          if (accountDrawerRequestedOpen) setAccountDrawerOpen(true);
+        }
       },
       () => { if (bootWorkspaceInFlight === run) bootWorkspaceInFlight = null; }
     );
@@ -1136,7 +1139,10 @@
     openModal(`<span class="section-kicker">Human publication review</span><h2>${esc(item.title)}</h2><p class="form-intro">${esc((item.parent_title?item.parent_title+' · ':'')+item.editorial_status.replaceAll('_',' '))}</p>${media}${lessons}<details class="ai-box"><summary>Generated plan and source record</summary><pre style="white-space:pre-wrap;max-height:48vh;overflow:auto">${esc(JSON.stringify(payload,null,2))}</pre></details><div class="form-footer"><button class="button button-secondary" data-action="close-generic-modal">Close</button><button class="button button-secondary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="changes_requested">Request changes</button><button class="button button-primary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="approved" ${!canApprove?'disabled title="All planned videos and independent checks must finish first"':''}>${kind==='course'?'Approve complete course':'Approve'}</button></div>`);
   }
 
+  let accountDrawerRequestedOpen = false;
+
   function setAccountDrawerOpen(open) {
+    accountDrawerRequestedOpen = Boolean(open);
     const drawer = $('#account-drawer');
     const backdrop = $('#account-drawer-backdrop');
     const trigger = $('.account-trigger');
@@ -1166,7 +1172,6 @@
       else if(a==='toggle-password'){const input=action.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';action.textContent=input.type==='password'?'Show':'Hide';}
       else if(a==='toggle-sidebar'){const sidebar=$('.app-sidebar');const open=!sidebar.classList.contains('open');sidebar.classList.toggle('open',open);$('#sidebar-backdrop')?.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);}
       else if(a==='toggle-account-drawer'){
-        if (bootWorkspaceInFlight) await bootWorkspaceInFlight.catch(() => false);
         const drawer=$('#account-drawer');
         setAccountDrawerOpen(Boolean(drawer?.classList.contains('hidden')));
       }
