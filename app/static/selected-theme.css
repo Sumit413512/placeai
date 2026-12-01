@@ -3415,3 +3415,31 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   image-rendering:auto!important;
 }
 
+/* PLACEAI_APPROVED_ARTWORK_V1 — stable approved feature art + clearly visible Make In India tile. */
+#marketing-site .nutshell-icon.nutshell-india-lion{
+  overflow:hidden!important;
+  background:#e8faf5!important;
+}
+#marketing-site .nutshell-icon.nutshell-india-lion .make-india-upload-mark{
+  display:block!important;
+  width:72px!important;
+  max-width:72px!important;
+  height:auto!important;
+  max-height:58px!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  opacity:1!important;
+  visibility:visible!important;
+  filter:none!important;
+}
+#marketing-site .feature-slide-media img[src*="placeai-notes-approved"],
+#marketing-site .feature-slide-media img[src*="placeai-job-approved"],
+#marketing-site .feature-slide-media img[src*="placeai-campus-approved"],
+#marketing-site .feature-slide-media img[src*="placeai-resume-approved"]{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  image-rendering:auto!important;
+}
+
