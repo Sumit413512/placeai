@@ -468,13 +468,13 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.close()
 
 
-def test_homepage_preparation_cards_have_eight_distinct_icons(browser):
+def test_homepage_preparation_cards_have_six_distinct_icons(browser):
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     page.goto(BASE_URL, wait_until='domcontentloaded')
     cards = page.locator('#preparation-lab .preparation-grid article')
-    assert cards.count() == 8
+    assert cards.count() == 6
     assert len(set(cards.locator('.preparation-icon[aria-hidden="true"] path').evaluate_all(
         "paths => paths.map(path => path.getAttribute('d'))"
-    ))) == 8
+    ))) == 6
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     page.close()

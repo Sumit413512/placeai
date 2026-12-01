@@ -27,10 +27,12 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
     assert app_brand_system == public_brand_system
 
     assert "/static/placeai-logo.png" in app_brand
-    assert 'href="#platform">Platform</a>' in app_html
-    assert 'href="#institutions">Institutions</a>' in app_html
-    assert 'href="#recruiters">Recruiters</a>' in app_html
-    assert 'href="#preparation-lab">Preparation Lab</a>' in app_html
+    assert 'href="#journey">How it works</a>' in app_html
+    assert 'href="#nutshell">Nutshell</a>' in app_html
+    assert 'href="#preparation-lab">Features</a>' in app_html
+    assert 'href="#platform">Platform</a>' not in app_html
+    assert 'href="#institutions">Institutions</a>' not in app_html
+    assert 'href="#recruiters">Recruiters</a>' not in app_html
     assert 'href="#security">Security</a>' not in app_html
     assert 'id="security"' not in app_html
     assert "Built for institutional trust" not in app_html
@@ -86,7 +88,7 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert _text("app/static/logo-palette-lock.css") == _text("public/static/logo-palette-lock.css")
     assert "logo-palette-lock.css?v=20261201-soft-sidebar1" in _text("app/templates/index.html")
     assert "PLACEAI_SOFT_BLUE_WORKSPACE_SIDEBAR_FINAL_V1" in _text("app/static/logo-palette-lock.css")
-    assert "/static/site-refresh.js?v=20261201-home-trim1" in app_workspace_runtime
+    assert "/static/site-refresh.js?v=20261201-home-lite1" in app_workspace_runtime
     assert "/static/site-refresh.css?v=20261201-dark-footer2" in app_js
     assert "footer.dataset.footerTheme = 'previous-dark'" in app_js
     assert "setProperty('background-color', '#302733', 'important')" in app_js
@@ -105,3 +107,27 @@ def test_student_feature_photo_hero_fills_banner_without_blank_side_panel():
     assert "background-size:cover,cover" in theme
     assert "background-size:cover,auto 115%" not in theme
     assert "#app-shell .placeai-study-photo" in theme
+
+
+def test_public_homepage_is_conversion_focused_and_compact():
+    app_html = _text("app/templates/index.html")
+    site_refresh = _text("app/static/site-refresh.js")
+    assert 'id="journey"' in app_html
+    assert 'id="nutshell"' in app_html
+    assert 'id="preparation-lab"' in app_html
+    assert 'id="platform"' not in app_html
+    assert 'id="institutions"' not in app_html
+    assert 'id="recruiters"' not in app_html
+    assert "For placement teams" not in app_html
+    assert "For hiring teams" not in app_html
+    assert "One operating layer" not in app_html
+    assert "Platform Admin" not in app_html
+    assert "production-surface-card hero-surface-card" not in app_html
+    assert app_html.count('class="preparation-icon"') == 6
+    assert "Everything students need to prepare and get placed." in app_html
+    assert '<a href="#journey">How it works</a>' in site_refresh
+    assert '<a href="#nutshell">Nutshell</a>' in site_refresh
+    assert '<a href="#preparation-lab">Features</a>' in site_refresh
+    assert '<a href="#institutions">Institutions</a>' not in site_refresh
+    assert '<a href="#recruiters">Recruiters</a>' not in site_refresh
+
