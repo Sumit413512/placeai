@@ -2996,4 +2996,14 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   #marketing-site .nutshell-origin-mark{width:100%!important;max-width:138px!important;height:auto!important;aspect-ratio:1/1!important}
   #marketing-site .nutshell-origin-card > strong{font-size:17px!important}
 }
+/* PLACEAI_USER_MAKE_IN_INDIA_IMAGE_V4 — exact user-supplied lion image in the restored overview grid. */
+#marketing-site .nutshell-icon.nutshell-india-lion .make-india-upload-mark{
+  display:block!important;
+  width:68px!important;
+  height:auto!important;
+  max-width:68px!important;
+  object-fit:contain!important;
+  border:0!important;
+  border-radius:0!important;
+}
 
