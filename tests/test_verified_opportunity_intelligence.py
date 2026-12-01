@@ -103,6 +103,110 @@ def test_institution_targeting_can_narrow_a_role():
     assert "Open to study year(s): 4" in result["reasons"]
 
 
+def test_source_registry_requires_approval_before_activation():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    db = session_factory()
+    platform = User(id="platform-source-admin", email="source-admin@example.test", username="source-admin",
+                    hashed_password="x", role=UserRole.platform_admin, email_verified=True)
+    db.add(platform); db.commit()
+
+    def database():
+        yield db
+
+    saved_readiness_errors = list(runtime_readiness_errors)
+    runtime_readiness_errors.clear()
+    app.dependency_overrides[get_db] = database
+    app.dependency_overrides[require_platform_admin] = lambda: platform
+    client = TestClient(app)
+    try:
+        created = client.post("/opportunity-intelligence/admin/sources", json={
+            "name": "Official employer careers",
+            "source_type": "employer",
+            "base_url": "https://employer.example/careers",
+            "ingestion_mode": "approved_feed",
+            "permission_status": "pending",
+            "trust_tier": 3,
+            "is_active": False,
+        })
+        assert created.status_code == 201, created.text
+        source_id = created.json()["id"]
+
+        blocked_activation = client.patch(
+            f"/opportunity-intelligence/admin/sources/{source_id}",
+            json={"is_active": True},
+        )
+        assert blocked_activation.status_code == 422
+
+        approved = client.patch(
+            f"/opportunity-intelligence/admin/sources/{source_id}",
+            json={"permission_status": "approved"},
+        )
+        assert approved.status_code == 200, approved.text
+        assert approved.json()["permission_status"] == "approved"
+        assert approved.json()["is_active"] is False
+
+        activated = client.patch(
+            f"/opportunity-intelligence/admin/sources/{source_id}",
+            json={"is_active": True},
+        )
+        assert activated.status_code == 200, activated.text
+        assert activated.json()["is_active"] is True
+
+        blocked = client.patch(
+            f"/opportunity-intelligence/admin/sources/{source_id}",
+            json={"permission_status": "blocked", "is_active": True},
+        )
+        assert blocked.status_code == 200, blocked.text
+        assert blocked.json()["permission_status"] == "blocked"
+        assert blocked.json()["is_active"] is False
+    finally:
+        app.dependency_overrides.clear()
+        runtime_readiness_errors[:] = saved_readiness_errors
+        db.close()
+
+
+def test_social_source_cannot_switch_to_unapproved_automated_collection():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    db = session_factory()
+    platform = User(id="platform-social-admin", email="social-admin@example.test", username="social-admin",
+                    hashed_password="x", role=UserRole.platform_admin, email_verified=True)
+    db.add(platform); db.commit()
+
+    def database():
+        yield db
+
+    saved_readiness_errors = list(runtime_readiness_errors)
+    runtime_readiness_errors.clear()
+    app.dependency_overrides[get_db] = database
+    app.dependency_overrides[require_platform_admin] = lambda: platform
+    client = TestClient(app)
+    try:
+        created = client.post("/opportunity-intelligence/admin/sources", json={
+            "name": "Human-submitted job board posts",
+            "source_type": "social",
+            "base_url": "https://jobs.example",
+            "ingestion_mode": "manual",
+            "permission_status": "pending",
+            "trust_tier": 1,
+            "is_active": False,
+        })
+        assert created.status_code == 201, created.text
+        source_id = created.json()["id"]
+        disallowed = client.patch(
+            f"/opportunity-intelligence/admin/sources/{source_id}",
+            json={"ingestion_mode": "rss"},
+        )
+        assert disallowed.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+        runtime_readiness_errors[:] = saved_readiness_errors
+        db.close()
+
+
 def test_admin_to_institution_to_eligible_student_workflow():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)

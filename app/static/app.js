@@ -65,6 +65,7 @@
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
   navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
+  navIcons['opportunity-sources'] = navIcons.verification || navIcons.opportunities;
   const navIcon = id => `<span class="nav-icon">${navIcons[id] || navIcons.dashboard}</span>`;
 
   const state = {
@@ -299,7 +300,7 @@
       ['Command centre','dashboard','Overview'],['Command centre','attention','Drive Rescue'],['Command centre','analytics2','Placement analytics'],['People','students','Students'],['People','documents','Student documents'],['People','approvals','Profile approvals'],['People','recruiters','Recruiters'],['Access','institution-access-requests','Access requests'],['Trust','verification','Company verification'],['Placements','external-opportunities','Verified opportunity pool'],['Placements','jobs','Campus jobs'],['Placements','drives','Placement drives'],['Placements','pipeline','Drive pipelines'],['Placements','applications','Applications'],['Placements','interviews','Interviews'],['Placements','offers','Offer management'],['Operations','attendance','QR attendance'],['Operations','calendar','Placement calendar'],['Operations','announcements','Announcements'],['Operations','communications','Recruiter communication'],['Governance','policies','Placement policies'],['Governance','custom-fields','Custom fields'],['Governance','incidents','Incident reports'],['Governance','reports','Reports'],['Updates','notifications','Notifications'],['Governance','audit','Audit log']
     ],
     platform_admin: [
-      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['Operations','opportunity-review','Opportunity verification'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
+      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['Operations','opportunity-sources','Source registry'],['Operations','opportunity-review','Opportunity verification'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
     ]
   };
 
@@ -985,8 +986,75 @@
       <div class="ai-box"><div class="ai-box-head"><span>SECURITY BOUNDARY</span></div><p>${esc(d.security_note||'Authentication secrets are not exposed.')}</p></div>`;
   }
 
+
   async function renderPlatform(view) {
-    if(view==='opportunity-review'){
+    if(view==='opportunity-sources'){
+      setPage('Source registry & intake','Platform control'); setContextAction();
+      const sources=await api('/opportunity-intelligence/admin/sources');
+      const approved=sources.filter(s=>s.permission_status==='approved');
+      const active=approved.filter(s=>s.is_active);
+      const sourceActions=s=>{
+        const buttons=[];
+        if(s.permission_status==='pending') buttons.push(`<button class="row-button primary" data-action="approve-opportunity-source" data-id="${esc(s.id)}">Approve</button>`);
+        if(s.permission_status==='approved') buttons.push(`<button class="row-button" data-action="toggle-opportunity-source" data-id="${esc(s.id)}" data-value="${s.is_active?'false':'true'}">${s.is_active?'Pause':'Activate'}</button>`);
+        if(s.permission_status!=='blocked') buttons.push(`<button class="row-button danger" data-action="block-opportunity-source" data-id="${esc(s.id)}">Block</button>`);
+        return buttons.length?buttons.join(' '):'<span class="table-secondary">Blocked</span>';
+      };
+      const sourceOptions=active.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.ingestion_mode.replaceAll('_',' '))}</option>`).join('');
+      $('#app-content').innerHTML=`${pageHead('Source registry & intake','Onboard only sources PlaceAI is permitted to use, then submit fresh listings into the verification queue.')}
+        <div class="metric-grid">
+          <article class="metric-card"><small>Registered sources</small><strong>${sources.length}</strong><span>Governed external source records</span></article>
+          <article class="metric-card"><small>Approved</small><strong>${approved.length}</strong><span>Permission reviewed</span></article>
+          <article class="metric-card"><small>Active intake</small><strong>${active.length}</strong><span>Can submit listings now</span></article>
+        </div>
+        <div class="dashboard-grid opportunity-source-operations">
+          <form id="opportunity-source-form" class="form-panel">
+            <div class="panel-head"><div><h2>Add source</h2><p>New sources start pending and inactive until a Platform Admin approves them.</p></div></div>
+            <div class="profile-grid">
+              <label class="field-label full">Source name<input class="field-input" name="name" required maxlength="160" placeholder="Official careers feed or partner name"></label>
+              <label class="field-label">Source type<select class="field-input" name="source_type" required><option value="employer">Employer</option><option value="government">Government</option><option value="partner">Partner</option><option value="institution">Institution</option><option value="social">Social / job board</option></select></label>
+              <label class="field-label">Ingestion mode<select class="field-input" name="ingestion_mode" required><option value="manual">Human submitted</option><option value="approved_feed">Approved feed</option><option value="partner_api">Partner API</option><option value="rss">RSS / public feed</option></select></label>
+              <label class="field-label full">Base URL<input class="field-input" name="base_url" type="url" required placeholder="https://careers.example.com"></label>
+              <label class="field-label">Trust tier<input class="field-input" name="trust_tier" type="number" min="1" max="5" value="1" required></label>
+            </div>
+            <div class="note-box"><strong>Permission boundary</strong><p>Do not add password bots or scraping. LinkedIn, Naukri and other commercial/social sources require an approved partner/API route or human-submitted listing.</p></div>
+            <div class="form-footer"><button class="button button-primary" type="submit">Register source</button></div>
+          </form>
+          <form id="opportunity-ingest-form" class="form-panel">
+            <div class="panel-head"><div><h2>Submit listing for verification</h2><p>Listings never reach students directly. Automated checks run first, then Platform Admin review.</p></div></div>
+            ${active.length?`<div class="profile-grid">
+              <label class="field-label full">Approved active source<select class="field-input" name="source_id" required><option value="">Choose source</option>${sourceOptions}</select></label>
+              <label class="field-label">Collection method<select class="field-input" name="collection_method" required><option value="human_submitted">Human submitted</option><option value="approved_feed">Approved feed</option><option value="partner_api">Partner API</option></select></label>
+              <label class="field-label">External listing ID<input class="field-input" name="external_id" required maxlength="240"></label>
+              <label class="field-label full">Canonical listing URL<input class="field-input" name="canonical_url" type="url" required></label>
+              <label class="field-label full">Application URL<input class="field-input" name="apply_url" type="url" required></label>
+              <label class="field-label">Company<input class="field-input" name="company_name" required maxlength="250"></label>
+              <label class="field-label">Company domain<input class="field-input" name="company_domain" placeholder="company.example"></label>
+              <label class="field-label full">Official company / careers URL<input class="field-input" name="official_company_url" type="url"></label>
+              <label class="field-label full"><span><input name="official_careers_match" type="checkbox"> Official careers source independently confirmed</span></label>
+              <label class="field-label full">Role title<input class="field-input" name="title" required maxlength="240"></label>
+              <label class="field-label full">Description<textarea class="field-input" name="description" rows="5" required minlength="20" maxlength="30000"></textarea></label>
+              <label class="field-label full">Requirements<textarea class="field-input" name="requirements" rows="3" maxlength="12000"></textarea></label>
+              <label class="field-label">Location<input class="field-input" name="location" maxlength="240"></label>
+              <label class="field-label">Work mode<input class="field-input" name="work_mode" placeholder="Remote / Hybrid / On-site"></label>
+              <label class="field-label">Employment type<input class="field-input" name="employment_type" placeholder="Internship / Full-time"></label>
+              <label class="field-label">Salary / stipend<input class="field-input" name="salary_range" maxlength="160"></label>
+              <label class="field-label">Experience<input class="field-input" name="experience_required" maxlength="160"></label>
+              <label class="field-label full">Required skills <span class="field-help">Comma separated</span><input class="field-input" name="required_skills" placeholder="Java, SQL, Git"></label>
+              <label class="field-label">Eligible degrees <span class="field-help">Comma separated</span><input class="field-input" name="eligible_degrees" placeholder="B.Tech, B.E."></label>
+              <label class="field-label">Eligible branches <span class="field-help">Comma separated</span><input class="field-input" name="eligible_branches" placeholder="Computer Science, IT"></label>
+              <label class="field-label">Eligible study years <span class="field-help">1–5</span><input class="field-input" name="eligible_years" placeholder="3, 4"></label>
+              <label class="field-label">Posted at<input class="field-input" name="posted_at" type="datetime-local" required></label>
+              <label class="field-label">Expires at <span class="field-help">optional</span><input class="field-input" name="expires_at" type="datetime-local"></label>
+              <label class="field-label">Applicant count <span class="field-help">optional</span><input class="field-input" name="applicant_count" type="number" min="0"></label>
+            </div><div class="form-footer"><button class="button button-primary" type="submit">Run checks &amp; add to review queue</button></div>`:emptyState('SRC','Activate an approved source first','Register a source, approve its permission, then activate it before importing listings.')}
+          </form>
+        </div>
+        <section class="data-panel"><div class="data-toolbar"><div><span class="table-primary">Governed source registry</span><span class="table-secondary">Credentials are never stored here. Source state changes are audited.</span></div></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Source</th><th>Type / mode</th><th>Permission</th><th>Trust</th><th>Last intake</th><th>Actions</th></tr></thead><tbody>
+          ${sources.length?sources.map(s=>`<tr><td><span class="table-primary">${esc(s.name)}</span><span class="table-secondary">${esc(s.base_url)}</span></td><td>${esc(s.source_type)}<span class="table-secondary">${esc(s.ingestion_mode.replaceAll('_',' '))}</span></td><td>${statusBadge(s.permission_status)}<span class="table-secondary">${s.is_active?'Active':'Paused'}</span></td><td>${s.trust_tier}/5</td><td>${s.last_synced_at?fmtDateTime(s.last_synced_at):'No listings yet'}</td><td><div class="row-actions">${sourceActions(s)}</div></td></tr>`).join(''):`<tr><td colspan="6">${emptyState('SRC','No sources registered','Add a governed source to start the verified-opportunity intake workflow.')}</td></tr>`}</tbody></table></div>
+        </section>`;
+    } else if(view==='opportunity-review'){
       setPage('Opportunity verification','Platform control'); setContextAction();
       const rows=await api('/opportunity-intelligence/admin/queue');
       $('#app-content').innerHTML=`${pageHead('Opportunity verification','Every external job is screened before institutions can publish it.')}
@@ -1226,6 +1294,21 @@
           throw error;
         }
       }
+
+      else if(a==='approve-opportunity-source'){
+        await api(`/opportunity-intelligence/admin/sources/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({permission_status:'approved'})});
+        toast('Source approved','The source can now be activated for intake.');await navigate('opportunity-sources');
+      }
+      else if(a==='toggle-opportunity-source'){
+        const active=action.dataset.value==='true';
+        await api(`/opportunity-intelligence/admin/sources/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({is_active:active})});
+        toast(active?'Source activated':'Source paused',active?'Listings can now be submitted from this source.':'New intake from this source is paused.');await navigate('opportunity-sources');
+      }
+      else if(a==='block-opportunity-source'){
+        if(!window.confirm('Block this source and stop new intake? Existing reviewed listings are not silently deleted.'))return;
+        await api(`/opportunity-intelligence/admin/sources/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({permission_status:'blocked',is_active:false})});
+        toast('Source blocked','New intake from this source is disabled.');await navigate('opportunity-sources');
+      }
       else if(a==='approve-external-job'||a==='reject-external-job'){
         const decision=a==='approve-external-job'?'approved':'rejected';
         const note=window.prompt(`Review note for ${decision} decision (optional)`)||'';
@@ -1323,7 +1406,34 @@
   document.addEventListener('submit',async e=>{
     const f=e.target; e.preventDefault(); const fd=new FormData(f); const obj=Object.fromEntries(fd.entries());
     try{
-      if(f.id==='login-form'){const data=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);state.token=data.access_token;closeAuth();await bootWorkspace();toast('Signed in');}
+
+      if(f.id==='opportunity-source-form'){
+        const payload={name:String(obj.name||'').trim(),source_type:obj.source_type,base_url:obj.base_url,ingestion_mode:obj.ingestion_mode,permission_status:'pending',trust_tier:Number(obj.trust_tier||1),is_active:false};
+        await api('/opportunity-intelligence/admin/sources',{method:'POST',body:JSON.stringify(payload)});
+        toast('Source registered','Approve and activate it before importing listings.');await navigate('opportunity-sources');
+      }
+      else if(f.id==='opportunity-ingest-form'){
+        const list=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+        const years=list(obj.eligible_years).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=5);
+        const applicantCount=String(obj.applicant_count||'').trim()===''?null:Number(obj.applicant_count);
+        const payload={
+          source_id:obj.source_id,external_id:String(obj.external_id||'').trim(),canonical_url:obj.canonical_url,apply_url:obj.apply_url,
+          company_name:String(obj.company_name||'').trim(),company_domain:String(obj.company_domain||'').trim()||null,
+          official_company_url:String(obj.official_company_url||'').trim()||null,official_careers_match:fd.has('official_careers_match'),
+          collection_method:obj.collection_method,title:String(obj.title||'').trim(),description:String(obj.description||'').trim(),
+          requirements:String(obj.requirements||'').trim(),apply_instructions:'Apply only through the verified application URL.',
+          location:String(obj.location||'').trim()||null,work_mode:String(obj.work_mode||'').trim()||null,
+          employment_type:String(obj.employment_type||'').trim()||null,salary_range:String(obj.salary_range||'').trim()||null,
+          experience_required:String(obj.experience_required||'').trim()||null,required_skills:list(obj.required_skills),
+          eligible_degrees:list(obj.eligible_degrees),eligible_branches:list(obj.eligible_branches),eligible_years:years,
+          applicant_count:Number.isFinite(applicantCount)?applicantCount:null,posted_at:new Date(obj.posted_at).toISOString(),
+          expires_at:obj.expires_at?new Date(obj.expires_at).toISOString():null,source_status:'open',evidence:{submitted_via:'platform_admin_ui'}
+        };
+        const result=await api('/opportunity-intelligence/admin/ingest',{method:'POST',body:JSON.stringify(payload)});
+        toast(result.review_status==='auto_rejected'?'Listing blocked by safety checks':'Listing added to review queue',result.review_status==='auto_rejected'?'Review the risk flags before attempting any correction.':'A Platform Admin review decision is still required.',result.review_status==='auto_rejected'?'error':'success');
+        await navigate('opportunity-review');
+      }
+      else if(f.id==='login-form'){const data=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);state.token=data.access_token;closeAuth();await bootWorkspace();toast('Signed in');}
       else if(f.id==='signup-form'){const data={username:obj.username,email:obj.email,password:obj.password,role:'student',organization_slug:obj.organization_slug||null};const registration=await api('/auth/signup',{method:'POST',body:JSON.stringify(data)},false);if(registration.verification_required){f.reset();window.PlaceAIVerification.showPending(obj.email,registration.message);return;}const login=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);state.token=login.access_token;closeAuth();await bootWorkspace();if(obj.full_name)await api('/students/profile',{method:'PUT',body:JSON.stringify({full_name:obj.full_name})});toast('Student account created');}
       else if(f.id==='forgot-form'){await api('/auth/forgot-password',{method:'POST',body:JSON.stringify({email:obj.email})},false);toast('Request accepted','If the account exists, reset instructions will be sent.');showAuth('login');}
       else if(f.id==='student-profile-form'){const num=(v)=>v!==''&&v!=null?Number(v):null;const customValues={};for(const [k,v] of Object.entries(obj)){if(k.startsWith('custom__')){customValues[k.slice(8)]=String(v??'');delete obj[k];}}const data={...obj,skills:String(obj.skills||'').split(',').map(x=>x.trim()).filter(Boolean),certifications:String(obj.certifications||'').split(',').map(x=>x.trim()).filter(Boolean),desired_roles:String(obj.desired_roles||'').split(',').map(x=>x.trim()).filter(Boolean),graduation_year:num(obj.graduation_year),current_semester:num(obj.current_semester),cgpa:num(obj.cgpa),tenth_percentage:num(obj.tenth_percentage),twelfth_percentage:num(obj.twelfth_percentage),diploma_percentage:num(obj.diploma_percentage),active_backlogs:num(obj.active_backlogs),historical_backlogs:num(obj.historical_backlogs),academic_gap_months:num(obj.academic_gap_months)};await api('/students/profile',{method:'PUT',body:JSON.stringify(data)});if(state.profile?.id&&Object.keys(customValues).length)await api(`/enterprise/custom-fields/values/${state.profile.id}`,{method:'PUT',body:JSON.stringify({values:customValues})});toast('Profile saved','Verified academic changes may appear under Profile approvals until your placement office reviews them.');navigate('profile');}
