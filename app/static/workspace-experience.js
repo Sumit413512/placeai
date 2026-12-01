@@ -145,10 +145,10 @@
     table.style.setProperty('display', 'grid', 'important');
     table.style.setProperty('width', mobileWidth, 'important');
     table.style.setProperty('max-width', mobileWidth, 'important');
-    table.style.setProperty('min-width', '0', 'important');
+    table.style.setProperty('min-width', mobileWidth, 'important');
     table.style.setProperty('inline-size', mobileWidth, 'important');
     table.style.setProperty('max-inline-size', mobileWidth, 'important');
-    table.style.setProperty('min-inline-size', '0', 'important');
+    table.style.setProperty('min-inline-size', mobileWidth, 'important');
     table.style.setProperty('table-layout', 'fixed', 'important');
     table.style.setProperty('grid-template-columns', 'minmax(0,1fr)', 'important');
     table.style.setProperty('contain', 'inline-size', 'important');

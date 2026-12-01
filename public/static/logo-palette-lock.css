@@ -423,3 +423,8 @@ html body #auth-overlay .access-role-card.is-selected{
     min-width:0!important;
   }
 }
+
+
+/* Account drawer interaction contract: stay above the workspace shell. */
+html body .account-drawer-backdrop{z-index:10000!important}
+html body .account-drawer{z-index:10001!important;pointer-events:auto!important}
