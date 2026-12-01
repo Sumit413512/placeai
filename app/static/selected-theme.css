@@ -2419,3 +2419,142 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   }
 }
 
+/* PlaceAI in a Nutshell: homepage capability snapshot inspired by a compact icon matrix.
+   Claims are intentionally limited to capabilities and deployment properties PlaceAI supports. */
+#marketing-site .nutshell-section {
+  background: #ffffff !important;
+  padding: 82px 0 88px;
+  border-block: 1px solid #e7edf5;
+}
+#marketing-site .nutshell-shell { max-width: 1240px; }
+#marketing-site .nutshell-heading {
+  display:flex;
+  justify-content:center;
+  text-align:center;
+  margin-bottom:48px;
+}
+#marketing-site .nutshell-heading h2 {
+  margin:0;
+  color:#001C49 !important;
+  font-size:clamp(38px,4.1vw,58px) !important;
+  line-height:1.08 !important;
+  letter-spacing:-.035em !important;
+}
+#marketing-site .nutshell-heading h2 span {
+  display:inline-block;
+  padding:0 .16em .04em;
+  color:#0068e6 !important;
+  background:#dff8f1 !important;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+}
+#marketing-site .nutshell-highlights {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  max-width:1060px;
+  margin:0 auto 58px;
+}
+#marketing-site .nutshell-highlights > div {
+  display:grid;
+  gap:8px;
+  align-content:start;
+  min-width:0;
+  padding:0 28px;
+  text-align:center;
+}
+#marketing-site .nutshell-highlights > div + div {
+  border-left:1px solid #d8e1ed;
+}
+#marketing-site .nutshell-highlights strong {
+  color:#001C49 !important;
+  font-size:clamp(24px,2.2vw,32px) !important;
+  line-height:1.2 !important;
+  letter-spacing:-.025em;
+}
+#marketing-site .nutshell-highlights span {
+  color:#526177 !important;
+  font-size:16px !important;
+  line-height:1.45 !important;
+}
+#marketing-site .nutshell-grid {
+  display:grid;
+  grid-template-columns:repeat(9,minmax(0,1fr));
+  gap:34px 24px;
+  align-items:start;
+}
+#marketing-site .nutshell-item {
+  display:grid;
+  justify-items:center;
+  gap:11px;
+  min-width:0;
+  text-align:center;
+}
+#marketing-site .nutshell-item:nth-child(10) { grid-column:3; }
+#marketing-site .nutshell-item:nth-child(11) { grid-column:4; }
+#marketing-site .nutshell-item:nth-child(12) { grid-column:5; }
+#marketing-site .nutshell-item:nth-child(13) { grid-column:6; }
+#marketing-site .nutshell-icon {
+  display:grid;
+  place-items:center;
+  width:74px;
+  height:74px;
+  border:1px solid #cfece5;
+  border-radius:7px;
+  background:#e8faf5 !important;
+  color:#001C49 !important;
+}
+#marketing-site .nutshell-icon svg {
+  width:42px;
+  height:42px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.65;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#marketing-site .nutshell-item strong {
+  max-width:124px;
+  color:#001C49 !important;
+  font-size:14px !important;
+  line-height:1.3 !important;
+}
+@media (max-width:1100px) {
+  #marketing-site .nutshell-grid {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:30px 20px;
+  }
+  #marketing-site .nutshell-item:nth-child(n) { grid-column:auto; }
+}
+@media (max-width:760px) {
+  #marketing-site .nutshell-section { padding:58px 0 64px; }
+  #marketing-site .nutshell-heading { margin-bottom:34px; }
+  #marketing-site .nutshell-highlights {
+    grid-template-columns:1fr;
+    gap:0;
+    margin-bottom:42px;
+  }
+  #marketing-site .nutshell-highlights > div {
+    padding:20px 8px;
+  }
+  #marketing-site .nutshell-highlights > div + div {
+    border-left:0;
+    border-top:1px solid #d8e1ed;
+  }
+  #marketing-site .nutshell-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:28px 14px;
+  }
+  #marketing-site .nutshell-icon {
+    width:70px;
+    height:70px;
+  }
+  #marketing-site .nutshell-item strong {
+    max-width:138px;
+    font-size:14px !important;
+  }
+}
+@media (max-width:360px) {
+  #marketing-site .nutshell-grid { grid-template-columns:1fr 1fr; gap:24px 10px; }
+  #marketing-site .nutshell-heading h2 { font-size:34px !important; }
+}
+
