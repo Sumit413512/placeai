@@ -574,7 +574,15 @@
       state.token=''; return false;
     }
     // An authenticated workspace must never retain a sign-in/signup layer.
+    // Keep account actions disabled until the initial workspace navigation is
+    // completely settled. The shell becomes visible before async view data is
+    // finished, so opening a modal/drawer during this window creates a race.
     closeAuth(false);
+    const accountTrigger = $('.account-trigger');
+    if (accountTrigger) {
+      accountTrigger.disabled = true;
+      accountTrigger.setAttribute('aria-busy','true');
+    }
     $('#marketing-site').classList.add('hidden');
     $('#app-shell').classList.remove('hidden');
     const display = state.me.username || state.me.email;
@@ -613,6 +621,11 @@
       if (workspaceTourSeen()) api('/auth/workspace-guide', {method:'PUT'}).catch(() => {});
       else startWorkspaceTour();
     }
+    if (accountTrigger) {
+      accountTrigger.disabled = false;
+      accountTrigger.removeAttribute('aria-busy');
+    }
+    document.documentElement.dataset.placeaiWorkspaceReady = 'true';
     return true;
     })();
     bootWorkspaceInFlight = run;
