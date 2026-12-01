@@ -3308,3 +3308,92 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   #marketing-site .feature-carousel-tabs button{min-height:62px}
 }
 
+/* PLACEAI_FEATURE_CAROUSEL_V2 — clean sky-blue carousel, arrows only, no heading/tabs/dots. */
+#marketing-site .feature-carousel-section{
+  max-width:1420px!important;
+  margin-top:34px!important;
+  padding:28px!important;
+  background:linear-gradient(145deg,#edf8ff 0%,#dff1ff 52%,#eef8ff 100%)!important;
+  border:1px solid #c5e2f7!important;
+  border-radius:34px!important;
+  box-shadow:0 18px 46px rgba(0,91,170,.08)!important;
+}
+#marketing-site .feature-carousel-heading,
+#marketing-site .feature-carousel-tabs,
+#marketing-site .feature-carousel-dots{
+  display:none!important;
+}
+#marketing-site .feature-carousel{
+  position:relative!important;
+}
+#marketing-site .feature-carousel-stage{
+  border:1px solid #bddcf4!important;
+  border-radius:30px!important;
+  background:#e9f6ff!important;
+  box-shadow:0 16px 38px rgba(0,82,158,.09)!important;
+}
+#marketing-site .feature-slide{
+  border-radius:30px!important;
+  overflow:hidden!important;
+}
+#marketing-site .feature-slide-copy{
+  background:linear-gradient(145deg,#f8fcff 0%,#e8f5ff 100%)!important;
+  border-radius:30px 0 0 30px!important;
+}
+#marketing-site .feature-slide-media{
+  background:#d9efff!important;
+  border-radius:0 30px 30px 0!important;
+}
+#marketing-site .feature-slide-media img{
+  border-radius:0 30px 30px 0!important;
+}
+#marketing-site .feature-slide-icon{
+  background:#dff1ff!important;
+  border-color:#a9d4f5!important;
+  border-radius:18px!important;
+}
+#marketing-site .feature-carousel-arrow{
+  background:#f9fcff!important;
+  border:1px solid #a8cfee!important;
+  box-shadow:0 10px 26px rgba(0,76,150,.12)!important;
+}
+#marketing-site .feature-carousel-prev{left:-17px!important}
+#marketing-site .feature-carousel-next{right:-17px!important}
+@media(max-width:980px){
+  #marketing-site .feature-carousel-section{
+    padding:22px!important;
+    border-radius:28px!important;
+  }
+  #marketing-site .feature-carousel-stage,
+  #marketing-site .feature-slide{
+    border-radius:24px!important;
+  }
+  #marketing-site .feature-slide-media{
+    border-radius:24px 24px 0 0!important;
+  }
+  #marketing-site .feature-slide-media img{
+    border-radius:24px 24px 0 0!important;
+  }
+  #marketing-site .feature-slide-copy{
+    border-radius:0 0 24px 24px!important;
+  }
+}
+@media(max-width:760px){
+  #marketing-site .feature-carousel-section{
+    margin-top:22px!important;
+    padding:14px!important;
+    border-radius:22px!important;
+  }
+  #marketing-site .feature-carousel-stage,
+  #marketing-site .feature-slide{
+    border-radius:18px!important;
+  }
+  #marketing-site .feature-slide-media,
+  #marketing-site .feature-slide-media img{
+    border-radius:18px 18px 0 0!important;
+  }
+  #marketing-site .feature-slide-copy{
+    border-radius:0 0 18px 18px!important;
+  }
+}
+
