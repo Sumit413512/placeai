@@ -2783,3 +2783,18 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   stroke:none!important;
 }
 
+#marketing-site .startup-reference-image{
+  display:block;
+  width:60px!important;
+  height:auto!important;
+  max-width:100%;
+  object-fit:contain;
+}
+#marketing-site .india-lion-reference-image{
+  display:block;
+  width:52px!important;
+  height:auto!important;
+  max-width:100%;
+  object-fit:contain;
+}
+
