@@ -3397,3 +3397,21 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   }
 }
 
+/* PLACEAI_MAKE_INDIA_HQ_V5 — use the cleaned high-resolution user-supplied lion mark. */
+#marketing-site .nutshell-icon.nutshell-india-lion{
+  overflow:visible!important;
+}
+#marketing-site .nutshell-icon.nutshell-india-lion .make-india-upload-mark{
+  display:block!important;
+  width:70px!important;
+  height:auto!important;
+  max-width:70px!important;
+  max-height:54px!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  image-rendering:auto!important;
+}
+
