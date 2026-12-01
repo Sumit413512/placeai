@@ -366,7 +366,7 @@ def test_auth_modal_reflows_at_extreme_narrow_widths(browser) -> None:
                 const label = rect('#role-login-form label');
                 const email = rect('#role-login-form input[name="email"]');
                 const submit = rect('#role-login-form button[type="submit"]');
-                const note = rect('#login-view .access-new-account');
+                const note = rect('#login-view .access-register-callout');
                 return {
                     viewport: window.innerWidth,
                     scrollWidth: document.documentElement.scrollWidth,
@@ -451,8 +451,9 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.goto(BASE_URL + "/sign-in?role=recruiter")
-        page.get_by_role("heading", name="Recruiter login", exact=True).wait_for()
-        assert page.locator("#login-view [data-access-role]").count() == 0
+        page.get_by_role("heading", name="Welcome back", exact=True).wait_for()
+        assert page.locator("#login-view [data-access-role]").count() == 4
+        assert page.locator("#login-view .access-login-heading strong").inner_text() == "Recruiter"
         page.locator("[data-register-link]").click()
         page.wait_for_url("**/register?role=recruiter")
         page.get_by_role("heading", name="Request Recruiter access", exact=True).wait_for()
