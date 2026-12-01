@@ -175,10 +175,10 @@ def update_source(source_id: str, payload: SourceUpdate, current_user: User = De
     next_active = source.is_active if payload.is_active is None else payload.is_active
     if source.source_type == "social" and next_mode not in {"manual", "partner_api"}:
         raise HTTPException(422, "Social sources require human submission or an approved partner API")
-    if next_active and next_permission != "approved":
-        raise HTTPException(422, "A source must have approved permission before activation")
     if next_permission == "blocked":
         next_active = False
+    elif next_active and next_permission != "approved":
+        raise HTTPException(422, "A source must have approved permission before activation")
 
     changes = payload.model_dump(exclude_none=True)
     if "ingestion_mode" in changes:
