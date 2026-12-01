@@ -90,8 +90,8 @@ def test_public_shell_auth_modal_and_mobile_layout(browser) -> None:
     get_started = page.locator('.hero [data-open-get-started]')
     assert get_started.is_visible()
     get_started.click()
-    page.locator("#get-started-view").wait_for(state="visible")
-    assert page.url.endswith("/get-started?role=choose")
+    page.locator("#login-view").wait_for(state="visible")
+    assert page.url.endswith("/sign-in?role=student")
     box = page.locator("#auth-overlay .auth-modal").bounding_box()
     assert box is not None
     assert box["x"] >= -1
@@ -108,12 +108,11 @@ def test_login_role_cards_switch_without_a_mutation_loop(browser) -> None:
         ("platform_admin", "Platform Admin"),
         ("student", "Student"),
     ):
-        page.goto(BASE_URL + "/get-started", wait_until="domcontentloaded")
-        page.locator(f'#get-started-view [data-access-role="{role}"]').click(timeout=5000)
-        page.locator('#get-started-view [data-start-action="login"]').click()
+        page.goto(f"{BASE_URL}/sign-in?role={role}", wait_until="domcontentloaded")
+        page.locator(f'#login-view [data-access-role="{role}"]').wait_for(timeout=5000)
         page.wait_for_url(f"**/sign-in?role={role}")
         assert page.locator('#role-login-form input[name="role"]').input_value() == role
-        assert page.locator('#login-view #auth-title').inner_text() == f"{label} login"
+        assert page.locator('#login-view #auth-title').inner_text() == "Welcome back"
         assert page.locator('#role-login-form button[type="submit"]').inner_text() == f"Continue to {label}"
         assert page.locator('.placeai-recruiter-login-help').count() == (1 if role == "recruiter" else 0)
     page.close()
@@ -460,11 +459,7 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.reload()
         page.locator("#role-access-request-form").wait_for()
         assert page.locator("[name=requested_role]").input_value() == "recruiter"
-        page.locator("#signup-view [data-back-to-roles]").click()
-        page.locator('#get-started-view [data-access-role="student"]').wait_for()
-        assert page.url.endswith("/get-started?role=choose")
-        page.locator('#get-started-view [data-access-role="student"]').click()
-        page.locator('#get-started-view [data-start-action="create"]').click()
+        page.locator('#signup-view [data-access-role="student"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
         assert page.url.endswith("/register?role=student")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
