@@ -32,7 +32,7 @@ INDEX_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-soft-sidebar1">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-home-trim1">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
@@ -54,7 +54,6 @@ INDEX_HTML = '''<!doctype html>
         <a href="#institutions">Institutions</a>
         <a href="#recruiters">Recruiters</a>
         <a href="#preparation-lab">Preparation Lab</a>
-        <a href="#security">Security</a>
         <a href="/static/help.html">Help &amp; Support</a>
       </nav>
       <div class="header-actions">
@@ -138,8 +137,8 @@ INDEX_HTML = '''<!doctype html>
             <div class="nutshell-item"><span class="nutshell-icon" data-icon="placement-ready" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 31h10m-9 5h8"/><path d="M15 21a9 9 0 1 1 18 0c0 4-2 6-4 8H19c-2-2-4-4-4-8Z"/><path d="M24 5V2m13 8 3-3M8 10 5 7m2 17H3m42 0h-4"/><path d="M10 36a18 18 0 0 0 28 0"/><path d="m8 32 2 4 4-1m26-3-2 4-4-1"/></svg></span><strong>Placement Ready</strong></div>
             <div class="nutshell-item"><span class="nutshell-icon" data-icon="cloud-deployed" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 31h25a7 7 0 0 0 0-14 11 11 0 0 0-20-4 9 9 0 0 0-5 18Z"/><path d="M18 36h14m-9 4h4"/><path d="m31 29 4 4 4-4"/></svg></span><strong>Cloud Deployed</strong></div>
             <div class="nutshell-item"><span class="nutshell-icon" data-icon="https-secure" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17Z"/><rect x="29" y="27" width="9" height="8" rx="1.5"/><path d="M31 27v-3a2.5 2.5 0 0 1 5 0v3"/></svg></span><strong>HTTPS Secure</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="startup-built" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M28 7c6 .7 11.3 6 12 12l-12 12-11-11L28 7Z"/><circle cx="31.5" cy="15.5" r="3.2"/><path d="M18 18 10 20l-4 6 12 2m12-8 2 12-6 4-2-8"/><path d="M18 30c-5 .8-8.2 4-9 9 5-.8 8.2-4 9-9Z"/></svg></span><strong>Startup Built</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="built-india" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M21 5l5 3 4-.5 3 5-1.5 5 3.5 4-3 5 1.5 5-5 3-2 7-5-2.5-2-6-5-2.5 2-6-3-5 4-4L21 5Z"/><circle cx="26" cy="27" r="5.5"/><path d="M26 18.5v3m0 11v3m8.5-8.5h-3m-11 0h-3m14.5-6-2.2 2.2m-7.6 7.6L20 33m12 0-2.2-2.2m-7.6-7.6L20 21"/></svg></span><strong>Built in India</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-startup-reference" data-icon="startup-built" aria-hidden="true"><img class="startup-reference-image" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAAOCAYAAABzTn/UAAACFklEQVR42uWWP2gUQRTGf7scKg8txKCmUKMhKkEUJUKUQESwSCFoGzBoYWEXsEopFqkEm2AhKDZaiFiKgjYKKSLIYRURQY3NoVgIr4jF2XwTxmF2L3eFnPrBMjPvz8z3zb6ZXehjmNmQmbW7iG+b2SYze2hmZS6mVOBFBd+rW0Ax7R6I95QHnOohZwLYWOVsmNkkcFfjmYjkc+C0hgvA2ViAuxcZEeeBx8B3YKtsy3EeMAfMu3sR2WaBm8AnYDeA/DvDC4k4ArTcfUeUD7Co9ifwAzhqZk2N11BU7Pwu4HNiWyNTgyZwJLEtAwfSwERwFeaAeQnYkvhuAFcr3vArYAx4LdsHYB9AGRYGrgQi7r6STNJy9z0p2ag/mBOk52AurwohT8MTNb4gdkm2FyFMbajOy+4+DKwClNEO30p2fAp4pv72DjzPJePVmtiW1hkzs20VZ/66ut/WcWaPJwID3qm9rXYDQCMzwbSZFcCTukso14/wtSovOvtLneaOSHe8FDPmlZy/VM1PAwPAuLs/cPe2yqSpZzAqyc3AGfUn5B8HHgGTwH1gtKIUp6J5roUWGFHoiErzgnwfxW2/5g24A+xVzKw4DACX3P2N+H6R/yXQDHoK+gR6C4fd/W2XecPA+4zrmMT//lnqo/+MxW7F5m79Tij7Ra27n/wT65T8Z2j8bYTNbAYYikyH/mnB+sUdTWxP15v8C4s43Xws9zicAAAAAElFTkSuQmCC" alt=""></span><strong>Startup Built</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-india-lion" data-icon="built-india" aria-hidden="true"><img class="india-lion-reference-image" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAWCAYAAACG9x+sAAACIUlEQVR42tWXP2hUQRDGf/sIiiMGURtLG7GJV4ggmFipYKetnb1FSgsPFK6wNIWNKIigkuqqNJaaINjoCRbaKDZaKCERPgmI2uyTzbLvvd1LJOfAcW9nZ3e+mTf/nmMCycx+J9irkg7ETDfBgJMkaRPmaoeB3yoB78/MmNnZej21RQDPgOmG7duSHni5+8AJoLcNdr8Bzo0dQmYmYM9Oh10dSi4B8CVwksmnvqSBC4BvALv4j0iSq4IqUIO/LMnFP+D4JJbbKqgCsx7sk5bkiavXQ+BtwP/h/xcT5xei9SWgH/E+AS+AX7lGVMHrWGmx9GLE2g0cAvYC68Ed5h/nE687xRsk1P3MwD0Cnv8NIeBdx4FhtF4CvgLHAANWvaFLfv99wgnXI9agQdcH4F4Hnp6kMwCuDqG4w0XeHxaG5wg4WlBuR6U9osZbBUBvZHo/h3qFvaK0wc1vamSJdj5b50Rpqw8SdLiNBecpcD4VJa5loLoj6WqLAd+BfV3D1rhDW+htSQtNm24MBf26eqTkW3LpdRwqkpyZracc4Wm/pLU2MFNNyhuMuVIPaGPmRUgXvM7pFmesdV3qOibNuTbPxkpLwifnPuCwpC9ZjSxBc//qw6TF0CPR+nN2J07QqQjcowYgd2MjzGwjbFxmdi3TsI/AzcR9M8Uh1ODRgaR+Qu6g78zk5lRHuJ0GlnPkuz4pX0Xrxw2e+5ZQsLiFMXklV/YPHUrq7HuNoqkAAAAASUVORK5CYII=" alt=""></span><strong>Built in India</strong></div>
           </div>
         </div>
       </section>
@@ -204,19 +203,6 @@ INDEX_HTML = '''<!doctype html>
           <div class="production-surface-card">
             <div><span class="surface-kicker">Controlled recruiter access</span><h3>Applicant data appears only when real candidates enter an authorized pipeline.</h3><p>Recruiter views do not use sample identities or fabricated match scores. AI-assisted analysis is generated only from authorized production inputs and remains human-reviewed.</p></div>
             <div class="production-surface-grid"><div><strong>Company verification</strong><span>Evidence and institution-linked trust review.</span></div><div><strong>Application pipeline</strong><span>Review applicants, schedule interviews and manage offers.</span></div></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="security" class="section-shell security-section">
-        <div class="security-card">
-          <span class="security-orbit"></span>
-          <div><span class="section-kicker">Built for institutional trust</span><h2>Candidate data stays behind authenticated, role-aware controls.</h2><p>PlaceAI defaults to controlled access. Public visitors cannot browse student records, recruiter pipelines or institution operations.</p></div>
-          <div class="security-grid">
-            <div><strong>Verified workspace access</strong><span>PlaceAI opens the workspace assigned to each approved account.</span></div>
-            <div><strong>Institution data boundaries</strong><span>Student and campus information stays within authorized institution access.</span></div>
-            <div><strong>Secure account recovery</strong><span>Password reset uses a time-limited link without revealing whether an account exists.</span></div>
-            <div><strong>Reliable AI behavior</strong><span>If AI is unavailable, core workflows stay usable instead of showing invented analysis.</span></div>
           </div>
         </div>
       </section>
