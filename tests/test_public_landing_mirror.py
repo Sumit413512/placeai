@@ -47,6 +47,7 @@ def test_public_landing_uses_plain_resume_spelling_and_minimal_hero():
     public_css = _text("public/static/app.css")
     app_js = _text("app/static/app.js")
     pages_js = _text("pages/assets/placeai-pages.js")
+    app_brand_system = _text("app/static/brand-system.css")
 
     for content in (app_html, public_html, app_js, pages_js):
         assert "Résumé" not in content
