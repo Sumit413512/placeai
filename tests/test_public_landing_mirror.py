@@ -50,11 +50,15 @@ def test_public_landing_uses_plain_resume_spelling_and_minimal_hero():
         assert "résumé" not in content
         assert "RÉSUMÉ" not in content
 
-    assert "Campus placement operations</div>" in app_html
+    assert '<div class="eyebrow"><span class="eyebrow-dot"></span> Campus placement operations</div>' not in app_html
     assert "PlaceAI public hero refinement — approved minimal direction" in app_css
     assert app_css == public_css
     assert "#marketing-site .eyebrow-dot" in app_css
     assert "display:none" in app_css
+    theme = _text("app/static/selected-theme.css")
+    assert "PLACEAI_PREVIOUS_DARK_FOOTER_RESTORE_V1" in theme
+    assert "background:#302733!important" in theme
+    assert "color:#faf6f1!important" in theme
 
 
 def test_footer_location_and_sign_in_trust_badges_are_mirrored():
