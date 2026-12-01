@@ -12,6 +12,7 @@ def test_mock_interview_frontend_is_mirrored_for_vercel_static_delivery():
     app_js = _text("app/static/mock-interview.js")
     public_js = _text("public/static/mock-interview.js")
     assert app_js == public_js
+    assert _text("app/static/module-hr-avatar.js") == _text("public/static/module-hr-avatar.js")
     assert "Resilient role-grounded practice" in app_js
     assert "resilient_baseline" in app_js
 
@@ -82,8 +83,8 @@ def test_mcq_interaction_and_expandable_navigator_contract():
     css = _text("app/static/mock-interview.css")
     js = _text("app/static/mock-interview.js")
 
-    assert "mock-interview.css?v=20261127-photo-placement1" in html
-    assert "mock-interview.js?v=20261124-live-avatar1" in html
+    assert "mock-interview.css?v=20261201-module-hr2" in html
+    assert "mock-interview.js?v=20261201-module-hr2" in html
     assert 'role="radiogroup"' in js
     assert 'role="radio"' in js
     assert "option-select-indicator" in js
@@ -179,8 +180,8 @@ def test_executable_coding_workspace_is_mirrored_and_cache_busted():
     js = _text("app/static/mock-interview.js")
     css = _text("app/static/mock-interview.css")
 
-    assert "mock-interview.css?v=20261127-photo-placement1" in html
-    assert "mock-interview.js?v=20261124-live-avatar1" in html
+    assert "mock-interview.css?v=20261201-module-hr2" in html
+    assert "mock-interview.js?v=20261201-module-hr2" in html
     assert "code-workspace" in js
     assert "code-language" in js
     assert "run-code" in js
