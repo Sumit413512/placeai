@@ -226,3 +226,31 @@ def test_homepage_trust_section_is_removed(browser):  # noqa: F811
     assert "Reliable AI behavior" not in body
     page.close()
 
+
+def test_homepage_compact_conversion_structure(browser):  # noqa: F811
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    page.goto(BASE_URL, wait_until="load")
+    assert page.locator("#journey").count() == 1
+    assert page.locator("#nutshell").count() == 1
+    assert page.locator("#preparation-lab").count() == 1
+    assert page.locator("#platform").count() == 0
+    assert page.locator("#institutions").count() == 0
+    assert page.locator("#recruiters").count() == 0
+    assert page.locator(".hero-surface-card").count() == 0
+    assert page.locator("#preparation-lab .preparation-grid > article").count() == 6
+    assert page.locator('a[href="#journey"]').count() >= 1
+    assert page.locator('a[href="#nutshell"]').count() >= 1
+    assert page.locator('a[href="#preparation-lab"]').count() >= 1
+    body = page.locator("#marketing-site").inner_text()
+    for removed in (
+        "Built for institutional trust",
+        "One operating layer",
+        "For placement teams",
+        "For hiring teams",
+        "Institution controls",
+        "Controlled recruiter access",
+    ):
+        assert removed not in body
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.close()
+
