@@ -213,7 +213,7 @@ def test_homepage_compact_conversion_structure(browser):  # noqa: F811
     assert page.locator("#institutions").count() == 0
     assert page.locator("#recruiters").count() == 0
     assert page.locator(".hero-surface-card").count() == 0
-    assert page.locator("#preparation-lab .preparation-grid > article").count() == 6
+    assert page.locator("#preparation-lab [data-feature-slide]").count() == 7
     assert page.locator('a[href="#journey"]').count() >= 1
     assert page.locator('a[href="#nutshell"]').count() == 0
     assert page.locator('a[href="#preparation-lab"]').count() >= 1
@@ -230,3 +230,35 @@ def test_homepage_compact_conversion_structure(browser):  # noqa: F811
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
+
+
+def test_feature_carousel_uses_text_free_hd_vectors_and_clips_media(browser):  # noqa: F811
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    vector_assets = (
+        "placeai-notes-visual.svg",
+        "placeai-resume-visual.svg",
+        "placeai-campus-visual.svg",
+        "placeai-jobs-visual.svg",
+        "placeai-make-india-lion.svg",
+    )
+    for name in vector_assets:
+        app_asset = root / "app" / "static" / name
+        public_asset = root / "public" / "static" / name
+        app_markup = app_asset.read_text(encoding="utf-8")
+        assert app_markup == public_asset.read_text(encoding="utf-8")
+        assert "<text" not in app_markup.lower()
+        assert "<script" not in app_markup.lower()
+
+    page = browser.new_page()
+    for width in (1440, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(BASE_URL, wait_until="load")
+        assert page.locator('#preparation-lab img[src$="-visual.svg"]').count() == 4
+        assert page.locator('#placeai-overview img[src$="placeai-make-india-lion.svg"]').count() == 1
+        media = page.locator("#preparation-lab .feature-slide-media").first
+        assert media.evaluate("el => getComputedStyle(el).overflow") == "hidden"
+        assert "paint" in media.evaluate("el => getComputedStyle(el).contain")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.close()
