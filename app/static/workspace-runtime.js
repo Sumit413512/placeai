@@ -105,7 +105,7 @@
   }
 
   function loadSiteRefresh() {
-    loadScriptOnce('/static/site-refresh.js?v=20261201-home-trim1', 'placeaiSiteRefresh');
+    loadScriptOnce('/static/site-refresh.js?v=20261201-home-lite1', 'placeaiSiteRefresh');
   }
 
   const observer = new MutationObserver(() => enhanceResumeSkills());
