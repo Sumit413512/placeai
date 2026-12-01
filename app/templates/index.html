@@ -220,40 +220,7 @@
         </div>
       </section>
 
-      <script>
-      (() => {
-        const root = document.querySelector('[data-feature-carousel]');
-        if (!root || root.dataset.ready === '1') return;
-        root.dataset.ready = '1';
-        const slides = [...root.querySelectorAll('[data-feature-slide]')];
-        const tabs = [...root.querySelectorAll('[data-feature-tab]')];
-        const dots = [...root.querySelectorAll('[data-feature-dot]')];
-        let active = 0;
-        const show = index => {
-          active = (index + slides.length) % slides.length;
-          slides.forEach((slide, i) => {
-            const on = i === active;
-            slide.hidden = !on;
-            slide.classList.toggle('is-active', on);
-          });
-          tabs.forEach((tab, i) => {
-            const on = i === active;
-            tab.classList.toggle('is-active', on);
-            tab.setAttribute('aria-selected', on ? 'true' : 'false');
-          });
-          dots.forEach((dot, i) => dot.classList.toggle('is-active', i === active));
-        };
-        root.querySelector('[data-feature-prev]')?.addEventListener('click', () => show(active - 1));
-        root.querySelector('[data-feature-next]')?.addEventListener('click', () => show(active + 1));
-        tabs.forEach(tab => tab.addEventListener('click', () => show(Number(tab.dataset.featureTab))));
-        dots.forEach(dot => dot.addEventListener('click', () => show(Number(dot.dataset.featureDot))));
-        root.addEventListener('keydown', event => {
-          if (event.key === 'ArrowLeft') show(active - 1);
-          if (event.key === 'ArrowRight') show(active + 1);
-        });
-        show(0);
-      })();
-      </script>
+      <script src="/static/feature-carousel.js?v=20261201-feature-carousel1" defer></script>
 
       <section class="cta-section"><div class="section-shell cta-inner"><div><span>Ready for your PlaceAI workspace?</span><h2>Choose your role<br>and continue securely.</h2></div><a class="button button-light button-large" href="/get-started" data-open-get-started>Get started</a></div></section>
     </main>
