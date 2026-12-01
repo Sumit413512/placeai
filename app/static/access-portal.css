@@ -560,3 +560,21 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
 #auth-overlay .auth-form-panel{
   width:100%;
 }
+
+/* PlaceAI auth brand — positioned like the reference login brand. */
+#auth-overlay .auth-placeai-brand{
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  margin:0 0 26px;
+}
+#auth-overlay .auth-placeai-brand img{
+  display:block;
+  width:min(190px,42vw);
+  height:auto;
+  object-fit:contain;
+}
+@media(max-width:760px){
+  #auth-overlay .auth-placeai-brand{margin-bottom:22px}
+  #auth-overlay .auth-placeai-brand img{width:min(165px,52vw)}
+}
