@@ -120,7 +120,6 @@
             <h3>Explore</h3>
             <div class="placeai-footer-links">
               <a href="#journey">How it works</a>
-              <a href="#nutshell">Nutshell</a>
               <a href="#preparation-lab">Features</a>
             </div>
           </div>

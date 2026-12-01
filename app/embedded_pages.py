@@ -32,7 +32,7 @@ INDEX_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-vector-marks1">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-india-cards3">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
 <link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
@@ -51,8 +51,7 @@ INDEX_HTML = '''<!doctype html>
       </a>
       <nav class="marketing-nav" aria-label="Primary navigation">
         <a href="#journey">How it works</a>
-        <a href="#nutshell">Nutshell</a>
-        <a href="#preparation-lab">Features</a>
+                <a href="#preparation-lab">Features</a>
         <a href="/static/help.html">Help &amp; Support</a>
       </nav>
       <div class="header-actions">
@@ -72,11 +71,6 @@ INDEX_HTML = '''<!doctype html>
             <div class="hero-actions">
               <a class="button button-primary button-large" href="/get-started" data-open-get-started>Get started</a>
               <a class="button button-secondary button-large" href="#preparation-lab">Explore features</a>
-            </div>
-            <div class="hero-trust">
-              <div><strong>One connected workspace</strong><span>For students, placement teams and recruiters</span></div>
-              <div><strong>Clear placement progress</strong><span>Follow applications, interviews and offers</span></div>
-              <div><strong>AI with human oversight</strong><span>Prepare with guidance; keep people in control</span></div>
             </div>
           </div>
 
@@ -99,32 +93,60 @@ INDEX_HTML = '''<!doctype html>
       </section>
 
 
-      <section id="nutshell" class="nutshell-section" aria-labelledby="nutshell-title">
+      <section id="placeai-overview" class="nutshell-section" aria-labelledby="placeai-overview-title">
         <div class="section-shell nutshell-shell">
           <div class="nutshell-heading">
-            <h2 id="nutshell-title">PlaceAI In A <span>Nutshell</span></h2>
+            <h2 id="placeai-overview-title">PlaceAI <span>Overview</span></h2>
+            <p>One connected workspace for students, placement teams and recruiters.</p>
           </div>
 
           <div class="nutshell-highlights" aria-label="PlaceAI core capabilities">
-            <div><strong>AI Video Learning</strong><span>Courses, notes &amp; quizzes</span></div>
-            <div><strong>Mock Interviews</strong><span>HR, technical &amp; proctored practice</span></div>
-            <div><strong>Placement Operations</strong><span>Roadmaps, tracking &amp; campus workflows</span></div>
+            <div><strong>AI Video Learning</strong><span>Courses, notes &amp; quizzes with guided preparation.</span></div>
+            <div><strong>Mock Interviews</strong><span>HR, technical &amp; proctored practice with AI guidance and human oversight.</span></div>
+            <div><strong>Placement Progress</strong><span>Roadmaps, applications, interviews &amp; offers in one clear workflow.</span></div>
           </div>
 
-          <div class="nutshell-grid" aria-label="PlaceAI platform strengths">
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="ai-powered" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17 8c-4.8 0-7 3-7 6.5-3.4.8-5 3.4-5 6.5 0 3 1.7 5.5 4.5 6.5C8.8 32 11.7 36 17 36h3V8h-3Z"/><path d="M20 14h-5m5 8h-7m7 8h-5M28 11v7h7m-7 3h13m-13 6h7v8m-7-1h-4"/><circle cx="37" cy="18" r="2"/><circle cx="42" cy="21" r="2"/><circle cx="37" cy="35" r="2"/><circle cx="24" cy="34" r="2"/></svg></span><strong>AI Powered</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="easy-to-use" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 25V15a3 3 0 0 1 6 0v8m0-4a3 3 0 0 1 6 0v6m0-4a3 3 0 0 1 6 0v9c0 7-4.5 12-11.5 12H23c-5.6 0-9.6-2.4-12.5-7.2L7 29.5a3 3 0 0 1 4.6-3.6l7.4 5.2"/><path d="M9 10l4-4m-6 10H2m13-9 2-5"/><circle cx="35" cy="8" r="2"/><circle cx="42" cy="13" r="2"/><path d="M25 10l8-2m3 2 4 2"/></svg></span><strong>Easy to Use</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="industry-focused" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13 6h22v34H13z"/><path d="M18 13h12m-12 6h12"/><circle cx="24" cy="29" r="5"/><path d="M24 24v10m-5-5h10m-8 5-2 7 5-2 5 2-2-7"/></svg></span><strong>Industry Focused</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="workflow-efficiency" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="13" cy="13" r="6"/><path d="M13 9v8m-2-6h3a2 2 0 0 1 0 4h-3"/><path d="M8 40V29h6v11H8Zm13 0V23h6v17h-6Zm13 0V17h6v23h-6Z"/><path d="M18 18l7-6 6 3 10-9m-5 0h5v5"/></svg></span><strong>Workflow Efficiency</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="support" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 27v-5a14 14 0 0 1 28 0v5"/><path d="M10 25H7v10h6V25h-3Zm28 0h3v10h-6V25h3Z"/><path d="M35 35c0 5-4 7-9 7h-5"/><circle cx="20" cy="42" r="2"/></svg></span><strong>Help &amp; Support</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="data-driven" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M11 6h20l7 7v28H11z"/><path d="M31 6v8h7"/><path d="M17 31v5m6-10v10m6-14v14"/><circle cx="19" cy="17" r="5"/><path d="M23 21l5 5"/></svg></span><strong>Data Driven</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="private-design" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5l15 6v10c0 10-6 17-15 22C15 38 9 31 9 21V11l15-6Z"/><path d="m16 22 5 5 10-11"/><rect x="28" y="27" width="9" height="8" rx="1.5"/><path d="M30 27v-3a2.5 2.5 0 0 1 5 0v3"/></svg></span><strong>Private by Design</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="end-to-end" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="5" y="8" width="11" height="9" rx="1"/><rect x="32" y="8" width="11" height="9" rx="1"/><rect x="18.5" y="31" width="11" height="9" rx="1"/><path d="M16 12.5h16M10.5 17v7h13.5m13.5-7v7H24m0 0v7"/><circle cx="24" cy="24" r="5"/><path d="M24 16v3m0 10v3m8-8h-3m-10 0h-3m13.7-5.7-2.1 2.1m-7.2 7.2-2.1 2.1m11.4 0-2.1-2.1m-7.2-7.2-2.1-2.1"/></svg></span><strong>End-To-End</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="placement-ready" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 31h10m-9 5h8"/><path d="M15 21a9 9 0 1 1 18 0c0 4-2 6-4 8H19c-2-2-4-4-4-8Z"/><path d="M24 5V2m13 8 3-3M8 10 5 7m2 17H3m42 0h-4"/><path d="M10 36a18 18 0 0 0 28 0"/><path d="m8 32 2 4 4-1m26-3-2 4-4-1"/></svg></span><strong>Placement Ready</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="cloud-deployed" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 31h25a7 7 0 0 0 0-14 11 11 0 0 0-20-4 9 9 0 0 0-5 18Z"/><path d="M18 36h14m-9 4h4"/><path d="m31 29 4 4 4-4"/></svg></span><strong>Cloud Deployed</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon" data-icon="https-secure" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17Z"/><rect x="29" y="27" width="9" height="8" rx="1.5"/><path d="M31 27v-3a2.5 2.5 0 0 1 5 0v3"/></svg></span><strong>HTTPS Secure</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-startup-reference" data-icon="startup-built" aria-hidden="true"><svg class="startup-vector-mark" viewBox="0 0 120 48" role="presentation" focusable="false"><g transform="translate(6 8)"><text x="0" y="23" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="800" letter-spacing="-1.15" fill="#111">#startupindia</text><path d="M91 28h9v-9h10" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"/></g></svg></span><strong>Startup Built</strong></div>
-            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-india-lion" data-icon="built-india" aria-hidden="true"><svg class="india-lion-vector-mark" viewBox="0 0 120 56" role="presentation" focusable="false"><g fill="#111"><path d="M25 19C38 12 61 11 80 16l10 4c3 2 5 5 5 8 0 5-4 8-10 9H75l-5 12h-9l2-12H45l-4 12h-9l2-14-11-3-8 8-8-2 8-13 10-2Z"/><path d="M79 17l4-6 5 1 4-5 5 4 5-2 3 6 6 1-1 6 5 4-4 5 1 6-6 1-3 5-6-3-5 4-4-5-6 1-1-6-5-3 3-6-4-4 4-4Z"/><path d="M101 16l7 1 7 5-1 6-7 2-4 5-7-1-2-6 2-6 5-6Z"/><path d="M27 21C14 18 6 13 7 7 8 1 16 0 21 4c-5-1-9 1-9 4 0 4 7 7 19 8l-4 5Z"/><path d="M34 34h11l-3 15H31Zm17 2h9l-1 13h-9Zm17 1h10l3 12h-10Zm12-1h9l7 11-8 2-8-9Z"/></g><text x="45" y="30.5" font-family="Arial,Helvetica,sans-serif" font-size="6.8" font-weight="900" fill="#fff">BUILT IN INDIA</text></svg></span><strong>Built in India</strong></div>
+          <div class="nutshell-origin" aria-label="India initiative references">
+            <article class="nutshell-origin-card">
+              <span class="nutshell-origin-mark nutshell-origin-startup" aria-hidden="true">
+                <svg class="startup-india-mark" viewBox="0 0 300 120" role="presentation" focusable="false">
+                  <text x="22" y="69" font-family="Arial,Helvetica,sans-serif" font-size="37" font-weight="800" letter-spacing="-2" fill="#050505">#startupindia</text>
+                  <path d="M213 86h28V68h24V50h19" fill="none" stroke="#a96494" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
+                  <circle cx="281" cy="47" r="4.5" fill="#824d79"/>
+                </svg>
+              </span>
+              <strong>Start-Up India</strong>
+            </article>
+
+            <article class="nutshell-origin-card">
+              <span class="nutshell-origin-mark nutshell-origin-make-india" aria-hidden="true">
+                <svg class="make-india-lion-mark" viewBox="0 0 340 170" role="presentation" focusable="false">
+                  <g fill="#050505">
+                    <path d="M79 58c30-20 91-27 159-12l24 8c14 5 23 16 24 29 1 15-10 26-29 31l-30 2-14 30h-18l8-31-43-2-9 33h-18l7-36-37-6-18 15-19-6 19-27 23-5z"/>
+                    <path d="M245 43l12-15 10 4 10-12 12 10 13-4 5 15 15 5-5 14 12 12-11 12 3 15-15 3-9 14-14-7-12 11-11-12-15 3-4-15-13-8 8-14-9-12 12-9z"/>
+                    <path d="M281 50l20 2 19 13-2 18-18 7-12 14-19-4-6-16 6-17z"/>
+                    <path d="M83 62C58 59 35 49 27 35 19 21 28 7 45 8c13 1 23 10 23 21-6-9-18-11-24-6-8 8 7 21 39 25z"/>
+                    <path d="M105 105h25l-10 42H95zm48 5h23l-3 37h-24zm53 4h24l8 33h-23zm33-4h22l25 29-18 9-29-25z"/>
+                  </g>
+                  <g fill="none" stroke="#fff" stroke-width="3">
+                    <circle cx="112" cy="73" r="12"/><circle cx="112" cy="73" r="4"/>
+                    <path d="M112 57v7m0 18v7m-16-16h7m18 0h7m-27-11 6 5m10 10 6 5m0-20-6 5m-10 10-6 5"/>
+                    <circle cx="153" cy="62" r="10"/><circle cx="153" cy="62" r="3.5"/>
+                    <path d="M153 49v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
+                    <circle cx="206" cy="67" r="13"/><circle cx="206" cy="67" r="4"/>
+                    <path d="M206 50v7m0 20v7m-17-17h7m20 0h7m-29-12 6 6m12 12 6 6m0-24-6 6m-12 12-6 6"/>
+                    <circle cx="247" cy="76" r="10"/><circle cx="247" cy="76" r="3"/>
+                    <path d="M247 63v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
+                    <circle cx="119" cy="111" r="9"/><circle cx="119" cy="111" r="3"/>
+                    <circle cx="183" cy="113" r="10"/><circle cx="183" cy="113" r="3"/>
+                    <circle cx="229" cy="119" r="9"/><circle cx="229" cy="119" r="3"/>
+                    <circle cx="285" cy="74" r="9"/><circle cx="285" cy="74" r="3"/>
+                  </g>
+                  <text x="121" y="96" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="900" fill="#fff" letter-spacing=".5">MAKE IN INDIA</text>
+                </svg>
+              </span>
+              <strong>Make In India</strong>
+            </article>
           </div>
         </div>
       </section>

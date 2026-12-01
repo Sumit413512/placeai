@@ -2807,3 +2807,193 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   overflow:hidden!important;
 }
 
+/* PLACEAI_NUTSHELL_COMPACT_V2 — merge duplicated trust copy, remove icon matrix,
+   and keep origin cards neutral rather than imitating controlled government marks. */
+#marketing-site .nutshell-section{
+  padding:58px 0 60px!important;
+}
+#marketing-site .nutshell-heading{
+  display:grid!important;
+  justify-items:center!important;
+  gap:14px!important;
+  margin-bottom:34px!important;
+}
+#marketing-site .nutshell-heading p{
+  max-width:760px;
+  margin:0;
+  color:#526177!important;
+  font-size:17px!important;
+  line-height:1.55!important;
+}
+#marketing-site .nutshell-highlights{
+  max-width:1120px!important;
+  margin:0 auto!important;
+}
+#marketing-site .nutshell-highlights > div{
+  padding:4px 30px 6px!important;
+}
+#marketing-site .nutshell-highlights strong{
+  font-size:clamp(22px,2vw,29px)!important;
+}
+#marketing-site .nutshell-highlights span{
+  max-width:300px;
+  margin-inline:auto;
+  font-size:16px!important;
+  line-height:1.48!important;
+}
+#marketing-site .nutshell-origin{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px;
+  max-width:760px;
+  margin:36px auto 0;
+}
+#marketing-site .nutshell-origin-card{
+  display:grid;
+  grid-template-columns:90px minmax(0,1fr);
+  gap:16px;
+  align-items:center;
+  min-width:0;
+  padding:12px 18px 12px 12px;
+  background:#fff;
+  border:1px solid #d8e8e4;
+  border-radius:14px;
+}
+#marketing-site .nutshell-origin-mark{
+  display:grid;
+  place-items:center;
+  width:90px;
+  height:90px;
+  border:1px solid #cfece5;
+  border-radius:10px;
+  background:#e8faf5;
+  color:#001C49;
+}
+#marketing-site .nutshell-origin-mark svg{
+  width:48px;
+  height:48px;
+  fill:none;
+  stroke:#001C49;
+  stroke-width:2.2;
+  stroke-linecap:square;
+  stroke-linejoin:miter;
+}
+#marketing-site .nutshell-origin-mark b{
+  color:#001C49!important;
+  font-family:Manrope,"DM Sans",sans-serif!important;
+  font-size:27px!important;
+  font-weight:700!important;
+  letter-spacing:-.06em!important;
+}
+#marketing-site .nutshell-origin-card > div{
+  display:grid;
+  gap:5px;
+  min-width:0;
+}
+#marketing-site .nutshell-origin-card strong{
+  color:#001C49!important;
+  font-size:17px!important;
+  line-height:1.25!important;
+}
+#marketing-site .nutshell-origin-card span:not(.nutshell-origin-mark){
+  color:#526177!important;
+  font-size:14px!important;
+  line-height:1.42!important;
+}
+@media(max-width:760px){
+  #marketing-site .nutshell-section{padding:46px 0 50px!important}
+  #marketing-site .nutshell-heading{margin-bottom:24px!important}
+  #marketing-site .nutshell-heading p{max-width:320px;font-size:16px!important}
+  #marketing-site .nutshell-highlights{grid-template-columns:1fr!important}
+  #marketing-site .nutshell-highlights > div{padding:18px 8px!important}
+  #marketing-site .nutshell-origin{grid-template-columns:1fr;gap:12px;margin-top:26px}
+  #marketing-site .nutshell-origin-card{grid-template-columns:76px minmax(0,1fr);padding:10px 14px 10px 10px}
+  #marketing-site .nutshell-origin-mark{width:76px;height:76px}
+  #marketing-site .nutshell-origin-mark svg{width:42px;height:42px}
+}
+
+/* PLACEAI_INDIA_REFERENCE_CARDS_V3 — screenshot-matched initiative cards and no visible Nutshell label. */
+#marketing-site .nutshell-section{
+  padding:54px 0 58px!important;
+}
+#marketing-site .nutshell-heading{
+  margin-bottom:32px!important;
+}
+#marketing-site .nutshell-heading h2{
+  font-size:clamp(36px,3.8vw,54px)!important;
+}
+#marketing-site .nutshell-origin{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:56px!important;
+  max-width:650px!important;
+  margin:40px auto 0!important;
+  align-items:start!important;
+}
+#marketing-site .nutshell-origin-card{
+  display:grid!important;
+  grid-template-columns:1fr!important;
+  justify-items:center!important;
+  gap:18px!important;
+  padding:0!important;
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+}
+#marketing-site .nutshell-origin-mark{
+  width:230px!important;
+  height:230px!important;
+  border:0!important;
+  border-radius:28px!important;
+  background:#e8faf5!important;
+  color:#001C49!important;
+  overflow:hidden!important;
+}
+#marketing-site .nutshell-origin-mark svg{
+  width:88%!important;
+  height:74%!important;
+  max-width:none!important;
+  fill:none;
+  stroke:none;
+}
+#marketing-site .nutshell-origin-startup .startup-india-mark{
+  width:94%!important;
+  height:60%!important;
+}
+#marketing-site .nutshell-origin-make-india .make-india-lion-mark{
+  width:92%!important;
+  height:70%!important;
+}
+#marketing-site .nutshell-origin-card > strong{
+  color:#001C49!important;
+  font-family:Manrope,"DM Sans",sans-serif!important;
+  font-size:25px!important;
+  font-weight:700!important;
+  line-height:1.2!important;
+  letter-spacing:-.025em!important;
+  text-align:center!important;
+}
+@media(max-width:760px){
+  #marketing-site .nutshell-section{padding:44px 0 48px!important}
+  #marketing-site .nutshell-origin{
+    gap:14px!important;
+    max-width:340px!important;
+    margin-top:28px!important;
+  }
+  #marketing-site .nutshell-origin-card{gap:11px!important}
+  #marketing-site .nutshell-origin-mark{
+    width:100%!important;
+    max-width:148px!important;
+    height:auto!important;
+    aspect-ratio:1/1!important;
+    border-radius:20px!important;
+  }
+  #marketing-site .nutshell-origin-card > strong{
+    font-size:18px!important;
+  }
+}
+@media(max-width:360px){
+  #marketing-site .nutshell-origin{gap:10px!important;max-width:306px!important}
+  #marketing-site .nutshell-origin-mark{width:100%!important;max-width:138px!important;height:auto!important;aspect-ratio:1/1!important}
+  #marketing-site .nutshell-origin-card > strong{font-size:17px!important}
+}
+

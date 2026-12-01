@@ -28,7 +28,7 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
 
     assert "/static/placeai-logo.png" in app_brand
     assert 'href="#journey">How it works</a>' in app_html
-    assert 'href="#nutshell">Nutshell</a>' in app_html
+    assert 'href="#nutshell">Nutshell</a>' not in app_html
     assert 'href="#preparation-lab">Features</a>' in app_html
     assert 'href="#platform">Platform</a>' not in app_html
     assert 'href="#institutions">Institutions</a>' not in app_html
@@ -113,7 +113,7 @@ def test_public_homepage_is_conversion_focused_and_compact():
     app_html = _text("app/templates/index.html")
     site_refresh = _text("app/static/site-refresh.js")
     assert 'id="journey"' in app_html
-    assert 'id="nutshell"' in app_html
+    assert 'id="placeai-overview"' in app_html
     assert 'id="preparation-lab"' in app_html
     assert 'id="platform"' not in app_html
     assert 'id="institutions"' not in app_html
@@ -126,7 +126,7 @@ def test_public_homepage_is_conversion_focused_and_compact():
     assert app_html.count('class="preparation-icon"') == 6
     assert "Everything students need to prepare and get placed." in app_html
     assert '<a href="#journey">How it works</a>' in site_refresh
-    assert '<a href="#nutshell">Nutshell</a>' in site_refresh
+    assert '<a href="#nutshell">Nutshell</a>' not in site_refresh
     assert '<a href="#preparation-lab">Features</a>' in site_refresh
     assert '<a href="#institutions">Institutions</a>' not in site_refresh
     assert '<a href="#recruiters">Recruiters</a>' not in site_refresh
