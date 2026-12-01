@@ -578,3 +578,6 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   #auth-overlay .auth-placeai-brand{margin-bottom:22px}
   #auth-overlay .auth-placeai-brand img{width:min(165px,52vw)}
 }
+
+/* Role is already shown by the selected role tab; avoid duplicate summary row. */
+#auth-overlay .access-login-heading{display:none!important;}
