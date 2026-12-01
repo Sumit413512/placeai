@@ -216,7 +216,7 @@
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `<span class="section-kicker">Login</span><h2 id="auth-title">Welcome back</h2><p class="form-intro">Choose your role, then sign in to your PlaceAI workspace.</p><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div class="access-login-heading"><span>Sign in as</span><strong>${role.label}</strong></div><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
+    view.innerHTML = `<span class="section-kicker">Login</span><h2 id="auth-title">Welcome back</h2><p class="form-intro">Choose your role, then sign in to your PlaceAI workspace.</p><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -230,8 +230,6 @@
       $('#role-login-error', view).textContent = '';
     }
     loginRole = roleKey;
-    const roleHeading = $('.access-login-heading strong', view);
-    if (roleHeading) roleHeading.textContent = role.label;
     if (document.body.classList.contains('placeai-access-page')) writeAccessPage('login', roleKey);
     view.querySelectorAll('[data-access-role-mode="login"]').forEach(button => {
       const selected = button.dataset.accessRole === roleKey;
