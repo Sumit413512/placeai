@@ -189,7 +189,7 @@ def test_workspace_sidebar_uses_soft_blue_fade_and_clear_identity(browser):  # n
     assert identity.inner_text() == "Student Workspace"
     assert identity.evaluate("el => getComputedStyle(el).whiteSpace") == "nowrap"
     assert int(identity.evaluate("el => getComputedStyle(el).fontWeight")) >= 700
-    assert identity.evaluate("el => getComputedStyle(el).color") == "rgb(23, 60, 100)"
+    assert identity.evaluate("el => getComputedStyle(el).color") == "rgb(11, 35, 64)"
 
     active = page.locator('#app-nav button[data-view="dashboard"]')
     assert active.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(207, 228, 251)"
