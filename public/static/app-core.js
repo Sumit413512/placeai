@@ -574,7 +574,15 @@
       state.token=''; return false;
     }
     // An authenticated workspace must never retain a sign-in/signup layer.
+    // The shell becomes visible before async workspace navigation finishes.
+    // Keep account actions truly disabled until boot settles so callers cannot
+    // open the account drawer during a partially restored workspace.
     closeAuth(false);
+    const accountTrigger = $('.account-trigger');
+    if (accountTrigger) {
+      accountTrigger.disabled = true;
+      accountTrigger.setAttribute('aria-busy','true');
+    }
     $('#marketing-site').classList.add('hidden');
     $('#app-shell').classList.remove('hidden');
     const display = state.me.username || state.me.email;
@@ -613,6 +621,11 @@
       if (workspaceTourSeen()) api('/auth/workspace-guide', {method:'PUT'}).catch(() => {});
       else startWorkspaceTour();
     }
+    if (accountTrigger) {
+      accountTrigger.disabled = false;
+      accountTrigger.removeAttribute('aria-busy');
+    }
+    document.documentElement.dataset.placeaiWorkspaceReady = 'true';
     return true;
     })();
     bootWorkspaceInFlight = run;
@@ -1150,7 +1163,9 @@
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
       await navigate(view.dataset.view);
-      setAccountDrawerOpen(false);
+      // History restoration invokes button.click() programmatically. A synthetic
+      // restore must not close an account drawer the user opened in the meantime.
+      if (e.isTrusted) setAccountDrawerOpen(false);
       if (window.matchMedia('(max-width: 760px)').matches) { $('.app-sidebar')?.classList.remove('open'); $('#sidebar-backdrop')?.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
       return;
     }
