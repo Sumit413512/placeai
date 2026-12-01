@@ -31,7 +31,10 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
     assert 'href="#institutions">Institutions</a>' in app_html
     assert 'href="#recruiters">Recruiters</a>' in app_html
     assert 'href="#preparation-lab">Preparation Lab</a>' in app_html
-    assert 'href="#security">Security</a>' in app_html
+    assert 'href="#security">Security</a>' not in app_html
+    assert 'id="security"' not in app_html
+    assert "Built for institutional trust" not in app_html
+    assert "Candidate data stays behind authenticated, role-aware controls." not in app_html
 
     assert 'id="preparation-lab"' in app_html
     assert '/static/placeai-hero-laptop.webp' in app_html
@@ -83,12 +86,13 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert _text("app/static/logo-palette-lock.css") == _text("public/static/logo-palette-lock.css")
     assert "logo-palette-lock.css?v=20261201-soft-sidebar1" in _text("app/templates/index.html")
     assert "PLACEAI_SOFT_BLUE_WORKSPACE_SIDEBAR_FINAL_V1" in _text("app/static/logo-palette-lock.css")
-    assert "/static/site-refresh.js?v=20261201-dark-footer2" in app_workspace_runtime
+    assert "/static/site-refresh.js?v=20261201-home-trim1" in app_workspace_runtime
     assert "/static/site-refresh.css?v=20261201-dark-footer2" in app_js
     assert "footer.dataset.footerTheme = 'previous-dark'" in app_js
     assert "setProperty('background-color', '#302733', 'important')" in app_js
     assert '<strong>Pune, Maharashtra, India</strong>' in app_js
     assert 'placeai-footer-location' in app_js
+    assert '<a href="#security">Security</a>' not in app_js
     assert '#auth-overlay .auth-brand-panel .auth-proof > span' in app_theme
     assert 'font-weight: 700 !important' in app_theme
     for label in ("Verified roles", "Institution data boundaries", "Privacy-first candidate access"):
