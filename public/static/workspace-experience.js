@@ -154,18 +154,10 @@
       for (const prop of props) table.style.removeProperty(prop);
       return;
     }
-    const parentWidth = Math.max(0, Math.floor(table.parentElement?.clientWidth || 0));
-    const mobileWidth = parentWidth > 0 ? `${parentWidth}px` : '100%';
-    table.style.setProperty('display', 'grid', 'important');
-    table.style.setProperty('width', mobileWidth, 'important');
-    table.style.setProperty('max-width', mobileWidth, 'important');
-    table.style.setProperty('min-width', mobileWidth, 'important');
-    table.style.setProperty('inline-size', mobileWidth, 'important');
-    table.style.setProperty('max-inline-size', mobileWidth, 'important');
-    table.style.setProperty('min-inline-size', mobileWidth, 'important');
-    table.style.setProperty('table-layout', 'fixed', 'important');
-    table.style.setProperty('grid-template-columns', 'minmax(0,1fr)', 'important');
-    table.style.setProperty('contain', 'inline-size', 'important');
+    // Mobile rows are card grids. Removing the outer table box avoids Chromium's
+    // legacy intrinsic table minimum (620/680/760px) while preserving table content.
+    table.style.setProperty('display', 'contents', 'important');
+    for (const prop of props.slice(1)) table.style.removeProperty(prop);
   }
 
   function refreshResponsiveTableSizing(root = document) {

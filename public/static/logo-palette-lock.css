@@ -375,21 +375,11 @@ html body #auth-overlay .access-role-card.is-selected{
 }
 
 
-/* Final mobile table contract: every responsive table must shrink to its actual
-   workspace container, regardless of legacy 620/680/760px desktop minima. */
+/* Final mobile table contract: remove the outer HTML table box so legacy
+   intrinsic desktop widths cannot participate in the mobile card layout. */
 @media(max-width:760px){
   html body #app-shell #app-content table[data-placeai-responsive="true"]{
-    box-sizing:border-box!important;
-    display:grid!important;
-    grid-template-columns:minmax(0,1fr)!important;
-    contain:inline-size!important;
-    inline-size:100%!important;
-    width:100%!important;
-    max-inline-size:100%!important;
-    max-width:100%!important;
-    min-inline-size:0!important;
-    min-width:0!important;
-    table-layout:fixed!important;
+    display:contents!important;
   }
   html body #app-shell #app-content table[data-placeai-responsive="true"]>thead{
     position:absolute!important;
@@ -423,7 +413,6 @@ html body #auth-overlay .access-role-card.is-selected{
     min-width:0!important;
   }
 }
-
 
 /* Account drawer interaction contract: stay above the workspace shell. */
 html body .account-drawer-backdrop{z-index:10000!important}
