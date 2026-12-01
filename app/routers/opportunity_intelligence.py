@@ -43,6 +43,13 @@ class SourceCreate(BaseModel):
         return value
 
 
+class SourceUpdate(BaseModel):
+    ingestion_mode: Literal["manual", "partner_api", "rss", "approved_feed"] | None = None
+    permission_status: Literal["pending", "approved", "blocked"] | None = None
+    trust_tier: int | None = Field(default=None, ge=1, le=5)
+    is_active: bool | None = None
+
+
 class OpportunityIngest(BaseModel):
     source_id: str
     external_id: str = Field(min_length=1, max_length=240)
@@ -152,6 +159,45 @@ def create_source(payload: SourceCreate, current_user: User = Depends(require_pl
     db.add(source); db.flush()
     record_audit(db, current_user, "opportunity.source.created", entity_type="opportunity_source", entity_id=source.id,
                  metadata={"name": source.name, "permission_status": source.permission_status})
+    db.commit(); db.refresh(source)
+    return _source_out(source)
+
+
+@router.patch("/admin/sources/{source_id}")
+def update_source(source_id: str, payload: SourceUpdate, current_user: User = Depends(require_platform_admin),
+                  db: Session = Depends(get_db)):
+    source = db.get(OpportunitySource, source_id)
+    if not source:
+        raise HTTPException(404, "Opportunity source not found")
+
+    next_mode = payload.ingestion_mode or source.ingestion_mode
+    next_permission = payload.permission_status or source.permission_status
+    next_active = source.is_active if payload.is_active is None else payload.is_active
+    if source.source_type == "social" and next_mode not in {"manual", "partner_api"}:
+        raise HTTPException(422, "Social sources require human submission or an approved partner API")
+    if next_active and next_permission != "approved":
+        raise HTTPException(422, "A source must have approved permission before activation")
+    if next_permission == "blocked":
+        next_active = False
+
+    changes = payload.model_dump(exclude_none=True)
+    if "ingestion_mode" in changes:
+        source.ingestion_mode = next_mode
+    if "permission_status" in changes:
+        source.permission_status = next_permission
+    if "trust_tier" in changes:
+        source.trust_tier = payload.trust_tier
+    source.is_active = next_active
+
+    record_audit(
+        db, current_user, "opportunity.source.updated", entity_type="opportunity_source", entity_id=source.id,
+        metadata={
+            "permission_status": source.permission_status,
+            "ingestion_mode": source.ingestion_mode,
+            "trust_tier": source.trust_tier,
+            "is_active": source.is_active,
+        },
+    )
     db.commit(); db.refresh(source)
     return _source_out(source)
 
