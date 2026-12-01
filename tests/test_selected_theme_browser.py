@@ -70,7 +70,7 @@ def test_editorial_cards_and_footer_remain_readable_on_mobile_and_desktop(browse
         footer = page.locator("#marketing-site .placeai-footer")
         footer.wait_for(state="visible")
         footer_bg = footer.evaluate("el => getComputedStyle(el).backgroundColor")
-        assert footer_bg == "rgb(255, 255, 255)"
+        assert footer_bg == "rgb(48, 39, 51)"
         for label in footer.locator("p, h3, a").all():
             if label.is_visible():
                 colour = label.evaluate("el => getComputedStyle(el).color")
