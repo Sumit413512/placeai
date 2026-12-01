@@ -17,11 +17,14 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
     public_css = _text("public/static/app.css")
     app_brand = _text("app/static/brand.css")
     public_brand = _text("public/static/brand.css")
+    app_brand_system = _text("app/static/brand-system.css")
+    public_brand_system = _text("public/static/brand-system.css")
 
     assert app_html == public_html
     assert INDEX_HTML == app_html
     assert app_css == public_css
     assert app_brand == public_brand
+    assert app_brand_system == public_brand_system
 
     assert "/static/placeai-logo.png" in app_brand
     assert 'href="#platform">Platform</a>' in app_html
@@ -59,6 +62,9 @@ def test_public_landing_uses_plain_resume_spelling_and_minimal_hero():
     assert "PLACEAI_PREVIOUS_DARK_FOOTER_RESTORE_V1" in theme
     assert "background:#302733!important" in theme
     assert "color:#faf6f1!important" in theme
+    assert "brand-system.css?v=20261201-dark-footer1" in app_html
+    assert "Final brand-system exception: the public footer intentionally retains" in app_brand_system
+    assert "background:#302733!important" in app_brand_system
 
 
 def test_footer_location_and_sign_in_trust_badges_are_mirrored():
