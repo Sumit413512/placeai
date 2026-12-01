@@ -153,12 +153,14 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator(".india-lion-reference-image").count() == 0
         startup_box = page.locator(".startup-vector-mark").bounding_box()
         lion_box = page.locator(".india-lion-vector-mark").bounding_box()
-        assert startup_box["width"] >= 78
-        assert startup_box["height"] >= 34
-        assert lion_box["width"] >= 76
-        assert lion_box["height"] >= 38
+        assert 64 <= startup_box["width"] <= 68
+        assert 28 <= startup_box["height"] <= 32
+        assert 66 <= lion_box["width"] <= 70
+        assert 30 <= lion_box["height"] <= 34
         assert page.locator(".startup-vector-mark text").inner_text() == "#startupindia"
         assert page.locator(".india-lion-vector-mark text").inner_text() == "BUILT IN INDIA"
+        for selector in (".startup-vector-mark", ".india-lion-vector-mark"):
+            assert page.locator(selector).evaluate("el => getComputedStyle(el).shapeRendering") == "geometricprecision"
         section_text = section.inner_text()
         for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
                             "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
