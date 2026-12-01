@@ -190,9 +190,9 @@ def test_google_first_signup_returning_signin_refresh_and_logout(google_server):
         page.locator('#app-shell').wait_for(state="visible")
         assert page.evaluate("Object.values(sessionStorage).every(v=>!v.includes('eyJ'))")
         page.set_viewport_size({"width":390,"height":844})
-        page.locator('[data-action="toggle-account-drawer"]').click()
+        page.locator('[data-action="toggle-account-drawer"]:visible').click()
         with page.expect_response('**/auth/logout'):
-            page.locator('.account-signout').click()
+            page.locator('.account-signout:visible').click()
         page.locator('.hero [data-open-get-started]').wait_for(state="visible")
         assert not any(c['name']=='placeai_refresh' for c in context.cookies())
         page.goto(URL + '/sign-in?role=student', wait_until='load')
