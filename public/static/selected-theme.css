@@ -2981,8 +2981,10 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   }
   #marketing-site .nutshell-origin-card{gap:11px!important}
   #marketing-site .nutshell-origin-mark{
-    width:150px!important;
-    height:150px!important;
+    width:100%!important;
+    max-width:148px!important;
+    height:auto!important;
+    aspect-ratio:1/1!important;
     border-radius:20px!important;
   }
   #marketing-site .nutshell-origin-card > strong{
@@ -2991,7 +2993,7 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
 }
 @media(max-width:360px){
   #marketing-site .nutshell-origin{gap:10px!important;max-width:306px!important}
-  #marketing-site .nutshell-origin-mark{width:142px!important;height:142px!important}
+  #marketing-site .nutshell-origin-mark{width:100%!important;max-width:138px!important;height:auto!important;aspect-ratio:1/1!important}
   #marketing-site .nutshell-origin-card > strong{font-size:17px!important}
 }
 
