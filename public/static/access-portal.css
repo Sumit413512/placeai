@@ -665,3 +665,152 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
     padding-top:84px!important;
   }
 }
+
+
+/* PLACEAI_AUTH_SPLIT_GRADIENT_V1 — Pod-inspired split login with PlaceAI light-blue shapes. */
+#auth-overlay.modal-overlay{
+  background:#ffffff!important;
+  backdrop-filter:none!important;
+  padding:22px clamp(24px,4vw,68px) 22px 43vw!important;
+  overflow:hidden!important;
+  isolation:isolate!important;
+}
+#auth-overlay.modal-overlay:not(.hidden){
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+}
+#auth-overlay .auth-decor{
+  position:fixed;
+  inset:0 auto 0 0;
+  width:40vw;
+  min-width:420px;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:0;
+  background:
+    linear-gradient(155deg,#eef7ff 0%,#e2f0ff 48%,#d9eaff 100%);
+}
+#auth-overlay .auth-decor::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(circle at 20% 12%,rgba(255,255,255,.72),transparent 27%),
+    linear-gradient(180deg,rgba(255,255,255,.12),rgba(167,204,255,.10));
+  pointer-events:none;
+}
+#auth-overlay .auth-decor-shape{
+  position:absolute;
+  display:block;
+  background:
+    linear-gradient(145deg,rgba(185,215,255,.88) 0%,rgba(157,198,255,.72) 54%,rgba(126,178,248,.58) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.44),
+    0 18px 42px rgba(77,131,205,.08);
+}
+#auth-overlay .auth-decor-shape-one{
+  width:320px;
+  height:320px;
+  left:-190px;
+  bottom:-48px;
+  border-radius:32% 22% 30% 20% / 25% 31% 21% 29%;
+  transform:rotate(8deg);
+  opacity:.78;
+}
+#auth-overlay .auth-decor-shape-two{
+  width:190px;
+  height:190px;
+  left:118px;
+  bottom:168px;
+  border-radius:27% 21% 30% 20% / 23% 29% 22% 31%;
+  transform:rotate(-7deg);
+  opacity:.72;
+}
+#auth-overlay .auth-decor-shape-three{
+  width:94px;
+  height:94px;
+  left:62px;
+  bottom:318px;
+  border-radius:30% 22% 28% 20% / 25% 30% 22% 29%;
+  transform:rotate(6deg);
+  opacity:.64;
+}
+#auth-overlay > .auth-placeai-brand{
+  position:fixed!important;
+  top:38px!important;
+  left:38px!important;
+  z-index:3!important;
+  margin:0!important;
+  padding:0!important;
+}
+#auth-overlay > .auth-placeai-brand img{
+  width:190px!important;
+  max-width:24vw!important;
+}
+#auth-overlay .auth-modal{
+  position:relative!important;
+  z-index:2!important;
+  width:min(720px,53vw)!important;
+  max-width:100%!important;
+  margin:0!important;
+  border:1px solid #dfe8f2!important;
+  border-radius:18px!important;
+  background:#fff!important;
+  box-shadow:0 18px 56px rgba(28,66,114,.11)!important;
+}
+#auth-overlay .auth-form-panel{
+  background:#fff!important;
+}
+@media(max-width:1180px){
+  #auth-overlay.modal-overlay{
+    padding-left:38vw!important;
+    padding-right:28px!important;
+  }
+  #auth-overlay .auth-decor{
+    width:35vw;
+    min-width:340px;
+  }
+  #auth-overlay .auth-modal{
+    width:min(720px,60vw)!important;
+  }
+  #auth-overlay > .auth-placeai-brand{
+    left:28px!important;
+    top:28px!important;
+  }
+  #auth-overlay > .auth-placeai-brand img{
+    width:165px!important;
+  }
+  #auth-overlay .auth-decor-shape-two{
+    left:92px;
+  }
+}
+@media(max-width:860px){
+  #auth-overlay.modal-overlay{
+    padding:18px!important;
+    background:
+      linear-gradient(180deg,#eaf4ff 0 118px,#fff 118px 100%)!important;
+    overflow:auto!important;
+  }
+  #auth-overlay.modal-overlay:not(.hidden){
+    justify-content:center!important;
+  }
+  #auth-overlay .auth-decor{
+    display:none!important;
+  }
+  #auth-overlay > .auth-placeai-brand{
+    top:22px!important;
+    left:24px!important;
+  }
+  #auth-overlay > .auth-placeai-brand img{
+    width:150px!important;
+    max-width:52vw!important;
+  }
+  #auth-overlay .auth-modal{
+    width:min(720px,100%)!important;
+    margin-top:92px!important;
+  }
+  #auth-overlay .auth-form-panel{
+    padding-top:34px!important;
+  }
+}
