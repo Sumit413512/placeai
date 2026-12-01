@@ -118,3 +118,36 @@ def test_homepage_header_leads_directly_to_hero_and_get_started_keeps_roles(brow
         assert page.url.endswith("/sign-in?role=student")
         assert page.locator('#login-view [data-access-role]').count() == 4
     page.close()
+
+
+def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  # noqa: F811
+    page = browser.new_page()
+    page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1', 'declined')")
+    for width in (1440, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(BASE_URL, wait_until="load")
+        section = page.locator(".nutshell-section")
+        section.wait_for(state="visible")
+        assert page.locator("#nutshell-title").inner_text() == "PlaceAI In A Nutshell"
+        assert page.locator(".nutshell-highlights > div").count() == 3
+        assert page.locator(".nutshell-item").count() == 13
+        assert page.locator(".nutshell-item svg").count() == 13
+        labels = page.locator(".nutshell-item strong").all_inner_texts()
+        assert "AI Powered" in labels
+        assert "Data Driven" in labels
+        assert "Private by Design" in labels
+        assert "End-To-End" in labels
+        assert "Cloud Deployed" in labels
+        assert "HTTPS Secure" in labels
+        assert "Built in India" in labels
+        section_text = section.inner_text()
+        for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
+                            "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
+                            "ISO 27001", "SOC 2", "CERT-In"):
+            assert unsupported not in section_text
+        icon = page.locator(".nutshell-icon").first
+        assert icon.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(232, 250, 245)"
+        assert icon.evaluate("el => getComputedStyle(el).color") == "rgb(0, 28, 73)"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.close()
+
