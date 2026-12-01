@@ -1163,7 +1163,9 @@
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
     const view=e.target.closest('[data-view]'); if(view && state.me){
       await navigate(view.dataset.view);
-      setAccountDrawerOpen(false);
+      // History restoration invokes button.click() programmatically. A synthetic
+      // restore must not close an account drawer the user opened in the meantime.
+      if (e.isTrusted) setAccountDrawerOpen(false);
       if (window.matchMedia('(max-width: 760px)').matches) { $('.app-sidebar')?.classList.remove('open'); $('#sidebar-backdrop')?.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
       return;
     }
