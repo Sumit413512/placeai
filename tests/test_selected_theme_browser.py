@@ -129,47 +129,34 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         section = page.locator(".nutshell-section")
         section.wait_for(state="visible")
         assert page.locator("#nutshell-title").inner_text() == "PlaceAI In A Nutshell"
+        assert page.locator(".hero-trust").count() == 0
+        assert page.locator(".nutshell-heading p").inner_text() == (
+            "One connected workspace for students, placement teams and recruiters."
+        )
         assert page.locator(".nutshell-highlights > div").count() == 3
-        assert page.locator(".nutshell-item").count() == 13
-        assert page.locator(".nutshell-icon").count() == 13
-        assert page.locator(".nutshell-startup-reference .startup-vector-mark").count() == 1
-        assert page.locator(".nutshell-india-lion .india-lion-vector-mark").count() == 1
-        icon_keys = page.locator(".nutshell-icon").evaluate_all("els => els.map(el => el.dataset.icon)")
-        assert icon_keys == [
-            "ai-powered", "easy-to-use", "industry-focused", "workflow-efficiency",
-            "support", "data-driven", "private-design", "end-to-end",
-            "placement-ready", "cloud-deployed", "https-secure", "startup-built", "built-india"
+        assert page.locator(".nutshell-highlights strong").all_inner_texts() == [
+            "AI Video Learning", "Mock Interviews", "Placement Progress"
         ]
-        labels = page.locator(".nutshell-item strong").all_inner_texts()
-        assert "AI Powered" in labels
-        assert "Data Driven" in labels
-        assert "Private by Design" in labels
-        assert "End-To-End" in labels
-        assert "Cloud Deployed" in labels
-        assert "HTTPS Secure" in labels
-        assert "Startup Built" in labels
-        assert "Built in India" in labels
-        assert page.locator(".startup-reference-image").count() == 0
-        assert page.locator(".india-lion-reference-image").count() == 0
-        startup_box = page.locator(".startup-vector-mark").bounding_box()
-        lion_box = page.locator(".india-lion-vector-mark").bounding_box()
-        assert 64 <= startup_box["width"] <= 68
-        assert 28 <= startup_box["height"] <= 32
-        assert 66 <= lion_box["width"] <= 70
-        assert 30 <= lion_box["height"] <= 34
-        assert page.locator(".startup-vector-mark text").text_content() == "#startupindia"
-        assert page.locator(".india-lion-vector-mark text").text_content() == "BUILT IN INDIA"
-        for selector in (".startup-vector-mark", ".india-lion-vector-mark"):
-            assert page.locator(selector).evaluate("el => getComputedStyle(el).shapeRendering") == "geometricprecision"
+        highlight_text = " ".join(page.locator(".nutshell-highlights span").all_inner_texts())
+        assert "human oversight" in highlight_text
+        assert "applications, interviews & offers" in highlight_text
+
+        # The old lower icon matrix and homemade government-logo lookalikes are intentionally gone.
+        assert page.locator(".nutshell-item").count() == 0
+        assert page.locator(".nutshell-icon").count() == 0
+        assert page.locator(".startup-vector-mark").count() == 0
+        assert page.locator(".india-lion-vector-mark").count() == 0
+
+        assert page.locator(".nutshell-origin-card").count() == 2
+        assert page.locator(".nutshell-origin-card strong").all_inner_texts() == [
+            "Startup India / BHASKAR", "Built in India"
+        ]
         section_text = section.inner_text()
-        for unsupported in ("15M+", "11.5M+", "93%+", "Best in Industry", "High ROI",
-                            "AWS Cloud", "Start-Up India", "Make In India", "ISO 9001",
-                            "ISO 27001", "SOC 2", "CERT-In"):
+        for unsupported in (
+            "15M+", "11.5M+", "93%+", "Best in Industry", "High ROI", "AWS Cloud",
+            "#startupindia", "MAKE IN INDIA", "ISO 9001", "ISO 27001", "SOC 2", "CERT-In"
+        ):
             assert unsupported not in section_text
-        icon = page.locator(".nutshell-icon").first
-        assert icon.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(232, 250, 245)"
-        assert icon.evaluate("el => getComputedStyle(el).color") == "rgb(105, 101, 121)"
-        assert icon.locator("svg").evaluate("el => getComputedStyle(el).strokeWidth") == "1.45px"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
