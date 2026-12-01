@@ -2783,18 +2783,26 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   stroke:none!important;
 }
 
-#marketing-site .startup-reference-image{
-  display:block;
-  width:60px!important;
-  height:auto!important;
-  max-width:100%;
-  object-fit:contain;
+#marketing-site .startup-vector-mark{
+  display:block!important;
+  width:80px!important;
+  height:36px!important;
+  max-width:none!important;
+  overflow:visible!important;
+  shape-rendering:geometricPrecision!important;
+  text-rendering:geometricPrecision!important;
 }
-#marketing-site .india-lion-reference-image{
-  display:block;
-  width:52px!important;
-  height:auto!important;
-  max-width:100%;
-  object-fit:contain;
+#marketing-site .india-lion-vector-mark{
+  display:block!important;
+  width:78px!important;
+  height:40px!important;
+  max-width:none!important;
+  overflow:visible!important;
+  shape-rendering:geometricPrecision!important;
+  text-rendering:geometricPrecision!important;
+}
+#marketing-site .nutshell-startup-reference,
+#marketing-site .nutshell-india-lion{
+  padding:7px!important;
 }
 
