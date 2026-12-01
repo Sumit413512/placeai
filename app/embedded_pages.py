@@ -73,8 +73,7 @@ INDEX_HTML = '''<!doctype html>
 
           <div class="hero-product" aria-label="PlaceAI production workspace information">
             <figure class="hero-photo-card">
-              <div class="hero-photo-composition"><img src="/static/placeai-hero-laptop.webp" alt="Illustrative student collaboration scene for the PlaceAI placement journey" loading="eager" fetchpriority="high" decoding="async" width="1672" height="941"><img class="hero-laptop-logo" src="/static/placeai-logo.svg" alt="" aria-hidden="true"></div>
-              <figcaption><span>From preparation to placement</span><strong>One connected campus journey.</strong></figcaption>
+              <div class="hero-photo-composition"><img src="/static/placeai-hero-laptop.webp" alt="Students collaborating around a laptop in a PlaceAI-inspired campus learning scene" loading="eager" fetchpriority="high" decoding="async" width="1448" height="1086"></div>
             </figure>
           </div>
         </section>
