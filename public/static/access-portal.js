@@ -216,7 +216,7 @@
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `<h2 id="auth-title">Welcome back</h2><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
+    view.innerHTML = `<h2 id="auth-title">Welcome back</h2><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password aria-label="Show password" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -547,7 +547,10 @@
       const input = togglePassword.parentElement?.querySelector('input');
       if (input) {
         input.type = input.type === 'password' ? 'text' : 'password';
-        togglePassword.textContent = input.type === 'password' ? 'Show' : 'Hide';
+        const revealed = input.type === 'text';
+        togglePassword.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
+        togglePassword.setAttribute('aria-pressed', revealed ? 'true' : 'false');
+        togglePassword.innerHTML = revealed ? `<svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16.8 16.8 0 0 1-2.7 3.5M6.2 6.2C3.8 8 2.5 12 2.5 12s3.5 6 9.5 6a9.7 9.7 0 0 0 3.2-.5"/><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1"/></svg>` : `<svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
       }
     }
   }, true);
