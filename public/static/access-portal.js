@@ -323,6 +323,9 @@
   function showView(name, opener = null) {
     const overlay = $('#auth-overlay');
     if (!overlay) return;
+    const splash = window.PlaceAIBootSplash;
+    const animateHandoff = Boolean(splash && !splash.isVisible?.());
+    if (animateHandoff) splash.show(360);
     const selectedRole = name === 'start' ? startRole : (name === 'login' ? loginRole : createRole);
     writeAccessPage(name, selectedRole || 'choose');
     window.PlaceAIModalState?.rememberOpener?.('auth', opener || document.activeElement);
@@ -352,6 +355,7 @@
     else if (name === 'login') focusVisibleForm('role-login-form');
     else if (name === 'create') focusVisibleForm(createRole === 'student' ? 'role-student-signup-form' : 'role-access-request-form');
     else modalState?.focusAuth?.();
+    requestAnimationFrame(() => requestAnimationFrame(() => splash?.hide(animateHandoff ? 360 : 520)));
   }
 
   document.addEventListener('keydown', event => {
