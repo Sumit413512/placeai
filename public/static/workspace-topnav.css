@@ -697,7 +697,7 @@
 }
 #app-shell .account-trigger[aria-expanded="true"] .account-trigger-caret{transform:rotate(180deg)}
 .account-drawer-backdrop{
-  background:transparent!important;
+  opacity:0!important;
   backdrop-filter:none!important;
 }
 .account-drawer{
@@ -712,7 +712,7 @@
   gap:0!important;
   border:0!important;
   border-radius:10px!important;
-  box-shadow:0 16px 36px rgba(0,28,73,.13)!important;
+  box-shadow:var(--pa-shadow-soft)!important;
   overflow:auto;
 }
 .account-drawer nav{display:block!important}
