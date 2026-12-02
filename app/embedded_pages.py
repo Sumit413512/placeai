@@ -34,7 +34,7 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/privacy-preferences.css?v=20261202-blue-surfaces"><script src="/static/privacy-preferences.js" defer></script>
 <link rel="stylesheet" href="/static/selected-theme.css?v=20261202-action-palette">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261202-blue-surfaces">
-<link rel="stylesheet" href="/static/access-portal.css?v=20261202-login-art">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261202-sidebar-art">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
 </head>
@@ -265,7 +265,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261202-blue-surfaces" defer></script>
+  <script src="/static/app.js?v=20261202-sidebar-art" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">
@@ -274,7 +274,7 @@ INDEX_HTML = '''<!doctype html>
   <script src="/static/learning-video.js?v=20261123-study-targets1" defer></script>
   <link rel="stylesheet" href="/static/study-tracker.css?v=20261124-learning-visual1">
 <link rel="stylesheet" href="/static/evidence-vault.css?v=20261024-zensar1">
-<link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-soft-sidebar1">
+<link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261202-sidebar-art">
   <script src="/static/study-tracker.js?v=20261124-learning-visual1" defer></script>
   <script src="/static/notes-reader.js?v=20261024-zensar1" defer></script>
   <script src="/static/learning-hub.js?v=20261124-learning-visual1" defer></script>

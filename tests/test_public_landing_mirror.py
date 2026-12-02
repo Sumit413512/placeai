@@ -88,7 +88,7 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert _text("app/static/workspace-topnav.css") == _text("public/static/workspace-topnav.css")
     assert _text("app/static/brand-system.css") == _text("public/static/brand-system.css")
     assert _text("app/static/logo-palette-lock.css") == _text("public/static/logo-palette-lock.css")
-    assert "logo-palette-lock.css?v=20261201-soft-sidebar1" in _text("app/templates/index.html")
+    assert "logo-palette-lock.css?v=20261202-sidebar-art" in _text("app/templates/index.html")
     assert "PLACEAI_SOFT_BLUE_WORKSPACE_SIDEBAR_FINAL_V1" in _text("app/static/logo-palette-lock.css")
     assert "/static/site-refresh.js?v=20261201-home-lite1" in app_workspace_runtime
     assert "/static/site-refresh.css?v=20261201-dark-footer2" in app_js
