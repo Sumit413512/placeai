@@ -16,7 +16,7 @@ INDEX_HTML = '''<!doctype html>
   <meta name="description" content="Learn with video lessons, quizzes and notes, prepare with proctored mock assessments, and manage campus placements in one PlaceAI workspace.">
   <meta name="theme-color" content="#001C49">
   <title>PlaceAI — Campus placement operations</title>
-  <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">\n  <link rel="preload" as="image" href="/static/placeai-auth-logo.webp" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
