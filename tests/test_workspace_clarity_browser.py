@@ -276,7 +276,12 @@ def test_student_guidance_topbar_and_minimizable_report(browser):
     page.evaluate("() => window.PlaceAIAuth.completeSignIn({access_token:'synthetic-fixture-token'})")
     assert tour.count() == 0
     assert page.locator('#app-nav [data-view="announcements"], #app-nav [data-view="notifications"]').count() == 0
-    assert page.locator('#notification-count').is_visible()
+    bell = page.get_by_role('button', name='Notifications', exact=True)
+    dot = bell.locator('.notification-dot')
+    assert dot.is_visible()
+    assert dot.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(216, 40, 52)'
+    assert bell.inner_text().strip() == ''
+    assert bell.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgba(0, 0, 0, 0)'
     page.get_by_role('button', name='Announcements', exact=True).click()
     page.get_by_role('heading', name='Placement announcements', exact=True).wait_for()
     page.get_by_role('button', name='Notifications', exact=True).click()

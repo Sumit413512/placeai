@@ -368,16 +368,17 @@
   }
 
   async function updateNotificationBadge() {
-    const node = $('#notification-count');
+    const button = $('#notifications-button');
+    const dot = button?.querySelector('.notification-dot');
+    if (!state.me || !dot) return;
     try {
-      if (!state.me) return;
       const data = await api('/enterprise/notifications');
       const count = data.unread || 0;
-      if (node) { node.textContent = count; node.classList.toggle('hidden', count === 0); }
-      const dot = $('#notifications-button .notification-dot');
-      if (dot) dot.classList.toggle('hidden', count === 0);
+      dot.hidden = count === 0;
+      if (count > 0) button.setAttribute('aria-description', `${count} unread notification${count === 1 ? '' : 's'}`);
+      else button.removeAttribute('aria-description');
     } catch {
-      if (node) node.classList.add('hidden');
+      // Keep the last known unread state until the next successful refresh.
     }
   }
 
