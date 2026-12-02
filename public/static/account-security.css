@@ -122,3 +122,26 @@ html.placeai-password-rotation-open body { overflow: hidden !important; }
   padding-inline: 14px;
   font-size: 14px;
 }
+
+
+/* PLACEAI_MFA_SETUP_BUTTON_V1 — logo-matched authenticator CTA. */
+.password-rotation-card [data-setup-authenticator]{
+  min-height:46px;
+  padding:12px 20px;
+  border:1px solid rgba(0,117,251,.55)!important;
+  border-radius:10px!important;
+  background:linear-gradient(135deg,#082b61 0%,#075fcf 52%,#0a8cff 100%)!important;
+  color:#fff!important;
+  font-weight:750!important;
+  letter-spacing:-.01em;
+  box-shadow:0 10px 24px rgba(0,117,251,.22),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.password-rotation-card [data-setup-authenticator]:hover{
+  background:linear-gradient(135deg,#072653 0%,#0557bd 52%,#087fe8 100%)!important;
+  box-shadow:0 12px 26px rgba(0,117,251,.28),inset 0 1px 0 rgba(255,255,255,.20)!important;
+  transform:translateY(-1px);
+}
+.password-rotation-card [data-setup-authenticator]:focus-visible{
+  outline:3px solid rgba(10,140,255,.22)!important;
+  outline-offset:3px;
+}
