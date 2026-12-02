@@ -3432,10 +3432,7 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   visibility:visible!important;
   filter:none!important;
 }
-#marketing-site .feature-slide-media img[src*="placeai-notes-approved"],
-#marketing-site .feature-slide-media img[src*="placeai-job-approved"],
-#marketing-site .feature-slide-media img[src*="placeai-campus-approved"],
-#marketing-site .feature-slide-media img[src*="placeai-resume-approved"]{
+#marketing-site .feature-slide-media img[src*="placeai-notes-approved"]{
   width:100%!important;
   height:100%!important;
   object-fit:cover!important;
@@ -3443,6 +3440,23 @@ body #marketing-site :is(footer.placeai-footer, footer.site-footer) a:focus-visi
   image-rendering:auto!important;
 }
 
+#marketing-site .feature-slide-photo::after{
+  content:none;
+}
+#marketing-site .feature-slide-photo img{
+  position:absolute;
+  inset:0;
+  min-height:0;
+}
+#marketing-site .feature-slide-photo img[src$="placeai-campus-carousel.webp"]{
+  object-position:65% center;
+}
+@media(max-width:980px){
+  #marketing-site .feature-slide-photo{
+    min-height:0;
+    aspect-ratio:4 / 3;
+  }
+}
 
 /* PLACEAI_NOTES_SLIDER_REMOVAL_V1 */
 #marketing-site .feature-slide[data-feature-slide="1"] .feature-slide-media::before{
