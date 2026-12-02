@@ -180,12 +180,18 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     }''')
     (output / f'{role}-metrics.json').write_text(json.dumps(metrics, indent=2), encoding='utf-8')
 
+    page.screenshot(path=str(output / f'{role}-desktop.png'), full_page=True)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(100)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    page.screenshot(path=str(output / f'{role}-mobile.png'), full_page=True)
+    page.set_viewport_size({'width':1440,'height':960})
     account.get_by_role('button', name='Profile', exact=True).click()
     if role in ('student', 'recruiter'):
         profile_form = page.locator(f'#{role}-profile-form')
         profile_form.wait_for()
         assert profile_form.locator('[name="full_name"]').input_value() == 'Review account'
-        page.wait_for_url('**/?view=profile')
+        page.wait_for_function("new URL(location.href).searchParams.get('view') === 'profile'")
         page.reload()
         profile_form.wait_for()
     else:
@@ -196,13 +202,11 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     account.get_by_role('link', name='Privacy Centre').click()
     page.wait_for_url('**/privacy')
     page.get_by_role('heading', name='Privacy Policy', exact=True).wait_for()
+    page.go_back()
+    page.locator('.account-trigger').wait_for()
+    if account.is_hidden():
+        page.locator('.account-trigger').click()
 
-    page.screenshot(path=str(output / f'{role}-desktop.png'), full_page=True)
-    page.set_viewport_size({'width': 390, 'height': 844})
-    page.wait_for_timeout(100)
-    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-    page.screenshot(path=str(output / f'{role}-mobile.png'), full_page=True)
-    page.set_viewport_size({'width':1440,'height':960})
     with page.expect_request(lambda request: request.url == BASE_URL+'/auth/logout' and request.method == 'POST'):
         logout.click()
     page.close()
