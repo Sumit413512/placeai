@@ -123,7 +123,7 @@ def test_public_homepage_is_conversion_focused_and_compact():
     assert "One operating layer" not in app_html
     assert "Platform Admin" not in app_html
     assert "production-surface-card hero-surface-card" not in app_html
-    assert app_html.count('class="feature-slide') == 7
+    assert app_html.count('data-feature-slide="') == 7
     assert "Video learning" in app_html
     assert "Notes and PDFs" in app_html
     assert "feature-carousel.js?v=20261201-feature-carousel1" in app_html
