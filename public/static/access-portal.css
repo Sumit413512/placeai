@@ -551,13 +551,15 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
 }
 
 
-/* The login canvas uses the rounded shoulders of the homepage artwork. */
+/* Rounded artwork shared by the login canvas and workspace sidebar. */
+:root {
+  --pa-gradient-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 8C27 3 31 0 37 0H66C73 0 75 5 77 12L80 21C82 26 87 26 93 29C98 31 100 34 100 40V72C100 79 94 82 87 84L82 86C78 88 77 94 74 98C73 99 70 100 67 100H33C27 100 25 97 23 91C21 85 17 84 11 82C4 80 0 76 0 70V40C0 33 5 29 13 27C19 25 22 21 25 8Z'/%3E%3C/svg%3E");
+}
 #auth-overlay .auth-home-brand {
   display: none;
 }
 
 body #auth-overlay.modal-overlay:has(#login-view:not(.hidden)) {
-  --login-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 8C27 3 31 0 37 0H66C73 0 75 5 77 12L80 21C82 26 87 26 93 29C98 31 100 34 100 40V72C100 79 94 82 87 84L82 86C78 88 77 94 74 98C73 99 70 100 67 100H33C27 100 25 97 23 91C21 85 17 84 11 82C4 80 0 76 0 70V40C0 33 5 29 13 27C19 25 22 21 25 8Z'/%3E%3C/svg%3E");
   padding: clamp(12px, 2.6vw, 36px);
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(8px, 1.2vw, 16px);
@@ -573,7 +575,7 @@ body #auth-overlay.modal-overlay:has(#login-view:not(.hidden)) {
   aspect-ratio: 1;
   pointer-events: none;
   background: linear-gradient(145deg, #d9f4ff, #acdcf9);
-  mask: var(--login-shape) center / contain no-repeat;
+  mask: var(--pa-gradient-shape) center / contain no-repeat;
 }
 #auth-overlay:has(#login-view:not(.hidden))::before {
   width: clamp(160px, 32vw, 480px);

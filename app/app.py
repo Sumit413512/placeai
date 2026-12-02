@@ -478,7 +478,7 @@ def root(request: Request):
     html = _template_html("index.html", INDEX_HTML)
     assets = (
         '<link rel="stylesheet" href="/static/api-errors.css">\n'
-        '<link rel="stylesheet" href="/static/access-portal.css?v=20261123-home-header1">\n'
+        '<link rel="stylesheet" href="/static/access-portal.css?v=20261202-sidebar-art">\n'
         '<link rel="stylesheet" href="/static/ui-fixes.css">\n'
         '<link rel="stylesheet" href="/static/account-security.css?v=20261202-authenticator-button">\n'
         '<link rel="stylesheet" href="/static/workspace-experience.css?v=20261127-role-prep1">\n'
