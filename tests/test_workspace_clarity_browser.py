@@ -17,6 +17,8 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
             return
         if path == '/auth/me':
             data = {'id': 'ui-review', 'username': 'MIT account', 'email': 'ui@example.test', 'role': role}
+        elif path in ('/students/profile', '/recruiters/profile'):
+            data = {'full_name': 'Review account'}
         elif path == '/enterprise/notifications':
             data = {'items': [], 'unread': 0}
         elif path == '/learning-hub':
@@ -65,6 +67,8 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
         row = page.locator('#account-drawer').get_by_text(label, exact=True)
         assert row.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 0, 0)'
     privacy = page.locator('#account-drawer').get_by_role('link', name='Privacy Centre')
+    assert privacy.get_attribute('href') == '/privacy'
+    assert page.locator('.app-topbar .help-centre-button').count() == 0
     privacy.hover()
     assert privacy.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 82, 184)'
     assert logout_box['height'] >= 44
@@ -175,6 +179,24 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
       };
     }''')
     (output / f'{role}-metrics.json').write_text(json.dumps(metrics, indent=2), encoding='utf-8')
+
+    account.get_by_role('button', name='Profile', exact=True).click()
+    if role in ('student', 'recruiter'):
+        profile_form = page.locator(f'#{role}-profile-form')
+        profile_form.wait_for()
+        assert profile_form.locator('[name="full_name"]').input_value() == 'Review account'
+        page.wait_for_url('**/?view=profile')
+        page.reload()
+        profile_form.wait_for()
+    else:
+        page.locator('.account-profile-summary').wait_for()
+        assert 'ui@example.test' in page.locator('.account-profile-summary').inner_text()
+        page.keyboard.press('Escape')
+    page.locator('[data-action="toggle-account-drawer"]').click()
+    account.get_by_role('link', name='Privacy Centre').click()
+    page.wait_for_url('**/privacy')
+    page.get_by_role('heading', name='Privacy Policy', exact=True).wait_for()
+
     page.screenshot(path=str(output / f'{role}-desktop.png'), full_page=True)
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(100)

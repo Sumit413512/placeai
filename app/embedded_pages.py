@@ -217,12 +217,12 @@ INDEX_HTML = '''<!doctype html>
     </aside>
     <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" data-action="toggle-sidebar" aria-label="Close navigation"></button>
     <div class="app-content-wrap">
-      <header class="app-topbar"><button class="sidebar-trigger" data-action="toggle-sidebar">Menu</button><div class="topbar-context"><strong class="workspace-welcome">Welcome, <span id="sidebar-user-name"></span></strong></div><div hidden><small id="page-eyebrow">Workspace</small><strong id="page-title">Dashboard</strong></div><div class="topbar-actions"><button class="icon-button command-launch" data-action="open-command-palette" title="Search PlaceAI" aria-label="Search PlaceAI"><svg class="command-launch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>Search <kbd>Ctrl K</kbd></button><button class="icon-button help-centre-button" data-action="open-help-centre" title="Help Centre" aria-label="Open Help Centre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.8-2.3 2.1-2.3 3.7"/><path d="M12 17h.01"/></svg><span>Help</span></button><button class="icon-button workspace-tool" id="announcements-button" data-view="announcements" title="Announcements" aria-label="Announcements" hidden></button><button class="icon-button workspace-tool" id="notifications-button" data-view="notifications" title="Notifications" aria-label="Notifications"><span class="notification-dot" aria-hidden="true" hidden></span></button><div class="account-menu">
+      <header class="app-topbar"><button class="sidebar-trigger" data-action="toggle-sidebar">Menu</button><div class="topbar-context"><strong class="workspace-welcome">Welcome, <span id="sidebar-user-name"></span></strong></div><div hidden><small id="page-eyebrow">Workspace</small><strong id="page-title">Dashboard</strong></div><div class="topbar-actions"><button class="icon-button command-launch" data-action="open-command-palette" title="Search PlaceAI" aria-label="Search PlaceAI"><svg class="command-launch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>Search <kbd>Ctrl K</kbd></button><button class="icon-button workspace-tool" id="announcements-button" data-view="announcements" title="Announcements" aria-label="Announcements" hidden></button><button class="icon-button workspace-tool" id="notifications-button" data-view="notifications" title="Notifications" aria-label="Notifications"><span class="notification-dot" aria-hidden="true" hidden></span></button><div class="account-menu">
         <button class="account-trigger" type="button" data-action="toggle-account-drawer" aria-controls="account-drawer" aria-expanded="false" aria-label="Account menu"><span id="account-avatar" aria-hidden="true">U</span><span class="account-trigger-copy"><b id="account-name">Account</b></span><svg class="account-trigger-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
         <aside id="account-drawer" class="account-drawer hidden" aria-label="Account menu" aria-hidden="true">
           <nav aria-label="Account settings">
             <button type="button" data-action="open-account-profile">Profile</button>
-            <a href="/static/privacy.html">Privacy Centre</a>
+            <a href="/privacy">Privacy Centre</a>
             <a href="/static/help.html">Help Centre</a>
             <button type="button" data-view="approvals" hidden>Profile approvals</button>
           </nav>
@@ -265,7 +265,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261202-sidebar-art" defer></script>
+  <script src="/static/app.js?v=20261202-account-routing" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">

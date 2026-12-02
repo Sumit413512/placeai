@@ -82,7 +82,7 @@
     if (!shell || shell.classList.contains('hidden') || !nav) return;
 
     const buttons = [...nav.querySelectorAll('button[data-view]'),
-      ...document.querySelectorAll('.topbar-actions button[data-view]:not([hidden]), [data-issue-history]')];
+      ...document.querySelectorAll('.topbar-actions button[data-view]:not([hidden]), #account-drawer button[data-view]:not([hidden]), [data-issue-history]')];
     if (!buttons.length) return;
     const allowed = new Set(buttons.map(button => button.dataset.view).filter(Boolean));
     const role = (document.querySelector('#sidebar-user-role')?.textContent || '')

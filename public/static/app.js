@@ -31,16 +31,16 @@
     '/static/api-errors.js',
     '/static/auth-protection.js?v=20261202-authenticator-button',
     '/static/access-portal.js?v=20261202-login-art',
-    '/static/ui-state-fixes.js?v=20261123-student-guidance1',
+    '/static/ui-state-fixes.js?v=20261202-account-routing',
     '/static/account-security.js',
     '/static/provisioning-password-fix.js',
     '/static/release-ux-fixes.js',
     '/static/integration-readiness.js',
     '/static/ai-readiness.js',
     '/static/workspace-experience.js?v=20261123-student-guidance1',
-    '/static/legal-links.js?v=20261123-student-guidance1',
+    '/static/legal-links.js?v=20261202-account-routing',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261202-notification-bell'
+    '/static/app-core.js?v=20261202-account-routing'
   ];
 
   const loadNext = (index) => {
