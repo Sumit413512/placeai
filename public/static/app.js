@@ -30,7 +30,7 @@
     '/static/workspace-runtime.js?v=20261124-workspace-guide1',
     '/static/api-errors.js',
     '/static/auth-protection.js?v=20261123-mfa-layout1',
-    '/static/access-portal.js?v=20261202-boot-splash1space-clarity1',
+    '/static/access-portal.js?v=20261123-workspace-clarity1',
     '/static/ui-state-fixes.js?v=20261123-student-guidance1',
     '/static/account-security.js',
     '/static/provisioning-password-fix.js',
@@ -40,7 +40,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261123-student-guidance1',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261202-boot-splash1space-guide1'
+    '/static/app-core.js?v=20261124-workspace-guide1'
   ];
 
   const loadNext = (index) => {

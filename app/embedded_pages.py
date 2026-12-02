@@ -16,7 +16,7 @@ INDEX_HTML = '''<!doctype html>
   <meta name="description" content="Learn with video lessons, quizzes and notes, prepare with proctored mock assessments, and manage campus placements in one PlaceAI workspace.">
   <meta name="theme-color" content="#001C49">
   <title>PlaceAI — Campus placement operations</title>
-  <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">\n  <link rel="preload" as="image" href="/static/placeai-auth-logo.webp" fetchpriority="high">
+  <link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -37,57 +37,8 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/access-portal.css?v=20261202-split-gradient1ssword-eye1">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
-
-<style id="placeai-boot-splash-style">
-  html.placeai-booting,html.placeai-booting body{background:#fff}
-  html.placeai-booting body{overflow:hidden}
-  #placeai-boot-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#fff;opacity:1;visibility:visible;pointer-events:auto;transition:opacity .34s cubic-bezier(.4,0,.2,1),visibility 0s linear 0s}
-  #placeai-boot-splash .placeai-boot-logo{display:block;width:clamp(176px,18vw,232px);height:auto;opacity:0;transform:scale(.88);filter:drop-shadow(0 8px 24px rgba(0,72,170,.08));animation:placeaiBootLogoIn .62s cubic-bezier(.22,.78,.24,1) forwards}
-  #placeai-boot-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .34s cubic-bezier(.4,0,.2,1),visibility 0s linear .34s}
-  #placeai-boot-splash.is-leaving .placeai-boot-logo{opacity:0;transform:scale(1.035);transition:opacity .28s ease,transform .34s cubic-bezier(.22,.78,.24,1)}
-  @keyframes placeaiBootLogoIn{0%{opacity:0;transform:scale(.88)}58%{opacity:1;transform:scale(1.025)}100%{opacity:1;transform:scale(1)}}
-  @media(max-width:640px){#placeai-boot-splash .placeai-boot-logo{width:172px}}
-  @media(prefers-reduced-motion:reduce){#placeai-boot-splash .placeai-boot-logo{animation:none;opacity:1;transform:none}#placeai-boot-splash,#placeai-boot-splash.is-leaving{transition-duration:.12s}}
-</style>
-<script>
-(() => {
-  const root=document.documentElement;
-  const state={shownAt:performance.now(),timer:0};
-  root.classList.add('placeai-booting');
-  const node=()=>document.getElementById('placeai-boot-splash');
-  const replayLogo=element=>{
-    const logo=element?.querySelector('.placeai-boot-logo');
-    if(!logo)return;
-    logo.style.animation='none';
-    void logo.offsetWidth;
-    logo.style.animation='';
-  };
-  const show=(minimum=420)=>{
-    clearTimeout(state.timer);
-    const element=node();
-    state.shownAt=performance.now();
-    root.classList.add('placeai-booting');
-    if(element){
-      element.classList.remove('is-leaving');
-      replayLogo(element);
-    }
-    return minimum;
-  };
-  const hide=(minimum=520)=>{
-    const element=node();
-    const wait=Math.max(0,Number(minimum||0)-(performance.now()-state.shownAt));
-    clearTimeout(state.timer);
-    state.timer=setTimeout(()=>{
-      root.classList.remove('placeai-booting');
-      if(element)element.classList.add('is-leaving');
-    },wait);
-  };
-  window.PlaceAIBootSplash=Object.freeze({show,hide,isVisible:()=>Boolean(node()&&!node().classList.contains('is-leaving'))});
-})();
-</script>
 </head>
 <body>
-  <div id="placeai-boot-splash" aria-hidden="true"><img class="placeai-boot-logo" src="/static/placeai-auth-logo.webp" alt="" width="640" height="220" decoding="sync" fetchpriority="high"></div>
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
   <form id="home-sign-in" action="/sign-in" method="get" hidden></form>
 
@@ -314,7 +265,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261202-boot-splash1s1" defer></script>
+  <script src="/static/app.js?v=20261202-account-approvals1" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">
