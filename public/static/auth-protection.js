@@ -107,7 +107,7 @@
         active.cancel.onclick = finish;
         return active.overlay;
       };
-      const intro = show('Add an extra layer of protection', '<p>Set up an authenticator to protect your PlaceAI account with a one-time code at sign-in. You can also continue without setting it up.</p><button type="button" class="button button-primary" data-setup-authenticator>Set up authenticator</button>');
+      const intro = show('Add an extra layer of protection', '<button type="button" class="button button-primary" data-setup-authenticator>Set up authenticator</button>');
       intro.querySelector('[data-setup-authenticator]').onclick = () => {
         if (!status.email_verified) {
           const panel = show('Verify your email first', '<p>Confirm your email before setting up an authenticator. Use the verification link, then sign in again to complete setup.</p><button type="button" class="button button-primary" data-verify-email>Send verification link</button><p role="status" aria-live="polite"></p>');
