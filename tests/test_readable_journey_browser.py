@@ -19,7 +19,7 @@ def test_hero_message_aligns_with_photo_and_stacks_without_overlap(browser):
             assert abs(copy["y"] - photo["y"]) <= 2, (width, copy, photo)
         else:
             assert photo["y"] >= copy["y"] + copy["height"], (width, copy, photo)
-        assert page.locator(".hero [data-open-get-started]").is_visible()
+        assert page.locator("#marketing-site .cta-section [data-open-get-started]").is_visible()
         if width in (1920, 1440, 390):
             page.screenshot(path=str(output / f"hero-{width}.png"))
     page.close()
@@ -41,9 +41,9 @@ def test_learning_journey_is_readable_responsive_and_links_to_existing_flows(bro
     levels = page.locator('#marketing-site h1, #marketing-site h2, #marketing-site h3').evaluate_all(
         'els=>els.filter(el=>el.getClientRects().length).map(el=>Number(el.tagName[1]))')
     assert all(current <= previous + 1 for previous, current in zip(levels, levels[1:])), levels
-    heading = page.locator("#preparation-lab .section-heading h2")
-    assert heading.evaluate("el=>getComputedStyle(el).fontWeight") == "400"
-    assert "Manrope" in heading.evaluate("el=>getComputedStyle(el).fontFamily")
+    heading = page.locator("#preparation-lab .feature-slide.is-active h3")
+    assert heading.inner_text() == "Video learning"
+    assert page.locator("#preparation-lab .feature-slide").count() == 7
     assert page.locator(".journey-card h3").all_text_contents() == ["Learn", "Practice", "Get Placed"]
     assert page.locator(".journey-card a").evaluate_all("els=>els.map(el=>el.getAttribute('href'))") == [
         "#preparation-lab",
@@ -67,7 +67,7 @@ def test_learning_journey_is_readable_responsive_and_links_to_existing_flows(bro
     assert page.url.endswith("#preparation-lab")
     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == 'auto'
     assert page.locator('#preparation-lab').bounding_box()['y'] >= 76
-    get_started = page.locator('.hero [data-open-get-started]')
+    get_started = page.locator('#marketing-site .cta-section [data-open-get-started]')
     assert get_started.bounding_box()['height'] >= 44
     get_started.click()
     page.locator("#login-view").wait_for(state="visible")
