@@ -61,7 +61,12 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     logout_box = logout.bounding_box()
     assert logout.is_visible()
     assert logout.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(255, 255, 255)'
-    assert logout.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 28, 73)'
+    for label in ('Profile', 'Privacy Centre', 'Help Centre', 'Sign out'):
+        row = page.locator('#account-drawer').get_by_text(label, exact=True)
+        assert row.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 0, 0)'
+    privacy = page.locator('#account-drawer').get_by_role('link', name='Privacy Centre')
+    privacy.hover()
+    assert privacy.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 82, 184)'
     assert logout_box['height'] >= 44
     assert logout.evaluate('el => parseFloat(getComputedStyle(el).borderTopWidth)') >= 1
     account = page.locator('#account-drawer')

@@ -461,7 +461,6 @@
   padding:9px 10px;
   border:0;
   background:#fff;
-  color:var(--pa-logo-navy, #001c49);
   font:500 14px/1.35 var(--font-sans, "DM Sans", sans-serif);
   text-align:left;
   text-decoration:none;
@@ -470,7 +469,8 @@
 .account-menu .account-drawer nav > :not([hidden]) ~ :not([hidden]),
 .account-menu .account-signout{border-top:1px solid var(--pa-line, #d9e7f6)}
 .account-menu .account-drawer nav button[hidden]{display:none}
-.account-menu .account-drawer :is(button,a):is(:hover,[aria-current="page"]){
+#account-drawer :is(button,a){color:#000!important}
+#account-drawer :is(button,a):is(:hover,:focus-visible,:active,[aria-current="page"]){
   background:var(--pa-blue-50, #f6faff)!important;
   color:var(--pa-logo-blue-deep, #0052b8)!important;
 }
