@@ -34,7 +34,7 @@ INDEX_HTML = '''<!doctype html>
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
 <link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-cutout">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
-<link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261202-simplified-access">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
 </head>
@@ -233,10 +233,9 @@ INDEX_HTML = '''<!doctype html>
   <div id="auth-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title" tabindex="-1">
     <div class="auth-modal">
       <button class="modal-close" data-action="close-auth" aria-label="Close">×</button>
-      <div class="auth-brand-panel"><a class="brand brand-light" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><div><span class="auth-panel-kicker">Secure access</span><h2>Sign in to the workspace assigned to you.</h2><p>Choose the role provided with your PlaceAI account. Admin access is limited to approved accounts.</p></div><div class="auth-proof"><span>Verified roles</span><span>Institution data boundaries</span><span>Privacy-first candidate access</span></div></div>
       <div class="auth-form-panel">
         <div id="get-started-view" class="hidden"></div>
-        <div id="login-view"><span class="section-kicker">Secure access</span><h2 id="auth-title">Sign in to PlaceAI</h2></div>
+        <div id="login-view"><h2 id="auth-title">Sign in to PlaceAI</h2></div>
         <div id="signup-view" class="hidden"><span class="section-kicker">Account access</span><h2 id="auth-create-title">Create or request access</h2></div>
         <div id="reset-view" class="hidden"><span class="section-kicker">Account recovery</span><h2 id="auth-reset-title">Reset your password</h2><p class="form-intro">Enter your email to request a one-time reset link. For privacy, PlaceAI shows the same confirmation whether or not an account exists.</p><form id="forgot-form" class="form-stack"><label>Email address<input type="email" name="email" required autocomplete="email"></label><button class="button button-primary button-full">Send reset link</button></form><button class="text-button back-link" data-action="show-login">← Back to sign in</button></div>
       </div>
@@ -260,7 +259,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261124-workspace-guide1" defer></script>
+  <script src="/static/app.js?v=20261202-simplified-access" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">

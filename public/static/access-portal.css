@@ -20,10 +20,12 @@
   padding:24px;
 }
 #auth-overlay .auth-modal{
-  width:min(1100px,100%);
-  min-height:650px;
+  width:min(720px,100%);
+  height:auto;
+  min-height:0;
   max-height:calc(100dvh - 48px);
-  grid-template-columns:minmax(340px,.82fr) minmax(520px,1.18fr);
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
   overflow:hidden;
   border:1px solid rgba(255,255,255,.20);
   border-radius:16px;
@@ -290,9 +292,6 @@
 }
 
 @media(max-width:900px){
-  #auth-overlay .auth-modal{
-    grid-template-columns:320px minmax(0,1fr);
-  }
   #auth-overlay .auth-form-panel{padding:44px 36px 34px}
 }
 @media(max-width:760px){

@@ -97,10 +97,9 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert '<strong>Pune, Maharashtra, India</strong>' in app_js
     assert 'placeai-footer-location' in app_js
     assert '<a href="#security">Security</a>' not in app_js
-    assert '#auth-overlay .auth-brand-panel .auth-proof > span' in app_theme
     assert 'font-weight: 700 !important' in app_theme
     for label in ("Verified roles", "Institution data boundaries", "Privacy-first candidate access"):
-        assert label in _text("app/templates/index.html")
+        assert label not in _text("app/templates/index.html")
 
 
 def test_student_feature_photo_hero_fills_banner_without_blank_side_panel():
