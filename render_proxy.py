@@ -45,7 +45,7 @@ ASSET_INJECTION = (
     f'<script src="/static/workspace-runtime.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/api-errors.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/access-portal.js?v=20261202-login-art" defer></script>\n'
-    f'<script src="/static/ui-state-fixes.js?v=20261123-student-guidance1" defer></script>\n'
+    f'<script src="/static/ui-state-fixes.js?v=20261202-account-routing" defer></script>\n'
     f'<script src="/static/account-security.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/provisioning-password-fix.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/release-ux-fixes.js?v={ASSET_VERSION}" defer></script>\n'
@@ -53,7 +53,7 @@ ASSET_INJECTION = (
     f'<script src="/static/ai-readiness.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/workspace-experience.js?v=20261123-student-guidance1" defer></script>\n'
     f'<script src="/static/career-roadmap.js?v=20261123-student-guidance1" defer></script>\n'
-    f'<script src="/static/legal-links.js?v=20261123-student-guidance1" defer></script>\n'
+    f'<script src="/static/legal-links.js?v=20261202-account-routing" defer></script>\n'
 )
 
 HOP_BY_HOP_HEADERS = {
