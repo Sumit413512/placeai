@@ -64,7 +64,12 @@ def test_workspace_identity_and_navigation_remain_clear(browser, role):
     assert logout.evaluate('el => getComputedStyle(el).color') == 'rgb(0, 28, 73)'
     assert logout_box['height'] >= 44
     assert logout.evaluate('el => parseFloat(getComputedStyle(el).borderTopWidth)') >= 1
-    page.locator('[data-action="close-account-drawer"]').last.click()
+    account = page.locator('#account-drawer')
+    assert account.locator('small, .account-drawer-note').count() == 0
+    assert page.locator('#app-nav [data-view="approvals"]').count() == 0
+    assert account.get_by_role('button', name='Profile approvals').is_visible() == (role in {'student', 'institution_admin'})
+    page.keyboard.press('Escape')
+    assert account.is_hidden()
     assert page.locator('.workspace-role-chip').count() == 0
     if role != 'institution_admin':
         assert page.locator('#page-eyebrow').is_hidden()
