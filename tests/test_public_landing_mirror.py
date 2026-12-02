@@ -39,8 +39,10 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
     assert "Candidate data stays behind authenticated, role-aware controls." not in app_html
 
     assert 'id="preparation-lab"' in app_html
-    assert '/static/placeai-hero-laptop.webp' in app_html
-    assert 'class="hero-laptop-logo" src="/static/placeai-logo.svg"' in app_html
+    hero = app_html.split('<figure class="hero-photo-card hero-photo-card--cutout">', 1)[1].split("</figure>", 1)[0]
+    assert 'src="/static/placeai-hero-cutout.webp"' in hero
+    assert hero.count("<img ") == 1
+    assert "<figcaption" not in hero
     assert 'Pune, Maharashtra, India' in app_html
     assert "<video" not in app_html.lower()
 
