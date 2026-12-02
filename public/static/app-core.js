@@ -239,6 +239,9 @@
   window.PlaceAIModalState = {sync: syncModalState, focusAuth: () => focusModal($('#auth-overlay')), rememberOpener: rememberModalOpener, restore: restoreModalOpener};
 
   function showAuth(view = 'login') {
+    const splash = window.PlaceAIBootSplash;
+    const animateHandoff = Boolean(splash && !splash.isVisible?.());
+    if (animateHandoff) splash.show(360);
     rememberModalOpener('auth');
     $('#auth-overlay').setAttribute('aria-labelledby', view === 'signup' ? 'auth-create-title' : view === 'reset' ? 'auth-reset-title' : 'auth-title');
     $('#auth-overlay').classList.remove('hidden');
@@ -246,6 +249,7 @@
     $("#" + (view === 'signup' ? 'signup-view' : view === 'reset' ? 'reset-view' : 'login-view')).classList.remove('hidden');
     syncModalState();
     focusModal($('#auth-overlay'));
+    requestAnimationFrame(() => requestAnimationFrame(() => splash?.hide(animateHandoff ? 360 : 520)));
   }
   function closeAuth(restoreFocus = true) {
     $('#auth-overlay').classList.add('hidden');
@@ -630,6 +634,7 @@
       accountTrigger.removeAttribute('aria-busy');
     }
     document.documentElement.dataset.placeaiWorkspaceReady = 'true';
+    window.PlaceAIBootSplash?.hide(520);
     return true;
     })();
     bootWorkspaceInFlight = run;
@@ -648,6 +653,7 @@
   window.PlaceAIAuth = Object.freeze({
     async completeSignIn(session) {
       if (!session?.access_token) throw new Error('Sign-in was not completed. Please try again.');
+      window.PlaceAIBootSplash?.show(520);
       // Retire the old form before slow workspace reads. In particular, skipping
       // optional MFA must not expose the credentials dialog again underneath it.
       closeAuth(false);
@@ -656,6 +662,7 @@
       bootWorkspaceCompleted = false;
       if (!await bootWorkspace()) {
         showAuth('login');
+        window.PlaceAIBootSplash?.hide(360);
         throw new Error('Your session could not be opened. Please try signing in again.');
       }
       closeAuth(false);
@@ -1436,7 +1443,7 @@
         toast(result.review_status==='auto_rejected'?'Listing blocked by safety checks':'Listing added to review queue',result.review_status==='auto_rejected'?'Review the risk flags before attempting any correction.':'A Platform Admin review decision is still required.',result.review_status==='auto_rejected'?'error':'success');
         await navigate('opportunity-review');
       }
-      else if(f.id==='login-form'){const data=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);state.token=data.access_token;closeAuth();await bootWorkspace();toast('Signed in');}
+      else if(f.id==='login-form'){const data=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);window.PlaceAIBootSplash?.show(520);state.token=data.access_token;closeAuth();await bootWorkspace();toast('Signed in');}
       else if(f.id==='signup-form'){const data={username:obj.username,email:obj.email,password:obj.password,role:'student',organization_slug:obj.organization_slug||null};const registration=await api('/auth/signup',{method:'POST',body:JSON.stringify(data)},false);if(registration.verification_required){f.reset();window.PlaceAIVerification.showPending(obj.email,registration.message);return;}const login=await api('/auth/login-json',{method:'POST',body:JSON.stringify({email:obj.email,password:obj.password})},false);state.token=login.access_token;closeAuth();await bootWorkspace();if(obj.full_name)await api('/students/profile',{method:'PUT',body:JSON.stringify({full_name:obj.full_name})});toast('Student account created');}
       else if(f.id==='forgot-form'){await api('/auth/forgot-password',{method:'POST',body:JSON.stringify({email:obj.email})},false);toast('Request accepted','If the account exists, reset instructions will be sent.');showAuth('login');}
       else if(f.id==='student-profile-form'){const num=(v)=>v!==''&&v!=null?Number(v):null;const customValues={};for(const [k,v] of Object.entries(obj)){if(k.startsWith('custom__')){customValues[k.slice(8)]=String(v??'');delete obj[k];}}const data={...obj,skills:String(obj.skills||'').split(',').map(x=>x.trim()).filter(Boolean),certifications:String(obj.certifications||'').split(',').map(x=>x.trim()).filter(Boolean),desired_roles:String(obj.desired_roles||'').split(',').map(x=>x.trim()).filter(Boolean),graduation_year:num(obj.graduation_year),current_semester:num(obj.current_semester),cgpa:num(obj.cgpa),tenth_percentage:num(obj.tenth_percentage),twelfth_percentage:num(obj.twelfth_percentage),diploma_percentage:num(obj.diploma_percentage),active_backlogs:num(obj.active_backlogs),historical_backlogs:num(obj.historical_backlogs),academic_gap_months:num(obj.academic_gap_months)};await api('/students/profile',{method:'PUT',body:JSON.stringify(data)});if(state.profile?.id&&Object.keys(customValues).length)await api(`/enterprise/custom-fields/values/${state.profile.id}`,{method:'PUT',body:JSON.stringify({values:customValues})});toast('Profile saved','Verified academic changes may appear under Profile approvals until your placement office reviews them.');navigate('profile');}
@@ -1741,5 +1748,12 @@
 
   async function handleResetToken(){const params=new URLSearchParams(location.search);const token=params.get('reset_token');if(!token)return false;const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('reset_token');history.replaceState({},'',cleanUrl.pathname+cleanUrl.search);showAuth('login');openModal(`<span class="section-kicker">Account recovery</span><h2>Set a new password</h2><form id="reset-password-form" class="form-stack"><input type="hidden" name="token" value="${esc(token)}"><label>New password<input type="password" name="new_password" minlength="12" required></label><button class="button button-primary button-full">Reset password</button></form>`);const form=$('#reset-password-form');form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form);try{await api('/auth/reset-password',{method:'POST',body:JSON.stringify(Object.fromEntries(fd.entries()))},false);closeModal();history.replaceState({},'',location.pathname);toast('Password reset','You can now sign in with the new password.');showAuth('login');}catch(err){apiErrors.applyToForm(form,err);toast('Reset failed',err.message,'error')}});return true;}
 
-  (async()=>{trackPageView(location.pathname);await handleResetToken();await bootWorkspace();})();
+  (async()=>{
+    trackPageView(location.pathname);
+    await handleResetToken();
+    const booted = await bootWorkspace();
+    if (!booted && !['/get-started','/sign-in','/register'].includes(location.pathname)) {
+      window.PlaceAIBootSplash?.hide(520);
+    }
+  })();
 })();
