@@ -7,9 +7,9 @@
     '/static/api-errors.css',
     '/static/access-portal.css?v=20261123-home-header1',
     '/static/ui-fixes.css',
-    '/static/account-security.css?v=20261123-role-pages1',
+    '/static/account-security.css?v=20261202-authenticator-button',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261130-leftnav1',
+    '/static/workspace-topnav.css?v=20261202-account-menu',
     '/static/logo-palette-lock.css?v=20261201-placeai-logo-only1'
   ];
   for (const href of styles) {
@@ -29,7 +29,7 @@
   const scripts = [
     '/static/workspace-runtime.js?v=20261124-workspace-guide1',
     '/static/api-errors.js',
-    '/static/auth-protection.js?v=20261123-mfa-layout1',
+    '/static/auth-protection.js?v=20261202-authenticator-button',
     '/static/access-portal.js?v=20261202-login-art',
     '/static/ui-state-fixes.js?v=20261123-student-guidance1',
     '/static/account-security.js',
@@ -40,7 +40,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261123-student-guidance1',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261124-workspace-guide1'
+    '/static/app-core.js?v=20261202-account-menu'
   ];
 
   const loadNext = (index) => {

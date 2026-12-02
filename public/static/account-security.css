@@ -122,3 +122,13 @@ html.placeai-password-rotation-open body { overflow: hidden !important; }
   padding-inline: 14px;
   font-size: 14px;
 }
+
+.password-rotation-overlay .password-rotation-card .button-primary[data-setup-authenticator] {
+  background: var(--pa-logo-blue-aa, #0068e6) !important;
+  border-color: var(--pa-logo-blue-aa, #0068e6) !important;
+  color: #fff !important;
+}
+.password-rotation-overlay .password-rotation-card .button-primary[data-setup-authenticator]:hover {
+  background: var(--pa-logo-blue-deep, #0052b8) !important;
+  border-color: var(--pa-logo-blue-deep, #0052b8) !important;
+}

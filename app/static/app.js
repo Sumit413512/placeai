@@ -314,7 +314,8 @@
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
     $('#announcements-button').hidden = !canOpen('announcements');
-    $$('.topbar-actions .workspace-tool[data-view], [data-issue-history]').forEach(button => {
+    $('#account-drawer [data-view="approvals"]')?.toggleAttribute('hidden', !canOpen('approvals'));
+    $$('.topbar-actions .workspace-tool[data-view], #account-drawer [data-view], [data-issue-history]').forEach(button => {
       const selected = button.dataset.view === state.view;
       button.classList.toggle('active', selected);
       if (selected) button.setAttribute('aria-current','page');
@@ -323,7 +324,7 @@
     $('#workspace-issue-button')?.toggleAttribute('hidden', state.me.role !== 'student');
     let group = '';
     $('#app-nav').innerHTML = items.filter(([,id]) =>
-      id !== 'announcements' && id !== 'notifications' && id !== 'profile'
+      id !== 'announcements' && id !== 'notifications' && id !== 'profile' && id !== 'approvals'
       && !(id === 'incidents' && state.me.role === 'student')
     ).map(([g,id,label]) => {
       const heading = g !== group ? `<div class="nav-group-label">${esc(g)}</div>` : '';
@@ -591,13 +592,10 @@
     $('#sidebar-user-role').textContent = state.me.role.replaceAll('_',' ');
     $('#sidebar-avatar').textContent = initials(display);
     const accountAvatar = $('#account-avatar');
-    if (accountAvatar) accountAvatar.textContent = initials(display).slice(0,1);
-    const accountAvatarLarge = $('#account-avatar-large');
-    if (accountAvatarLarge) accountAvatarLarge.textContent = initials(display).slice(0,1);
+    if (accountAvatar) accountAvatar.textContent = initials(display);
     const accountName = $('#account-name');
     if (accountName) accountName.textContent = display;
-    const accountRole = $('#account-role');
-    if (accountRole) accountRole.textContent = state.me.role.replaceAll('_',' ');
+    accountTrigger?.setAttribute('aria-label', `Account menu for ${display}`);
     $('#workspace-avatar').textContent = state.me.role === 'institution_admin' ? 'I' : state.me.role === 'recruiter' ? 'R' : state.me.role === 'platform_admin' ? 'P' : 'S';
     $('#workspace-kind').textContent = state.me.role === 'institution_admin' ? 'Institution Workspace' : state.me.role === 'recruiter' ? 'Recruiter Workspace' : state.me.role === 'platform_admin' ? 'Platform Control' : 'Student Workspace';
     // Keep the account name once, beside the sign-out action.
@@ -1217,23 +1215,27 @@
     openModal(`<span class="section-kicker">Human publication review</span><h2>${esc(item.title)}</h2><p class="form-intro">${esc((item.parent_title?item.parent_title+' · ':'')+item.editorial_status.replaceAll('_',' '))}</p>${media}${lessons}<details class="ai-box"><summary>Generated plan and source record</summary><pre style="white-space:pre-wrap;max-height:48vh;overflow:auto">${esc(JSON.stringify(payload,null,2))}</pre></details><div class="form-footer"><button class="button button-secondary" data-action="close-generic-modal">Close</button><button class="button button-secondary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="changes_requested">Request changes</button><button class="button button-primary" data-action="review-learning-content" data-kind="${kind}" data-id="${id}" data-value="approved" ${!canApprove?'disabled title="All planned videos and independent checks must finish first"':''}>${kind==='course'?'Approve complete course':'Approve'}</button></div>`);
   }
 
-  function setAccountDrawerOpen(open) {
+  function setAccountDrawerOpen(open, restoreFocus = false) {
     const drawer = $('#account-drawer');
-    const backdrop = $('#account-drawer-backdrop');
     const trigger = $('.account-trigger');
-    drawer?.classList.toggle('hidden', !open);
-    backdrop?.classList.toggle('hidden', !open);
-    drawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
-    trigger?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!drawer || drawer.classList.contains('hidden') === !open) return;
+    if (!open && restoreFocus) trigger?.focus();
+    drawer.classList.toggle('hidden', !open);
+    drawer.setAttribute('aria-hidden', String(!open));
+    trigger?.setAttribute('aria-expanded', String(open));
   }
 
   document.addEventListener('click', async e => {
     const authOpen=e.target.closest('[data-open-auth]'); if(authOpen){showAuth(authOpen.dataset.openAuth);return;}
+    const insideAccountMenu = e.target.closest('.account-menu');
+    if (e.isTrusted && !insideAccountMenu) setAccountDrawerOpen(false);
     const view=e.target.closest('[data-view]'); if(view && state.me){
+      if (insideAccountMenu) {
+        if (!state.nav.some(([, id]) => id === view.dataset.view)) return;
+        // A synthetic click restores the saved workspace view without dismissing the menu.
+        if (e.isTrusted) setAccountDrawerOpen(false, true);
+      }
       await navigate(view.dataset.view);
-      // History restoration invokes button.click() programmatically. A synthetic
-      // restore must not close an account drawer the user opened in the meantime.
-      if (e.isTrusted) setAccountDrawerOpen(false);
       if (window.matchMedia('(max-width: 760px)').matches) { $('.app-sidebar')?.classList.remove('open'); $('#sidebar-backdrop')?.classList.remove('open'); document.body.classList.remove('sidebar-open'); }
       return;
     }
@@ -1253,9 +1255,8 @@
         const drawer=$('#account-drawer');
         setAccountDrawerOpen(Boolean(drawer?.classList.contains('hidden')));
       }
-      else if(a==='close-account-drawer'){setAccountDrawerOpen(false);}
       else if(a==='open-account-profile'){
-        setAccountDrawerOpen(false);
+        setAccountDrawerOpen(false, true);
         if(state.nav.some(([,view])=>view==='profile')) await navigate('profile');
         else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
       }
@@ -1730,6 +1731,7 @@
       if(!$('#command-palette')?.classList.contains('hidden')) closeCommandPalette();
       else if(!$('#generic-modal')?.classList.contains('hidden')) closeModal();
       else if(!$('#auth-overlay')?.classList.contains('hidden')) closeAuth();
+      else setAccountDrawerOpen(false, true);
     }
   });
   document.addEventListener('click',e=>{if(e.target.closest('[data-action="open-command-palette"]'))openCommandPalette();if(e.target.closest('[data-action="close-command-palette"]'))closeCommandPalette();const hit=e.target.closest('[data-command-view]');if(hit){closeCommandPalette();navigate(hit.dataset.commandView);}});
