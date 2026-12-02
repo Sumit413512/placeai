@@ -313,6 +313,8 @@
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
+    const accountApprovals = $('#account-profile-approvals');
+    if (accountApprovals) accountApprovals.hidden = !(state.me.role === 'student' && canOpen('approvals'));
     $('#announcements-button').hidden = !canOpen('announcements');
     $$('.topbar-actions .workspace-tool[data-view], [data-issue-history]').forEach(button => {
       const selected = button.dataset.view === state.view;
@@ -324,6 +326,7 @@
     let group = '';
     $('#app-nav').innerHTML = items.filter(([,id]) =>
       id !== 'announcements' && id !== 'notifications' && id !== 'profile'
+      && !(id === 'approvals' && state.me.role === 'student')
       && !(id === 'incidents' && state.me.role === 'student')
     ).map(([g,id,label]) => {
       const heading = g !== group ? `<div class="nav-group-label">${esc(g)}</div>` : '';

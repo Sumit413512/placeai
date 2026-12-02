@@ -193,7 +193,7 @@ def test_google_first_signup_returning_signin_refresh_and_logout(google_server):
         page.locator('[data-action="toggle-account-drawer"]').click()
         with page.expect_response('**/auth/logout'):
             page.locator('.account-signout').click()
-        page.locator('.hero [data-open-get-started]').wait_for(state="visible")
+        page.locator('#marketing-site .site-header [data-open-get-started]').wait_for(state="visible")
         assert not any(c['name']=='placeai_refresh' for c in context.cookies())
         page.goto(URL + '/sign-in?role=student', wait_until='load')
         # Password login failures also remain visible without navigation.

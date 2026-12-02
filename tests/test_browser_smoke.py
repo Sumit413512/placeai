@@ -87,7 +87,7 @@ def test_public_shell_auth_modal_and_mobile_layout(browser) -> None:
     assert page.locator('link[rel="icon"][href="/static/placeai-favicon-96.png"]').count() == 1
     icons = page.locator('link[rel="icon"]').evaluate_all('els => els.map(el => el.getAttribute("href"))')
     assert len(icons) == 1, icons
-    get_started = page.locator('.hero [data-open-get-started]')
+    get_started = page.locator('#marketing-site .site-header [data-open-get-started]')
     assert get_started.is_visible()
     get_started.click()
     page.locator("#login-view").wait_for(state="visible")
@@ -196,7 +196,7 @@ def test_authenticator_browser_enrollment_signin_and_logout(browser, local_serve
     page.locator('[data-action="toggle-account-drawer"]').click()
     with page.expect_response('**/auth/logout'):
         page.locator('.account-signout').click()
-    page.locator('.hero [data-open-get-started]').wait_for(state='visible')
+    page.locator('#marketing-site .site-header [data-open-get-started]').wait_for(state='visible')
     page.goto(BASE_URL + '/sign-in?role=student', wait_until='domcontentloaded')
     form=page.locator('#role-login-form')
     form.locator('[name=email]').fill(email)
@@ -468,13 +468,14 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.close()
 
 
-def test_homepage_preparation_cards_have_six_distinct_icons(browser):
+def test_homepage_feature_carousel_has_seven_distinct_icons(browser):
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     page.goto(BASE_URL, wait_until='domcontentloaded')
-    cards = page.locator('#preparation-lab .preparation-grid article')
-    assert cards.count() == 6
-    assert len(set(cards.locator('.preparation-icon[aria-hidden="true"] path').evaluate_all(
+    slides = page.locator('#preparation-lab .feature-slide')
+    assert slides.count() == 7
+    assert page.locator('#preparation-lab .feature-slide.is-active').count() == 1
+    assert len(set(slides.locator('.feature-slide-icon[aria-hidden="true"] path').evaluate_all(
         "paths => paths.map(path => path.getAttribute('d'))"
-    ))) == 6
+    ))) == 7
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     page.close()

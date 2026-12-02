@@ -32,9 +32,9 @@ INDEX_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261201-india-cards3">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
-<link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261202-split-gradient1ssword-eye1">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
 </head>
@@ -68,23 +68,19 @@ INDEX_HTML = '''<!doctype html>
             <h1>Placement operations,<br><span>connected end to end.</span></h1>
             <p class="hero-journey-line">Learn · Practice · Get Placed</p>
             <p class="hero-lead">Learn with video lessons, quizzes and downloadable notes. Prepare with proctored mock interviews and assessments, then track your campus applications from eligibility through offers.</p>
-            <div class="hero-actions">
-              <a class="button button-primary button-large" href="/get-started" data-open-get-started>Get started</a>
-              <a class="button button-secondary button-large" href="#preparation-lab">Explore features</a>
-            </div>
+
           </div>
 
           <div class="hero-product" aria-label="PlaceAI production workspace information">
             <figure class="hero-photo-card">
-              <div class="hero-photo-composition"><img src="/static/placeai-hero-laptop.webp" alt="Illustrative student collaboration scene for the PlaceAI placement journey" loading="eager" fetchpriority="high" decoding="async" width="1672" height="941"><img class="hero-laptop-logo" src="/static/placeai-logo.svg" alt="" aria-hidden="true"></div>
-              <figcaption><span>From preparation to placement</span><strong>One connected campus journey.</strong></figcaption>
+              <div class="hero-photo-composition"><img src="/static/placeai-hero-laptop.webp" alt="Students collaborating around a laptop in a PlaceAI-inspired campus learning scene" loading="eager" fetchpriority="high" decoding="async" width="1448" height="1086"></div>
             </figure>
           </div>
         </section>
       </div>
 
       <section id="journey" class="learning-journey section-shell" aria-labelledby="learning-journey-title">
-        <div class="journey-heading"><span class="section-kicker">From learning to opportunity</span><h2 id="learning-journey-title">A clear path forward.</h2></div>
+        <div class="journey-heading"><h2 id="learning-journey-title">A clear path forward.</h2></div>
         <ol class="journey-grid">
           <li class="journey-card"><div class="journey-card-top"><span class="journey-index" aria-hidden="true">01</span><span class="journey-symbol" aria-hidden="true">📖</span></div><h3>Learn</h3><p>Watch guided video lessons, test your understanding with quizzes and revise from detailed notes and PDFs.</p><a href="#preparation-lab">Explore guided learning <span aria-hidden="true">→</span></a></li>
           <li class="journey-card"><div class="journey-card-top"><span class="journey-index" aria-hidden="true">02</span><span class="journey-symbol" aria-hidden="true">🎙️</span></div><h3>Practice</h3><p>Prepare with role-based mock interviews, timed proctored assessments and feedback you can use for your next attempt.</p><a href="#preparation-lab">Explore interview practice <span aria-hidden="true">→</span></a></li>
@@ -106,65 +102,104 @@ INDEX_HTML = '''<!doctype html>
             <div><strong>Placement Progress</strong><span>Roadmaps, applications, interviews &amp; offers in one clear workflow.</span></div>
           </div>
 
-          <div class="nutshell-origin" aria-label="India initiative references">
-            <article class="nutshell-origin-card">
-              <span class="nutshell-origin-mark nutshell-origin-startup" aria-hidden="true">
-                <svg class="startup-india-mark" viewBox="0 0 300 120" role="presentation" focusable="false">
-                  <text x="22" y="69" font-family="Arial,Helvetica,sans-serif" font-size="37" font-weight="800" letter-spacing="-2" fill="#050505">#startupindia</text>
-                  <path d="M213 86h28V68h24V50h19" fill="none" stroke="#a96494" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
-                  <circle cx="281" cy="47" r="4.5" fill="#824d79"/>
-                </svg>
-              </span>
-              <strong>Start-Up India</strong>
-            </article>
-
-            <article class="nutshell-origin-card">
-              <span class="nutshell-origin-mark nutshell-origin-make-india" aria-hidden="true">
-                <svg class="make-india-lion-mark" viewBox="0 0 340 170" role="presentation" focusable="false">
-                  <g fill="#050505">
-                    <path d="M79 58c30-20 91-27 159-12l24 8c14 5 23 16 24 29 1 15-10 26-29 31l-30 2-14 30h-18l8-31-43-2-9 33h-18l7-36-37-6-18 15-19-6 19-27 23-5z"/>
-                    <path d="M245 43l12-15 10 4 10-12 12 10 13-4 5 15 15 5-5 14 12 12-11 12 3 15-15 3-9 14-14-7-12 11-11-12-15 3-4-15-13-8 8-14-9-12 12-9z"/>
-                    <path d="M281 50l20 2 19 13-2 18-18 7-12 14-19-4-6-16 6-17z"/>
-                    <path d="M83 62C58 59 35 49 27 35 19 21 28 7 45 8c13 1 23 10 23 21-6-9-18-11-24-6-8 8 7 21 39 25z"/>
-                    <path d="M105 105h25l-10 42H95zm48 5h23l-3 37h-24zm53 4h24l8 33h-23zm33-4h22l25 29-18 9-29-25z"/>
-                  </g>
-                  <g fill="none" stroke="#fff" stroke-width="3">
-                    <circle cx="112" cy="73" r="12"/><circle cx="112" cy="73" r="4"/>
-                    <path d="M112 57v7m0 18v7m-16-16h7m18 0h7m-27-11 6 5m10 10 6 5m0-20-6 5m-10 10-6 5"/>
-                    <circle cx="153" cy="62" r="10"/><circle cx="153" cy="62" r="3.5"/>
-                    <path d="M153 49v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
-                    <circle cx="206" cy="67" r="13"/><circle cx="206" cy="67" r="4"/>
-                    <path d="M206 50v7m0 20v7m-17-17h7m20 0h7m-29-12 6 6m12 12 6 6m0-24-6 6m-12 12-6 6"/>
-                    <circle cx="247" cy="76" r="10"/><circle cx="247" cy="76" r="3"/>
-                    <path d="M247 63v5m0 16v5m-13-13h5m16 0h5m-22-9 5 4m8 8 5 4m0-16-5 4m-8 8-5 4"/>
-                    <circle cx="119" cy="111" r="9"/><circle cx="119" cy="111" r="3"/>
-                    <circle cx="183" cy="113" r="10"/><circle cx="183" cy="113" r="3"/>
-                    <circle cx="229" cy="119" r="9"/><circle cx="229" cy="119" r="3"/>
-                    <circle cx="285" cy="74" r="9"/><circle cx="285" cy="74" r="3"/>
-                  </g>
-                  <text x="121" y="96" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="900" fill="#fff" letter-spacing=".5">MAKE IN INDIA</text>
-                </svg>
-              </span>
-              <strong>Make In India</strong>
-            </article>
+          <div class="nutshell-grid" aria-label="PlaceAI platform strengths">
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="ai-powered" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17 8c-4.8 0-7 3-7 6.5-3.4.8-5 3.4-5 6.5 0 3 1.7 5.5 4.5 6.5C8.8 32 11.7 36 17 36h3V8h-3Z"/><path d="M20 14h-5m5 8h-7m7 8h-5M28 11v7h7m-7 3h13m-13 6h7v8m-7-1h-4"/><circle cx="37" cy="18" r="2"/><circle cx="42" cy="21" r="2"/><circle cx="37" cy="35" r="2"/><circle cx="24" cy="34" r="2"/></svg></span><strong>AI Powered</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="easy-to-use" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 25V15a3 3 0 0 1 6 0v8m0-4a3 3 0 0 1 6 0v6m0-4a3 3 0 0 1 6 0v9c0 7-4.5 12-11.5 12H23c-5.6 0-9.6-2.4-12.5-7.2L7 29.5a3 3 0 0 1 4.6-3.6l7.4 5.2"/><path d="M9 10l4-4m-6 10H2m13-9 2-5"/><circle cx="35" cy="8" r="2"/><circle cx="42" cy="13" r="2"/><path d="M25 10l8-2m3 2 4 2"/></svg></span><strong>Easy to Use</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="industry-focused" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13 6h22v34H13z"/><path d="M18 13h12m-12 6h12"/><circle cx="24" cy="29" r="5"/><path d="M24 24v10m-5-5h10m-8 5-2 7 5-2 5 2-2-7"/></svg></span><strong>Industry Focused</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="workflow-efficiency" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="13" cy="13" r="6"/><path d="M13 9v8m-2-6h3a2 2 0 0 1 0 4h-3"/><path d="M8 40V29h6v11H8Zm13 0V23h6v17h-6Zm13 0V17h6v23h-6Z"/><path d="M18 18l7-6 6 3 10-9m-5 0h5v5"/></svg></span><strong>Workflow Efficiency</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="support" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 27v-5a14 14 0 0 1 28 0v5"/><path d="M10 25H7v10h6V25h-3Zm28 0h3v10h-6V25h3Z"/><path d="M35 35c0 5-4 7-9 7h-5"/><circle cx="20" cy="42" r="2"/></svg></span><strong>Help &amp; Support</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="data-driven" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M11 6h20l7 7v28H11z"/><path d="M31 6v8h7"/><path d="M17 31v5m6-10v10m6-14v14"/><circle cx="19" cy="17" r="5"/><path d="M23 21l5 5"/></svg></span><strong>Data Driven</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="private-design" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5l15 6v10c0 10-6 17-15 22C15 38 9 31 9 21V11l15-6Z"/><path d="m16 22 5 5 10-11"/><rect x="28" y="27" width="9" height="8" rx="1.5"/><path d="M30 27v-3a2.5 2.5 0 0 1 5 0v3"/></svg></span><strong>Private by Design</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="end-to-end" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="5" y="8" width="11" height="9" rx="1"/><rect x="32" y="8" width="11" height="9" rx="1"/><rect x="18.5" y="31" width="11" height="9" rx="1"/><path d="M16 12.5h16M10.5 17v7h13.5m13.5-7v7H24m0 0v7"/><circle cx="24" cy="24" r="5"/><path d="M24 16v3m0 10v3m8-8h-3m-10 0h-3m13.7-5.7-2.1 2.1m-7.2 7.2-2.1 2.1m11.4 0-2.1-2.1m-7.2-7.2-2.1-2.1"/></svg></span><strong>End-To-End</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="placement-ready" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 31h10m-9 5h8"/><path d="M15 21a9 9 0 1 1 18 0c0 4-2 6-4 8H19c-2-2-4-4-4-8Z"/><path d="M24 5V2m13 8 3-3M8 10 5 7m2 17H3m42 0h-4"/><path d="M10 36a18 18 0 0 0 28 0"/><path d="m8 32 2 4 4-1m26-3-2 4-4-1"/></svg></span><strong>Placement Ready</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="cloud-deployed" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 31h25a7 7 0 0 0 0-14 11 11 0 0 0-20-4 9 9 0 0 0-5 18Z"/><path d="M18 36h14m-9 4h4"/><path d="m31 29 4 4 4-4"/></svg></span><strong>Cloud Deployed</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon" data-icon="https-secure" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17Z"/><rect x="29" y="27" width="9" height="8" rx="1.5"/><path d="M31 27v-3a2.5 2.5 0 0 1 5 0v3"/></svg></span><strong>HTTPS Secure</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-startup-reference" data-icon="startup-built" aria-hidden="true"><svg class="startup-vector-mark" viewBox="0 0 120 48" role="presentation" focusable="false"><g transform="translate(6 8)"><text x="0" y="23" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="800" letter-spacing="-1.15" fill="#111">#startupindia</text><path d="M91 28h9v-9h10" fill="none" stroke="#a96494" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"/></g></svg></span><strong>Start-Up India</strong></div>
+            <div class="nutshell-item"><span class="nutshell-icon nutshell-brand-reference nutshell-india-lion" data-icon="built-india" aria-hidden="true"><img class="make-india-upload-mark" src="/static/placeai-make-india-approved.webp" alt="Make In India lion" loading="eager" decoding="async"></span><strong>Make In India</strong></div>
           </div>
         </div>
       </section>
 
-      <section id="preparation-lab" class="section-shell preparation-section">
-        <div class="section-heading compact preparation-heading">
-          <div><span class="section-kicker">Core features</span><h2>Everything students need to prepare and get placed.</h2></div>
-          <p>Learn, practise, plan and track placement progress from one workspace.</p>
-        </div>
-        <div class="preparation-grid">
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M10 9l5 3-5 3z"/></svg></div><h3>Video learning</h3><p>Structured lessons, quizzes, captions and downloadable study material.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6m-6 4h6"/></svg></div><h3>Notes and PDFs</h3><p>Clear explanations, diagrams and downloadable revision notes.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6z M9 12l2 2 4-4"/></svg></div><h3>Mock interviews &amp; assessments</h3><p>Role-based interview practice, timed assessments and actionable feedback.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2"/></svg></div><h3>Study tracker &amp; roadmap</h3><p>Set targets, follow milestones and keep your preparation moving forward.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z M7 7V4h10v3 M9 12h6m-5 0v3h4v-3"/></svg></div><h3>Resume &amp; profile</h3><p>Improve your resume and keep placement-ready profile information organized.</p></article>
-          <article><div class="preparation-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16v12H4z M9 8V5h6v3 M4 13h16 M10 13v2h4v-2"/></svg></div><h3>Campus opportunities</h3><p>Check eligibility, apply, and track applications, interviews and offers.</p></article>
+      <section id="preparation-lab" class="section-shell preparation-section feature-carousel-section">
+        <div class="feature-carousel" data-feature-carousel>
+          <button class="feature-carousel-arrow feature-carousel-prev" type="button" aria-label="Previous feature" data-feature-prev>‹</button>
+          <div class="feature-carousel-stage">
+            <article class="feature-slide is-active" data-feature-slide="0">
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M10 9l5 3-5 3z"/></svg></span>
+                <div><span class="feature-slide-kicker">Learn with structure</span><h3>Video learning</h3><p>Structured lessons, quizzes, captions and downloadable study material with an industry-relevant learning flow.</p></div>
+                <ul><li>Concept-to-interview-ready lessons</li><li>Practice with quizzes and exercises</li><li>Downloadable resources for revision</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore video learning <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-learning-hero.webp" alt="PlaceAI video learning workspace" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="1" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6m-6 4h6"/></svg></span>
+                <div><span class="feature-slide-kicker">Revise clearly</span><h3>Notes and PDFs</h3><p>Clear explanations, visual diagrams and downloadable notes designed for fast revision before assessments and interviews.</p></div>
+                <ul><li>Topic-wise revision material</li><li>Downloadable PDFs and notes</li><li>Visual explanations for difficult concepts</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore notes &amp; PDFs <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-notes-preview-source.png" alt="PlaceAI study notes and revision experience" loading="lazy" decoding="async"><img src="data:image/webp;base64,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pLpLoefzq5q4hUaw1tXPyQBew6/HAIJNmw2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NhCUU+pAMjmByNd7LbpbTfHXbp38Ri7R2oEmzYbNane+GzWp3vhs1qd74bNane+GzWp3vhs1qd74bNane+GwhV2aml11MUjecLfGutT/l3/rmfGeygBVeTZsNmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDYQyIaJGQSXQ8/tS/HeTk8n0xTiBLryq8mzYbNane+GzWp3vhs1qd74bNane+GzWp3vhs1qd74bNane+GwhTHyRJDIAuXvbeg5Mer3RJMBeKqXFQ62q6ktfCkJAkfRowrZVFy+jkqTZsNmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98NmtTvfDZrU73w2a1O98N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" alt="" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="2" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6z M9 12l2 2 4-4"/></svg></span>
+                <div><span class="feature-slide-kicker">Practice under pressure</span><h3>Mock interviews &amp; assessments</h3><p>Role-based interview practice, timed assessments and actionable feedback that helps students improve attempt by attempt.</p></div>
+                <ul><li>HR and technical mock interviews</li><li>Timed, proctored assessment practice</li><li>Structured feedback after each attempt</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore interview practice <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-interview-hero.webp" alt="PlaceAI mock interview experience" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="3" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18l5-5 4 3 7-9 M17 7h3v3"/></svg></span>
+                <div><span class="feature-slide-kicker">Plan your preparation</span><h3>Study tracker &amp; roadmap</h3><p>Set targets, follow milestones and keep preparation moving forward with a clear role-focused roadmap and progress view.</p></div>
+                <ul><li>Daily and weekly study targets</li><li>Career roadmap milestones</li><li>Progress visibility across preparation</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore study planning <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/roadmap-board-hero.webp" alt="PlaceAI career roadmap and planning experience" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="4" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-5 4-7 7-7s6 2 7 7"/></svg></span>
+                <div><span class="feature-slide-kicker">Build your candidate identity</span><h3>Resume &amp; profile</h3><p>Keep placement-ready profile information organized and improve the resume students present to opportunities and recruiters.</p></div>
+                <ul><li>Organized student profile</li><li>Resume-readiness guidance</li><li>Skills and placement details in one place</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore profile readiness <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-resume-approved.webp" alt="PlaceAI student profile and resume preparation" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="5" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10l9-5 9 5-9 5-9-5z M6 13v5h12v-5"/></svg></span>
+                <div><span class="feature-slide-kicker">Connect preparation to campus hiring</span><h3>Campus opportunities</h3><p>Check eligibility, apply and track campus applications, interviews and offers from the same connected PlaceAI journey.</p></div>
+                <ul><li>Eligibility-aware campus opportunities</li><li>Application and interview tracking</li><li>Offer-stage visibility</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore campus opportunities <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-campus-approved.webp" alt="PlaceAI campus opportunity workflow" loading="lazy" decoding="async"></figure>
+            </article>
+
+            <article class="feature-slide" data-feature-slide="6" hidden>
+              <div class="feature-slide-copy">
+                <span class="feature-slide-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z M8 7V4h8v3 M4 12h16 M10 12v2h4v-2"/></svg></span>
+                <div><span class="feature-slide-kicker">Discover beyond campus</span><h3>Job opportunities</h3><p>Surface recent role-aligned opportunities and help students discover openings that match their degree, year and preparation.</p></div>
+                <ul><li>Role-aligned opportunity discovery</li><li>Recent listings and eligibility context</li><li>Connected preparation-to-application journey</li></ul>
+                <a class="feature-slide-cta" href="/get-started" data-open-get-started>Explore job opportunities <span aria-hidden="true">→</span></a>
+              </div>
+              <figure class="feature-slide-media"><img src="/static/placeai-job-approved.webp" alt="PlaceAI job opportunity discovery experience" loading="lazy" decoding="async"></figure>
+            </article>
+          </div>
+          <button class="feature-carousel-arrow feature-carousel-next" type="button" aria-label="Next feature" data-feature-next>›</button>
+
         </div>
       </section>
+
+      <script src="/static/feature-carousel.js?v=20261201-feature-carousel1" defer></script>
 
       <section class="cta-section"><div class="section-shell cta-inner"><div><span>Ready for your PlaceAI workspace?</span><h2>Choose your role<br>and continue securely.</h2></div><a class="button button-light button-large" href="/get-started" data-open-get-started>Get started</a></div></section>
     </main>
@@ -190,15 +225,20 @@ INDEX_HTML = '''<!doctype html>
   <button id="account-drawer-backdrop" class="account-drawer-backdrop hidden" type="button" data-action="close-account-drawer" aria-label="Close account menu"></button>
   <aside id="account-drawer" class="account-drawer hidden" aria-label="Account menu">
     <header><div class="account-avatar-large" id="account-avatar-large" aria-hidden="true">U</div><div><strong id="account-name">User</strong><span id="account-role">Workspace member</span></div><button type="button" data-action="close-account-drawer" aria-label="Close account menu">x</button></header>
-    <nav aria-label="Account settings"><button type="button" data-action="open-account-profile"><span>Profile</span><small>Personal and placement details</small></button><a href="/static/privacy.html"><span>Privacy centre</span><small>Data choices and account privacy</small></a><a href="/static/help.html"><span>Help Centre</span><small>Guides and support</small></a></nav>
+    <nav aria-label="Account settings"><button type="button" data-action="open-account-profile"><span>Profile</span><small>Personal and placement details</small></button><button type="button" id="account-profile-approvals" data-view="approvals" hidden><span>Profile approvals</span><small>Review profile change requests and approval status</small></button><a href="/static/privacy.html"><span>Privacy centre</span><small>Data choices and account privacy</small></a><a href="/static/help.html"><span>Help Centre</span><small>Guides and support</small></a></nav>
     <div class="account-drawer-note"><strong>Protected workspace</strong><p>Your role and institution permissions control every record you can access.</p></div>
     <button class="account-signout" type="button" data-action="logout">Sign out</button>
   </aside>
 
   <div id="auth-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title" tabindex="-1">
+    <div class="auth-decor" aria-hidden="true">
+      <span class="auth-decor-shape auth-decor-shape-one"></span>
+      <span class="auth-decor-shape auth-decor-shape-two"></span>
+      <span class="auth-decor-shape auth-decor-shape-three"></span>
+    </div>
+    <div class="auth-placeai-brand" aria-label="PlaceAI"><img src="/static/placeai-auth-logo.webp" alt="PlaceAI" width="640" height="220" decoding="async"></div>
     <div class="auth-modal">
       <button class="modal-close" data-action="close-auth" aria-label="Close">×</button>
-      <div class="auth-brand-panel"><a class="brand brand-light" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><div><span class="auth-panel-kicker">Secure access</span><h2>Sign in to the workspace assigned to you.</h2><p>Choose the role provided with your PlaceAI account. Admin access is limited to approved accounts.</p></div><div class="auth-proof"><span>Verified roles</span><span>Institution data boundaries</span><span>Privacy-first candidate access</span></div></div>
       <div class="auth-form-panel">
         <div id="get-started-view" class="hidden"></div>
         <div id="login-view"><span class="section-kicker">Secure access</span><h2 id="auth-title">Sign in to PlaceAI</h2></div>
@@ -225,7 +265,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261124-workspace-guide1" defer></script>
+  <script src="/static/app.js?v=20261202-account-approvals1" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">
@@ -252,7 +292,7 @@ PRIVACY_HTML = '''<!doctype html><html lang="en"><head><script async src="https:
 <meta property="og:image" content="https://www.placeai.in/static/placeai-hero-laptop.webp">
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261111-warm2">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head><body><div class="legal-shell"><header class="legal-top"><a class="legal-brand" href="/">PlaceAI</a><nav class="legal-nav" aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/acceptable-use">Acceptable Use</a><a href="/">Back to PlaceAI</a></nav></header><section class="legal-hero"><span class="legal-kicker">Legal & privacy</span><h1>Privacy Policy</h1><p>This policy explains how PlaceAI handles personal and institutional information when providing campus placement operations, applicant workflows, recruiter tools and AI-assisted features.</p><div class="legal-meta">Effective: 24 November 2026</div></section><main class="legal-card"><div class="legal-note">PlaceAI is designed for controlled institutional use. Institution-specific contractual or data-processing terms may provide additional protections and take precedence where applicable.</div><h2>1. Information we process</h2><p>Depending on your role and the features your institution enables, PlaceAI may process account and identity information; academic and student profile information; resumes and supporting documents; job applications, eligibility results, interviews, attendance and offers; recruiter and company verification information; communications, audit events and security logs; and technical information necessary to operate and secure the service.</p><h2>2. Why we process information</h2><p>We use information to authenticate users, provide role-based placement workflows, manage institution and recruiter operations, evaluate configured eligibility criteria, support interview and application workflows, send account and security communications, prevent abuse, maintain auditability, diagnose service issues and provide authorized AI-assisted analysis.</p><h2>3. Institutions and authorized users</h2><p>For institution-managed records, the relevant institution may determine why and how student or placement information is used. PlaceAI processes that information to provide the service and according to the institution's authorized configuration, applicable agreements and law. Users must only access information they are authorized to handle.</p><h2>4. AI-assisted features</h2><p>PlaceAI sends the minimum information necessary for a requested AI feature to its configured providers: OpenAI, Google Gemini or, when the free pilot is enabled, Groq. Provider availability depends on the feature and configuration. AI output is practice coaching or decision support for authorized human review, and is not a guaranteed hiring, placement or eligibility decision. Public-market roadmap evidence may be collected from public job feeds without an AI API.</p><h3>Optional live video interview practice</h3><p>When this feature is enabled and a student explicitly opts in, PlaceAI connects the student's live camera, microphone and spoken conversation to Tavus, a third-party real-time video AI provider. The provider renders an interactive AI interviewer and processes the live audiovisual session to respond. PlaceAI does not create an assessment score or save a local video recording from this optional practice call. The provider may process or retain session data according to its service configuration and privacy terms; institutions should review these settings and contractual terms before enabling this feature. The call is practice only and is not used to make hiring decisions, infer personality or score emotions from facial appearance. Students can decline the live call and continue using the existing assessment feature.</p><h3>Recorded spoken answers</h3><p>With explicit consent, descriptive answers can be recorded separately as voice and HR answers as camera-and-microphone clips. Legacy assessments may contain a single HR video. The assessment notice identifies the configured processor before recording. Switching an existing recording to Groq requires the student's updated consent. Groq processing is enabled only after its Zero Data Retention setting is verified; audio/video files are submitted for transcription, and selected video frames may be analyzed for directly visible communication observations. Speech recognition and sampled frames do not establish pronunciation accuracy, continuous-video behavior, personality, emotion, honesty or employment suitability.</p><p>The student and authorized staff in the same institution may review private recordings for 30 days. Scheduled cleanup removes expired recording bytes while reports and feedback may remain. For Gemini processing, PlaceAI requests deletion of the uploaded provider copy after analysis; the Files API also expires uploads after 48 hours. For Groq processing, inference requests use Zero Data Retention rather than persistent remote file storage. Quota limits can delay analysis; complete results appear together after every required question has been evaluated. Recordings and submitted answers are preserved while analysis is pending, subject to retention expiry.</p><h2>5. Service providers and international processing</h2><p>PlaceAI uses infrastructure and communications providers to host the application, database, transactional email and AI functionality. These providers may process information in jurisdictions outside the user's location. PlaceAI limits provider access to what is necessary to deliver and secure the service.</p><h2>6. Cookies and session information</h2><p>PlaceAI uses essential authentication and security mechanisms required to sign users in, maintain authorized sessions and protect accounts. PlaceAI does not require advertising cookies to operate the placement workspace.</p><p>If you choose Google sign-in, PlaceAI receives a verified Google account identifier, email and name to authenticate and link your account. Google sign-in does not grant PlaceAI access to Gmail messages or Drive files and does not change your assigned role.</p><p>Optional first-party page-usage analytics run only after you choose to allow them in Privacy choices. You can decline or withdraw permission at any time using the Privacy choices control. We respect browser Do Not Track and Global Privacy Control signals. Analytics use random identifiers stored as keyed hashes and omit assessment answers, recordings, passwords, full referral URLs and page query strings. Essential sign-in and security cookies continue to work when analytics are declined.</p><h2>7. Retention</h2><p>Information is retained for as long as required to provide the service, satisfy institutional instructions, preserve legitimate security and audit records, meet contractual obligations or comply with applicable law. Retention requirements may vary by institution and record type.</p><h2>8. Security</h2><p>PlaceAI uses role-based authorization, institution scoping, encrypted HTTPS transport, secure password handling, session controls, audit records, rate limiting, security headers, dependency scanning and production health checks. No online service can guarantee absolute security, so suspected security incidents should be reported promptly through the authorized PlaceAI support channel.</p><h2>9. Your choices and rights</h2><p>Users may request access, correction or other action concerning personal information through their institution where the institution manages that information, or through the PlaceAI support/access channel for platform-managed information. Requests are handled subject to identity verification, institutional responsibilities and applicable law.</p><h2>10. Student and age considerations</h2><p>PlaceAI is intended primarily for higher-education placement operations. Institutions are responsible for ensuring that accounts and student information are collected and used with the appropriate authority, notice or consent required by applicable law.</p><h2>11. Changes to this policy</h2><p>We may update this policy when the service, providers, legal requirements or data practices change. The effective date above will be updated when material revisions are published.</p><h2>12. Contact</h2><p>For privacy or data-handling questions, use the PlaceAI access/support channel or the support contact supplied by your institution. Security vulnerabilities should be reported through the process described in PlaceAI's Security Policy.</p></main><footer class="legal-footer"><span>© 2026 PlaceAI</span><span><a href="/terms">Terms</a> · <a href="/acceptable-use">Acceptable Use</a></span></footer></div></body></html>'''
@@ -267,7 +307,7 @@ TERMS_HTML = '''<!doctype html><html lang="en"><head><script async src="https://
 <meta property="og:image" content="https://www.placeai.in/static/placeai-hero-laptop.webp">
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261111-warm2">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head><body><div class="legal-shell"><header class="legal-top"><a class="legal-brand" href="/">PlaceAI</a><nav class="legal-nav" aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/acceptable-use">Acceptable Use</a><a href="/">Back to PlaceAI</a></nav></header><section class="legal-hero"><span class="legal-kicker">Legal & service terms</span><h1>Terms of Use</h1><p>These terms govern access to PlaceAI unless a separate written agreement with an institution or customer applies.</p><div class="legal-meta">Effective: 12 September 2026</div></section><main class="legal-card"><div class="legal-note">A signed institution or enterprise agreement may contain additional or different terms. If there is a conflict, the signed agreement controls for that customer.</div><h2>1. The service</h2><p>PlaceAI provides software for campus placement operations, student readiness, recruiter workflows, placement drives, interviews, offers, reporting, account administration and AI-assisted decision support.</p><h2>2. Authorized access</h2><p>You may use PlaceAI only through an account and role you are authorized to use. You must provide accurate information, protect credentials, comply with your institution's policies and promptly report suspected unauthorized access. Privileged accounts may be provisioned only by authorized administrators.</p><h2>3. Institution and recruiter responsibilities</h2><p>Institutions and recruiters are responsible for the lawfulness, accuracy and appropriateness of information they submit, the permissions they grant, and employment or placement decisions they make. PlaceAI provides workflow and decision-support tooling; it does not act as an employer, placement agency or guarantor of employment.</p><h2>4. AI-assisted features</h2><p>AI-generated summaries, rankings, recommendations, interview assistance and other outputs can be incomplete or inaccurate. Authorized users must independently review material outputs before relying on them. PlaceAI must not be used to make prohibited or unlawful automated decisions about individuals.</p><h2>5. Acceptable use</h2><p>You must comply with the PlaceAI Acceptable Use Policy. You may not attempt to bypass authorization controls, scrape restricted candidate information, interfere with the service, upload malicious content, impersonate another person or organization, or use PlaceAI in violation of applicable law.</p><h2>6. User and customer content</h2><p>Users and customers retain rights they hold in information they submit. They grant PlaceAI the limited rights necessary to host, process, transmit, secure and display that information to provide the service and satisfy authorized instructions.</p><h2>7. Intellectual property</h2><p>PlaceAI, its software, interfaces, branding and platform materials are protected by applicable intellectual-property laws. Except for rights expressly granted to use the service, no ownership rights are transferred.</p><h2>8. Availability and changes</h2><p>PlaceAI may modify, improve or temporarily suspend parts of the service for maintenance, security, provider outages or operational reasons. Commercial availability commitments, support levels and service-level terms apply only when stated in a separate written agreement.</p><h2>9. Account suspension</h2><p>PlaceAI may restrict or suspend access when reasonably necessary to protect users, institutions, data or infrastructure; investigate abuse; comply with law; or address material violations of these terms. Where appropriate, affected customers will be given notice and a reasonable opportunity to resolve the issue.</p><h2>10. Disclaimers</h2><p>To the extent permitted by applicable law, the service is provided on an "as available" basis unless a separate written agreement states otherwise. PlaceAI does not guarantee placement outcomes, employment offers, candidate suitability, recruiter legitimacy or uninterrupted operation.</p><h2>11. Liability</h2><p>Any liability limitations, indemnities or commercial remedies applicable to an institutional customer should be defined in that customer's signed agreement. Nothing in these public terms excludes rights or liabilities that cannot legally be excluded.</p><h2>12. Governing requirements</h2><p>Use of PlaceAI is subject to applicable law, including applicable privacy, employment, education, cybersecurity and data-protection requirements. Customer-specific governing-law and dispute-resolution terms may be set in signed commercial agreements.</p><h2>13. Changes</h2><p>We may update these terms as PlaceAI evolves. Material changes will be reflected by a revised effective date and, where required, additional notice.</p><h2>14. Contact</h2><p>Questions about these terms should be raised through the PlaceAI access/support channel or the support contact supplied by your institution.</p></main><footer class="legal-footer"><span>© 2026 PlaceAI</span><span><a href="/privacy">Privacy</a> · <a href="/acceptable-use">Acceptable Use</a></span></footer></div></body></html>'''
@@ -282,7 +322,7 @@ ACCEPTABLE_USE_HTML = '''<!doctype html><html lang="en"><head><script async src=
 <meta property="og:image" content="https://www.placeai.in/static/placeai-hero-laptop.webp">
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261111-warm2">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head><body><div class="legal-shell"><header class="legal-top"><a class="legal-brand" href="/">PlaceAI</a><nav class="legal-nav" aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/acceptable-use">Acceptable Use</a><a href="/">Back to PlaceAI</a></nav></header><section class="legal-hero"><span class="legal-kicker">Platform safeguards</span><h1>Acceptable Use Policy</h1><p>This policy protects students, institutions, recruiters and the PlaceAI service from misuse.</p><div class="legal-meta">Effective: 12 September 2026</div></section><main class="legal-card"><h2>1. Use only authorized data</h2><p>Do not access, upload, export, share or process candidate, institution or recruiter information unless you are authorized to do so. Do not use PlaceAI to create a public candidate directory or bypass institution access controls.</p><h2>2. Protect accounts and credentials</h2><p>Do not share privileged credentials, reuse another user's account, defeat authentication or session controls, probe another tenant, or attempt to obtain passwords, reset tokens, API keys or other secrets.</p><h2>3. No harmful or unlawful activity</h2><p>Do not use PlaceAI for malware, phishing, fraud, harassment, unlawful surveillance, unauthorized scraping, denial-of-service activity, credential attacks, security-control bypasses or any activity that violates applicable law.</p><h2>4. Fair and lawful placement decisions</h2><p>Do not use PlaceAI or its AI features to make unlawful discriminatory decisions. Institutions and recruiters remain responsible for lawful, human-reviewed hiring and placement practices and for independently validating material AI-assisted outputs.</p><h2>5. Recruiter integrity</h2><p>Recruiters must accurately represent their identity, organization, opportunities, compensation and hiring process. False company information, deceptive jobs, unauthorized fee collection, impersonation or misleading placement claims are prohibited.</p><h2>6. Student integrity</h2><p>Students must not intentionally falsify academic records, identity documents, resumes, certifications, application information or interview-related records. Institutions may apply their own disciplinary policies in addition to this policy.</p><h2>7. Platform integrity</h2><p>Do not reverse engineer protected components where prohibited by law, automate excessive requests, circumvent rate limits, interfere with monitoring, exploit vulnerabilities, or use the service in a manner that materially degrades availability for others.</p><h2>8. AI inputs and outputs</h2><p>Do not submit confidential information to AI-assisted features unless its use is authorized for that workflow. AI output must not be presented as verified fact without appropriate human review.</p><h2>9. Enforcement</h2><p>PlaceAI may investigate suspected violations and may restrict access where necessary to protect users, data or infrastructure. Serious violations may be reported to the relevant institution, customer or lawful authority when required.</p><h2>10. Reporting concerns</h2><p>Report suspected abuse, unauthorized access, fraudulent recruiter activity or security issues through the authorized PlaceAI support channel or your institution's placement team.</p></main><footer class="legal-footer"><span>© 2026 PlaceAI</span><span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span></footer></div></body></html>'''
@@ -314,7 +354,7 @@ MOCK_INTERVIEW_HTML = '''<!doctype html>
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261127-photo-placement1">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head>
@@ -671,7 +711,7 @@ MOCK_INTERVIEW_HTML = '''<!doctype html>
 
 NOT_FOUND_HTML = '''<!doctype html>
 <html lang="en"><head><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3766744090640137" crossorigin="anonymous"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found — PlaceAI</title><link rel="icon" type="image/png" sizes="96x96" href="/static/placeai-favicon-96.png">
-<link rel="icon" href="/static/placeai-icon.svg"><link rel="stylesheet" href="/static/legal.css"><link rel="stylesheet" href="/static/selected-theme.css?v=20261111-warm2">
+<link rel="icon" href="/static/placeai-icon.svg"><link rel="stylesheet" href="/static/legal.css"><link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-gradient1">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-logo-blue1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261201-placeai-logo-only1">
 </head>

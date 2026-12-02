@@ -134,7 +134,9 @@
     if (input.name !== 'password') input.autocomplete = 'new-password';
 
     const existingHelpId = input.getAttribute('aria-describedby');
-    if (!existingHelpId) {
+    const formId = input.closest('form')?.id || '';
+    const suppressVisiblePolicyHelp = formId === 'role-student-signup-form';
+    if (!existingHelpId && !suppressVisiblePolicyHelp) {
       const help = document.createElement('small');
       const id = `placeai-password-policy-${Math.random().toString(36).slice(2, 10)}`;
       help.id = id;
