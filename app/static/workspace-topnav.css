@@ -736,7 +736,8 @@
   min-height:44px;
   margin:0!important;
   padding:12px 18px!important;
-  border-width:0!important;
+  border-width:1px 0 0!important;
+  border-style:solid!important;
   border-radius:0!important;
   text-align:left;
 }
