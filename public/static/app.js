@@ -9,7 +9,7 @@
     '/static/ui-fixes.css',
     '/static/account-security.css?v=20261202-authenticator-button',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261202-notification-bell',
+    '/static/workspace-topnav.css?v=20261202-notification-bell2',
     '/static/logo-palette-lock.css?v=20261201-placeai-logo-only1'
   ];
   for (const href of styles) {

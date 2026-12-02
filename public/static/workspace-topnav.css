@@ -518,8 +518,8 @@
 .account-menu .account-drawer nav > :not([hidden]) ~ :not([hidden]),
 .account-menu .account-signout{border-top:1px solid var(--pa-line, #d9e7f6)}
 .account-menu .account-drawer nav button[hidden]{display:none}
-#account-drawer :is(button,a){color:#000!important}
-#account-drawer :is(button,a):is(:hover,:focus-visible,:active,[aria-current="page"]){
+#app-shell #account-drawer :is(button,a){color:#000!important}
+#app-shell #account-drawer :is(button,a):is(:hover,:focus-visible,:active,[aria-current="page"]){
   background:var(--pa-blue-50, #f6faff)!important;
   color:var(--pa-logo-blue-deep, #0052b8)!important;
 }
