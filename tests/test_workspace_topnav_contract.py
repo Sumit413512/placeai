@@ -16,7 +16,7 @@ def test_premium_left_workspace_assets_and_account_drawer_are_mirrored():
     assert app_css == public_css
     assert app_js == public_core
     assert template == public_index
-    assert "workspace-topnav.css?v=20261202-account-menu" in bootstrap
+    assert "workspace-topnav.css?v=20261202-notification-bell2" in bootstrap
     assert 'aria-label="Return to PlaceAI home"' in template
     assert "--workspace-sidebar:#211c1e" in app_css
     assert "background:#6a3044!important" in app_css

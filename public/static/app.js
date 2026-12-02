@@ -9,7 +9,7 @@
     '/static/ui-fixes.css',
     '/static/account-security.css?v=20261202-authenticator-button',
     '/static/workspace-experience.css',
-    '/static/workspace-topnav.css?v=20261202-account-menu',
+    '/static/workspace-topnav.css?v=20261202-notification-bell2',
     '/static/logo-palette-lock.css?v=20261201-placeai-logo-only1'
   ];
   for (const href of styles) {
@@ -40,7 +40,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261123-student-guidance1',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261202-account-menu'
+    '/static/app-core.js?v=20261202-notification-bell'
   ];
 
   const loadNext = (index) => {
