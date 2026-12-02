@@ -27,6 +27,14 @@ def test_premium_left_workspace_assets_and_account_drawer_are_mirrored():
     assert 'class="sidebar-signout"' not in template
     assert 'class="account-signout"' in template
     assert 'id="account-avatar"' in template
+    assert '<small>Personal and placement details</small>' not in template
+    assert '<small>Data choices and account privacy</small>' not in template
+    assert '<small>Guides and support</small>' not in template
+    assert 'Protected workspace' not in template
+    assert 'account-trigger-caret' in template
+    assert 'Compact account menu — POD-inspired geometry only' in app_css
+    assert 'border-radius:999px!important' in app_css
+    assert 'width:min(230px,calc(100vw - 24px))!important' in app_css
     assert "id !== 'profile'" in app_js
     assert "open-account-profile" in app_js
     assert "@media(max-width:1060px) and (min-width:761px)" in app_css
