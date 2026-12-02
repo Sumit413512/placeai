@@ -39,8 +39,10 @@ def test_public_landing_preview_is_mirrored_and_keeps_approved_brand():
     assert "Candidate data stays behind authenticated, role-aware controls." not in app_html
 
     assert 'id="preparation-lab"' in app_html
-    assert '/static/placeai-hero-laptop.webp' in app_html
-    assert 'class="hero-laptop-logo" src="/static/placeai-logo.svg"' in app_html
+    hero = app_html.split('<figure class="hero-photo-card hero-photo-card--cutout">', 1)[1].split("</figure>", 1)[0]
+    assert 'src="/static/placeai-hero-cutout.webp"' in hero
+    assert hero.count("<img ") == 1
+    assert "<figcaption" not in hero
     assert 'Pune, Maharashtra, India' in app_html
     assert "<video" not in app_html.lower()
 
@@ -95,10 +97,9 @@ def test_footer_location_and_sign_in_trust_badges_are_mirrored():
     assert '<strong>Pune, Maharashtra, India</strong>' in app_js
     assert 'placeai-footer-location' in app_js
     assert '<a href="#security">Security</a>' not in app_js
-    assert '#auth-overlay .auth-brand-panel .auth-proof > span' in app_theme
     assert 'font-weight: 700 !important' in app_theme
     for label in ("Verified roles", "Institution data boundaries", "Privacy-first candidate access"):
-        assert label in _text("app/templates/index.html")
+        assert label not in _text("app/templates/index.html")
 
 
 def test_student_feature_photo_hero_fills_banner_without_blank_side_panel():

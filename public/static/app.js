@@ -30,7 +30,7 @@
     '/static/workspace-runtime.js?v=20261124-workspace-guide1',
     '/static/api-errors.js',
     '/static/auth-protection.js?v=20261123-mfa-layout1',
-    '/static/access-portal.js?v=20261123-workspace-clarity1',
+    '/static/access-portal.js?v=20261202-login-art',
     '/static/ui-state-fixes.js?v=20261123-student-guidance1',
     '/static/account-security.js',
     '/static/provisioning-password-fix.js',

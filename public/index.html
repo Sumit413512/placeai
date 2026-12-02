@@ -25,9 +25,9 @@
 <meta property="og:image:alt" content="PlaceAI campus placement collaboration">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script>
-<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-carousel-art">
+<link rel="stylesheet" href="/static/selected-theme.css?v=20261202-hero-cutout">
 <link rel="stylesheet" href="/static/workspace-topnav.css?v=20261201-soft-sidebar1">
-<link rel="stylesheet" href="/static/access-portal.css?v=20261130-role-access">
+<link rel="stylesheet" href="/static/access-portal.css?v=20261202-login-art">
   <link rel="stylesheet" href="/static/learning-hub.css?v=20261023-notes2">
 <link rel="stylesheet" href="/static/brand-system.css?v=20261201-soft-sidebar1">
 </head>
@@ -64,10 +64,9 @@
 
           </div>
 
-          <div class="hero-product" aria-label="PlaceAI production workspace information">
-            <figure class="hero-photo-card">
-              <div class="hero-photo-composition"><img src="/static/placeai-hero-laptop.webp" alt="Illustrative student collaboration scene for the PlaceAI placement journey" loading="eager" fetchpriority="high" decoding="async" width="1672" height="941"><img class="hero-laptop-logo" src="/static/placeai-logo.svg" alt="" aria-hidden="true"></div>
-              <figcaption><span>From preparation to placement</span><strong>One connected campus journey.</strong></figcaption>
+          <div class="hero-product">
+            <figure class="hero-photo-card hero-photo-card--cutout">
+              <img src="/static/placeai-hero-cutout.webp" alt="University students collaborating around a laptop" width="1254" height="1254" loading="eager" fetchpriority="high">
             </figure>
           </div>
         </section>
@@ -225,12 +224,14 @@
   </aside>
 
   <div id="auth-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title" tabindex="-1">
+    <a class="auth-home-brand" href="/" aria-label="PlaceAI home">
+      <img src="/static/placeai-logo.png" alt="" width="2048" height="712">
+    </a>
     <div class="auth-modal">
       <button class="modal-close" data-action="close-auth" aria-label="Close">×</button>
-      <div class="auth-brand-panel"><a class="brand brand-light" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span>PlaceAI</span></a><div><span class="auth-panel-kicker">Secure access</span><h2>Sign in to the workspace assigned to you.</h2><p>Choose the role provided with your PlaceAI account. Admin access is limited to approved accounts.</p></div><div class="auth-proof"><span>Verified roles</span><span>Institution data boundaries</span><span>Privacy-first candidate access</span></div></div>
       <div class="auth-form-panel">
         <div id="get-started-view" class="hidden"></div>
-        <div id="login-view"><span class="section-kicker">Secure access</span><h2 id="auth-title">Sign in to PlaceAI</h2></div>
+        <div id="login-view"><h2 id="auth-title">Sign in to PlaceAI</h2></div>
         <div id="signup-view" class="hidden"><span class="section-kicker">Account access</span><h2 id="auth-create-title">Create or request access</h2></div>
         <div id="reset-view" class="hidden"><span class="section-kicker">Account recovery</span><h2 id="auth-reset-title">Reset your password</h2><p class="form-intro">Enter your email to request a one-time reset link. For privacy, PlaceAI shows the same confirmation whether or not an account exists.</p><form id="forgot-form" class="form-stack"><label>Email address<input type="email" name="email" required autocomplete="email"></label><button class="button button-primary button-full">Send reset link</button></form><button class="text-button back-link" data-action="show-login">← Back to sign in</button></div>
       </div>
@@ -254,7 +255,7 @@
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261124-workspace-guide1" defer></script>
+  <script src="/static/app.js?v=20261202-login-art" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">

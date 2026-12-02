@@ -451,13 +451,16 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         page.goto(BASE_URL + "/sign-in?role=recruiter")
         page.get_by_role("heading", name="Welcome back", exact=True).wait_for()
         assert page.locator("#login-view [data-access-role]").count() == 4
-        assert page.locator("#login-view .access-login-heading strong").inner_text() == "Recruiter"
+        assert page.locator('#login-view [data-access-role="recruiter"]').get_attribute("aria-selected") == "true"
+        assert page.locator("#login-view .access-login-heading").count() == 0
+        assert page.locator("#auth-overlay .auth-brand-panel").count() == 0
         page.locator("[data-register-link]").click()
         page.wait_for_url("**/register?role=recruiter")
         page.get_by_role("heading", name="Request Recruiter access", exact=True).wait_for()
         page.reload()
         page.locator("#role-access-request-form").wait_for()
         assert page.locator("[name=requested_role]").input_value() == "recruiter"
+        assert page.locator("#signup-view .access-selection-summary").count() == 0
         page.locator('#signup-view [data-access-role="student"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
         assert page.url.endswith("/register?role=student")

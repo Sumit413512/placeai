@@ -216,8 +216,14 @@
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `<span class="section-kicker">Login</span><h2 id="auth-title">Welcome back</h2><p class="form-intro">Choose your role, then sign in to your PlaceAI workspace.</p><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div class="access-login-heading"><span>Sign in as</span><strong>${role.label}</strong></div><div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
+    view.innerHTML = `<h2 id="auth-title">Welcome back</h2><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><div><label for="role-login-password">Password</label><div class="password-wrap"><input id="role-login-password" type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password aria-controls="role-login-password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></div></div><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
+  }
+
+  function setPasswordVisibility(input, button, visible) {
+    input.type = visible ? 'text' : 'password';
+    button.toggleAttribute('data-password-visible', visible);
+    button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
   }
 
   function updateLoginRole(roleKey) {
@@ -226,12 +232,14 @@
     if (!role || !view) return;
     if (loginRole !== roleKey) {
       const password = view.querySelector('input[name="password"]');
-      if (password) password.value = '';
+      const toggle = view.querySelector('[data-access-toggle-password]');
+      if (password && toggle) {
+        password.value = '';
+        setPasswordVisibility(password, toggle, false);
+      }
       $('#role-login-error', view).textContent = '';
     }
     loginRole = roleKey;
-    const roleHeading = $('.access-login-heading strong', view);
-    if (roleHeading) roleHeading.textContent = role.label;
     if (document.body.classList.contains('placeai-access-page')) writeAccessPage('login', roleKey);
     view.querySelectorAll('[data-access-role-mode="login"]').forEach(button => {
       const selected = button.dataset.accessRole === roleKey;
@@ -247,13 +255,13 @@
   }
 
   function studentSignupForm() {
-    return `<div class="access-selection-summary"><span class="access-role-dot" aria-hidden="true"></span><div><b>Student</b><span>Self-service registration</span></div></div><form id="role-student-signup-form" class="form-stack"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Username<input name="username" required minlength="3" maxlength="80" placeholder="e.g. student.name"></label></div><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label><label>Institution code <span class="optional">optional</span><input name="organization_slug" maxlength="120" placeholder="Provided by your placement office"></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="student-password-help" placeholder="12+ chars, upper/lowercase, number and symbol"><small id="student-password-help">Use 12+ characters with uppercase, lowercase, a number and a symbol.</small></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Create student account</button></form>`;
+    return `<form id="role-student-signup-form" class="form-stack"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Username<input name="username" required minlength="3" maxlength="80" placeholder="e.g. student.name"></label></div><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label><label>Institution code <span class="optional">optional</span><input name="organization_slug" maxlength="120" placeholder="Provided by your placement office"></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="student-password-help" placeholder="12+ chars, upper/lowercase, number and symbol"><small id="student-password-help">Use 12+ characters with uppercase, lowercase, a number and a symbol.</small></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Create student account</button></form>`;
   }
 
   function controlledAccessForm(roleKey) {
     const role = roles[roleKey];
     const organizationRequired = roleKey !== 'platform_admin';
-    return `<div class="access-selection-summary"><span class="access-role-dot" aria-hidden="true"></span><div><b>${role.label}</b><span>${role.access}</span></div></div><form id="role-access-request-form" class="form-stack"><input type="hidden" name="requested_role" value="${roleKey}"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Work email<input type="email" name="work_email" autocomplete="email" required placeholder="you@organization.com"></label></div><label>Organization ${organizationRequired ? '' : '<span class="optional">optional</span>'}<input name="organization_name" ${organizationRequired ? 'required' : ''} maxlength="250" placeholder="Institution or company"></label><label>Phone <span class="optional">optional</span><input name="phone" maxlength="40" placeholder="+91 …"></label><label>Access context <span class="optional">optional</span><textarea name="message" rows="4" maxlength="3000" placeholder="Describe your role and why you need this workspace."></textarea></label><label class="hidden" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Submit ${role.label} access request</button></form><div class="access-security-note"><strong>No automatic privileged account creation.</strong> Your request is stored in the production database for review. Access is activated only after authorized provisioning.</div>`;
+    return `<form id="role-access-request-form" class="form-stack"><input type="hidden" name="requested_role" value="${roleKey}"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Work email<input type="email" name="work_email" autocomplete="email" required placeholder="you@organization.com"></label></div><label>Organization ${organizationRequired ? '' : '<span class="optional">optional</span>'}<input name="organization_name" ${organizationRequired ? 'required' : ''} maxlength="250" placeholder="Institution or company"></label><label>Phone <span class="optional">optional</span><input name="phone" maxlength="40" placeholder="+91 …"></label><label>Access context <span class="optional">optional</span><textarea name="message" rows="4" maxlength="3000" placeholder="Describe your role and why you need this workspace."></textarea></label><label class="hidden" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Submit ${role.label} access request</button></form><div class="access-security-note"><strong>No automatic privileged account creation.</strong> Your request is stored in the production database for review. Access is activated only after authorized provisioning.</div>`;
   }
 
   function renderCreate() {
@@ -262,9 +270,8 @@
     const student = createRole === 'student';
     const form = createRole === 'student' ? studentSignupForm() : controlledAccessForm(createRole);
     const title = student ? 'Create your student account' : 'Request ' + roles[createRole].label + ' access';
-    const intro = student ? 'Choose Student and register with Google or your email address.' : 'Select the correct role. College, recruiter and platform access is reviewed before activation.';
     const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or register with email</div>' : '';
-    view.innerHTML = `<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2><p class="form-intro">${intro}</p>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
+    view.innerHTML = `<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
     if (student && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
@@ -547,10 +554,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const input = togglePassword.parentElement?.querySelector('input');
-      if (input) {
-        input.type = input.type === 'password' ? 'text' : 'password';
-        togglePassword.textContent = input.type === 'password' ? 'Show' : 'Hide';
-      }
+      if (input) setPasswordVisibility(input, togglePassword, input.type === 'password');
     }
   }, true);
 

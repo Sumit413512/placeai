@@ -20,10 +20,12 @@
   padding:24px;
 }
 #auth-overlay .auth-modal{
-  width:min(1100px,100%);
-  min-height:650px;
+  width:min(720px,100%);
+  height:auto;
+  min-height:0;
   max-height:calc(100dvh - 48px);
-  grid-template-columns:minmax(340px,.82fr) minmax(520px,1.18fr);
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
   overflow:hidden;
   border:1px solid rgba(255,255,255,.20);
   border-radius:16px;
@@ -290,9 +292,6 @@
 }
 
 @media(max-width:900px){
-  #auth-overlay .auth-modal{
-    grid-template-columns:320px minmax(0,1fr);
-  }
   #auth-overlay .auth-form-panel{padding:44px 36px 34px}
 }
 @media(max-width:760px){
@@ -551,3 +550,83 @@ body #marketing-site footer.placeai-footer .placeai-social-button{
   #auth-overlay .access-login-return{align-items:flex-start;flex-direction:column}
 }
 
+
+/* The login canvas uses the rounded shoulders of the homepage artwork. */
+#auth-overlay .auth-home-brand {
+  display: none;
+}
+
+body #auth-overlay.modal-overlay:has(#login-view:not(.hidden)) {
+  --login-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 8C27 3 31 0 37 0H66C73 0 75 5 77 12L80 21C82 26 87 26 93 29C98 31 100 34 100 40V72C100 79 94 82 87 84L82 86C78 88 77 94 74 98C73 99 70 100 67 100H33C27 100 25 97 23 91C21 85 17 84 11 82C4 80 0 76 0 70V40C0 33 5 29 13 27C19 25 22 21 25 8Z'/%3E%3C/svg%3E");
+  padding: clamp(12px, 2.6vw, 36px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(8px, 1.2vw, 16px);
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(133deg, #e2f4ff, #f5fbff 56%, #fdfefe) !important;
+}
+#auth-overlay:has(#login-view:not(.hidden))::before,
+#auth-overlay:has(#login-view:not(.hidden))::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: linear-gradient(145deg, #d9f4ff, #acdcf9);
+  mask: var(--login-shape) center / contain no-repeat;
+}
+#auth-overlay:has(#login-view:not(.hidden))::before {
+  width: clamp(160px, 32vw, 480px);
+  inset: auto auto -13vw -9vw;
+}
+#auth-overlay:has(#login-view:not(.hidden))::after {
+  width: clamp(70px, 11vw, 156px);
+  inset: auto auto clamp(60px, 14vw, 210px) clamp(24px, 9vw, 140px);
+}
+#auth-overlay:has(#login-view:not(.hidden)) .auth-home-brand {
+  display: block;
+  justify-self: start;
+  border-radius: 6px;
+}
+#auth-overlay .auth-home-brand img {
+  display: block;
+  width: clamp(106px, 10vw, 172px);
+  height: auto;
+}
+#auth-overlay:has(#login-view:not(.hidden)) .auth-modal {
+  max-height: 100%;
+}
+
+#auth-overlay .password-wrap [data-access-toggle-password] {
+  inset: 6px 2px 0 auto;
+  width: 44px;
+  height: 44px;
+  margin-block: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: #49617d;
+  cursor: pointer;
+}
+#auth-overlay .password-wrap [data-access-toggle-password]:hover {
+  color: #005bb8;
+}
+#auth-overlay :is(.auth-home-brand, [data-access-toggle-password]):focus-visible {
+  outline: 2px solid #0067d6;
+  outline-offset: 2px;
+}
+#auth-overlay [data-access-toggle-password] svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+#auth-overlay [data-access-toggle-password]:not([data-password-visible]) .password-eye-slash {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  #auth-overlay:has(#login-view:not(.hidden)) .auth-modal {
+    height: auto;
+  }
+}
