@@ -136,16 +136,16 @@ def test_homepage_nutshell_is_truthful_responsive_and_brand_readable(browser):  
         assert page.locator(".nutshell-highlights strong").all_inner_texts() == [
             "AI Video Learning", "Mock Interviews", "Placement Progress"
         ]
-        assert page.locator(".nutshell-item").count() == 0
-        assert page.locator(".nutshell-icon").count() == 0
-        assert page.locator(".nutshell-origin-card").count() == 2
-        assert page.locator(".nutshell-origin-card > strong").all_inner_texts() == [
-            "Start-Up India", "Make In India"
+        assert page.locator(".nutshell-item").count() == 13
+        assert page.locator(".nutshell-icon").count() == 13
+        assert page.locator(".nutshell-item strong").all_inner_texts() == [
+            "AI Powered", "Easy to Use", "Industry Focused", "Workflow Efficiency",
+            "Help & Support", "Data Driven", "Private by Design", "End-To-End",
+            "Placement Ready", "Cloud Deployed", "HTTPS Secure", "Start-Up India", "Make In India"
         ]
-        assert page.locator(".startup-india-mark").count() == 1
-        assert page.locator(".make-india-lion-mark").count() == 1
-        assert page.locator(".startup-india-mark text").text_content() == "#startupindia"
-        assert page.locator(".make-india-lion-mark text").text_content() == "MAKE IN INDIA"
+        assert page.locator(".startup-vector-mark").count() == 1
+        assert page.locator(".make-india-upload-mark").count() == 1
+        assert page.locator(".startup-vector-mark text").text_content() == "#startupindia"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.close()
 
