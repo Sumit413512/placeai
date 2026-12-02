@@ -315,6 +315,11 @@
     const canOpen = id => items.some(([,view]) => view === id);
     $('#announcements-button').hidden = !canOpen('announcements');
     $('#account-drawer [data-view="approvals"]')?.toggleAttribute('hidden', !canOpen('approvals'));
+    const profileButton = $('#account-drawer [data-action="open-account-profile"]');
+    if (profileButton) {
+      if (canOpen('profile')) profileButton.dataset.view = 'profile';
+      else delete profileButton.dataset.view;
+    }
     $$('.topbar-actions .workspace-tool[data-view], #account-drawer [data-view], [data-issue-history]').forEach(button => {
       const selected = button.dataset.view === state.view;
       button.classList.toggle('active', selected);
@@ -1258,14 +1263,11 @@
       }
       else if(a==='open-account-profile'){
         setAccountDrawerOpen(false, true);
-        if(state.nav.some(([,view])=>view==='profile')) await navigate('profile');
-        else openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
+        openModal(`<span class="section-kicker">Account profile</span><h2>${esc(state.me.username||state.me.email||'PlaceAI member')}</h2><div class="account-profile-summary"><p><strong>Email</strong><span>${esc(state.me.email||'Not available')}</span></p><p><strong>Workspace role</strong><span>${esc(state.me.role.replaceAll('_',' '))}</span></p></div><p class="form-intro">Workspace permissions are controlled by your approved role. Contact your administrator if these details need to change.</p>`);
       }
-      else if(a==='open-privacy-centre')window.open('/static/privacy.html','_blank','noopener');
       else if(a==='logout'){await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
       else if(a==='reload-view')navigate(state.view);
       else if(a==='open-notifications')navigate('notifications');
-      else if(a==='open-help-centre')window.open('/static/help.html','_blank','noopener');
       else if(a==='open-job-form')openJobForm();
       else if(a==='open-student-form')openStudentForm();
       else if(a==='open-recruiter-form')openRecruiterForm();

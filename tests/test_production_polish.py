@@ -20,7 +20,7 @@ def test_polish_loader_and_mobile_navigation_contract() -> None:
     styles = _read("app/static/production-polish.css")
     template = _read("app/templates/index.html")
 
-    assert "'/static/production-polish.js?v=20261123-student-guidance1'" in loader
+    assert "'/static/production-polish.js?v=20261202-account-routing'" in loader
     assert 'data-action="toggle-mobile-menu"' in template
     assert ".mobile-menu[data-action=\"toggle-mobile-menu\"]" in polish
     assert "setMobileNavigation(!header?.classList.contains('mobile-open'))" in polish
@@ -82,5 +82,6 @@ def test_premium_theme_and_help_are_site_wide_and_mirrored() -> None:
 
     assert 'href="/static/help.html">Help &amp; Support</a>' in template
     assert 'class="mobile-support-link"' in template
-    assert 'class="icon-button help-centre-button"' in template
+    assert 'class="icon-button help-centre-button"' not in template
+    assert 'href="/privacy">Privacy Centre</a>' in template
     assert 'href="/static/help.html">Help Centre</a>' in template
