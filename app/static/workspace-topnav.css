@@ -439,6 +439,42 @@
   border-color:#a36a7b!important;
   box-shadow:0 0 0 3px rgba(104,45,66,.1)!important;
 }
+#workspace-issue-panel,
+#workspace-issue-button{
+  color:var(--pa-logo-navy, #001c49);
+  border-color:var(--pa-line-strong, #bdd8f5);
+}
+#workspace-issue-panel{
+  background:var(--pa-blue-50, #f6faff);
+  box-shadow:0 12px 36px rgba(0,28,73,.15);
+}
+#workspace-issue-button{
+  background:#fff;
+  box-shadow:0 2px 10px rgba(0,28,73,.10);
+}
+#workspace-issue-button .nav-icon{color:var(--pa-logo-blue-deep, #0052b8)}
+#workspace-issue-panel :is(.field-input,.row-button){
+  border-color:var(--pa-line-strong, #bdd8f5);
+  background:#fff;
+  color:var(--pa-logo-navy, #001c49);
+}
+#workspace-issue-panel .button-primary{
+  background:var(--pa-logo-blue-aa, #0068e6)!important;
+  border-color:var(--pa-logo-blue-aa, #0068e6)!important;
+  box-shadow:0 6px 16px rgba(0,104,230,.16)!important;
+  color:#fff!important;
+}
+#workspace-issue-panel .button-primary:hover:not(:disabled){
+  background:var(--pa-logo-blue-deep, #0052b8)!important;
+  border-color:var(--pa-logo-blue-deep, #0052b8)!important;
+}
+#workspace-issue-panel input[type="checkbox"]{accent-color:var(--pa-logo-blue-aa, #0068e6)}
+#workspace-issue-panel :is(button,select,textarea,input):focus-visible,
+#workspace-issue-button:focus-visible{
+  outline:2px solid var(--pa-logo-blue-aa, #0068e6);
+  outline-offset:2px;
+}
+
 #app-shell #notifications-button{
   position:relative;
   justify-content:center;

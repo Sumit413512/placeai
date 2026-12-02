@@ -499,7 +499,7 @@ def root(request: Request):
     if "/static/access-portal.js" not in html:
         html = html.replace("</head>", f"{assets}</head>", 1)
     if "/static/privacy-preferences.js" not in html:
-        html = html.replace("</head>", '<link rel="stylesheet" href="/static/privacy-preferences.css"><script src="/static/privacy-preferences.js" defer></script></head>', 1)
+        html = html.replace("</head>", '<link rel="stylesheet" href="/static/privacy-preferences.css?v=20261202-blue-surfaces"><script src="/static/privacy-preferences.js" defer></script></head>', 1)
     headers = {"X-Robots-Tag": "noindex, follow"} if request.url.path != "/" else None
     return HTMLResponse(html, headers=headers)
 
