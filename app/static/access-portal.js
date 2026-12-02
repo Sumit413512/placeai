@@ -216,8 +216,14 @@
     const view = $('#login-view');
     if (!view) return;
     const role = roles[loginRole];
-    view.innerHTML = `<h2 id="auth-title">Welcome back</h2><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><label>Password<div class="password-wrap"><input type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password>Show</button></div></label><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
+    view.innerHTML = `<h2 id="auth-title">Welcome back</h2><div class="access-register-callout"><div><strong>New to PlaceAI?</strong><span>Create an account or request approved workspace access.</span></div><button type="button" class="button button-secondary" data-register-link>Register now</button></div>${roleCards(loginRole, 'login')}<div id="role-login-error" class="access-form-error" role="alert"></div><div class="access-login-methods"></div><div class="access-method-divider">or continue with email</div><form id="role-login-form" class="form-stack"><input type="hidden" name="role" value="${loginRole}"><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@organization.com"></label><div><label for="role-login-password">Password</label><div class="password-wrap"><input id="role-login-password" type="password" name="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password"><button type="button" data-access-toggle-password aria-controls="role-login-password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></div></div><div class="form-row-between"><span></span><button type="button" class="text-button" data-action="forgot-password">Forgot password?</button></div><button class="button button-primary button-full" type="submit">Continue to ${role.label}</button></form>`;
     if (!$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
+  }
+
+  function setPasswordVisibility(input, button, visible) {
+    input.type = visible ? 'text' : 'password';
+    button.toggleAttribute('data-password-visible', visible);
+    button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
   }
 
   function updateLoginRole(roleKey) {
@@ -226,7 +232,11 @@
     if (!role || !view) return;
     if (loginRole !== roleKey) {
       const password = view.querySelector('input[name="password"]');
-      if (password) password.value = '';
+      const toggle = view.querySelector('[data-access-toggle-password]');
+      if (password && toggle) {
+        password.value = '';
+        setPasswordVisibility(password, toggle, false);
+      }
       $('#role-login-error', view).textContent = '';
     }
     loginRole = roleKey;
@@ -544,10 +554,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const input = togglePassword.parentElement?.querySelector('input');
-      if (input) {
-        input.type = input.type === 'password' ? 'text' : 'password';
-        togglePassword.textContent = input.type === 'password' ? 'Show' : 'Hide';
-      }
+      if (input) setPasswordVisibility(input, togglePassword, input.type === 'password');
     }
   }, true);
 
