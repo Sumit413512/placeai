@@ -31,7 +31,7 @@ def test_labs_learning_to_project(browser, local_server):
     form.locator("[name=password]").fill(password)
     form.locator("button[type=submit]").click()
     page.get_by_role("dialog", name="Add an extra layer of protection", exact=True).get_by_role("button",name="Skip for now").click()
-    page.wait_for_function("document.documentElement.dataset.placeaiWorkspaceReady === 'true'")
+    expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     # A newly registered student's guide can be dismissed via its own controls.
     page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-title]")).to_have_text("Variables and expressions")
@@ -69,7 +69,7 @@ def test_labs_learning_to_project(browser, local_server):
     page.set_viewport_size({"width":390,"height":844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.reload()
-    page.wait_for_function("document.documentElement.dataset.placeaiWorkspaceReady === 'true'")
+    expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed")
