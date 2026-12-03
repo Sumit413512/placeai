@@ -9,6 +9,7 @@ def test_study_calendar_accessible_and_banners_mirrored():
     assert "Your study rhythm" not in study and "study-welcome" not in study
     assert "calendarMarkup()" in study and "aria-pressed" in study
     assert "data-study-day" in study and "study-selected-date" in study
+    assert "timeZone:detail.timezone" in study
     assert "study-todo" in study and "study-placeai-activity" in study
     assert "study-metrics" not in study and "study-targets" not in study
     learn=read("app/static/learning-hub.js")
