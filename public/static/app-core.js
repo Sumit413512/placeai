@@ -742,7 +742,7 @@
       status.textContent = '';
       editor.innerHTML = `<form class="form-stack ats-draft">
         <label>Resume draft<textarea name="text" rows="12" maxlength="50000" required></textarea></label>
-        <p>${draft.prioritized ? 'PlaceAI moved relevant skills you already listed to the front of your skills list.' : 'This draft starts with the text extracted from your resume.'} Use the suggestions above to edit it. The export uses a single-column layout and keeps your original PDF available.</p>
+        <p>${draft.prioritized ? 'PlaceAI moved relevant skills you already listed to the front of your skills list.' : 'This draft starts with the text extracted from your resume.'} Use the suggestions above to edit it. The revised PDF uses a single column, clear section headings and readable type.</p>
         <label class="ats-confirm"><input type="checkbox" required> I checked that the draft reflects my actual experience.</label>
         <div class="row-actions"><button class="button button-primary" type="submit">Check the revised PDF</button><button class="button button-secondary" type="button" data-ats-download hidden>Download revised PDF</button></div>
         <p role="status"></p><div data-ats-draft-gaps></div>
@@ -766,7 +766,9 @@
           if (!form.isConnected || form.elements.text.value !== submittedText || !form.querySelector('[type="checkbox"]').checked) return;
           output.textContent = `Original ${result.original_score}/100 · Revised PDF ${result.draft_score}/100`;
           const missing = result.requirements.filter(item => item.credit < 1);
-          gaps.innerHTML = missing.length ? `<p>Still needs evidence: ${missing.map(item => esc(item.label)).join(', ')}.</p>` : '';
+          const pages = Number(result.pages);
+          const verified = pages > 0 ? `<p>Text verified from the exported PDF · ${pages} ${pages === 1 ? 'page' : 'pages'}</p>` : '';
+          gaps.innerHTML = verified + (missing.length ? `<p>Still needs evidence: ${missing.map(item => esc(item.label)).join(', ')}.</p>` : '');
           download.onclick = () => downloadResumeDraft(result.pdf);
           download.hidden = false;
         } catch (error) { output.textContent = error.message; }

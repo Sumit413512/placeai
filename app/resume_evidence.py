@@ -12,6 +12,7 @@ from pypdf import PdfReader
 from app.study_models import NotebookProgress
 
 VERSION = 'placeai-evidence-1'
+RESUME_LAYOUT_CREATOR = 'PlaceAI Resume Layout 1'
 PRESETS = {
     'Data engineer': ['Python', 'SQL', 'ETL', 'Data modelling', 'Git', 'Cloud'],
     'Software engineer': ['Programming', 'Data structures', 'SQL', 'Git', 'Testing', 'APIs'],
@@ -56,15 +57,40 @@ def contains(text, term):
     return bool(re.search(r'(?<![\w+#])' + re.escape(term) + r'(?![\w+#])', text, re.I))
 
 
+def _formatted_page_lines(page):
+    # Capture visible PDF text between the layout's block markers. Compare
+    # against ordinary extraction to discard malformed or incomplete marks.
+    blocks, current = [], None
+
+    def operand(operator, args, *_):
+        nonlocal current
+        if operator == b'BMC' and args == ['/PlaceAIResumeLine']:
+            current = []
+        elif operator == b'EMC' and current is not None:
+            blocks.append(normalize(' '.join(current)))
+            current = None
+
+    def text_fragment(text, *_):
+        if current is not None:
+            current.append(text)
+
+    flat = page.extract_text(visitor_operand_before=operand, visitor_text=text_fragment) or ''
+    if blocks and ' '.join(blocks).split() == flat.split():
+        return blocks
+    return flat.splitlines()
+
+
 def extract_lines(raw):
     try:
         reader = PdfReader(io.BytesIO(raw), strict=False)
         if reader.is_encrypted or not 1 <= len(reader.pages) <= 30:
             raise ValueError()
+        formatted = reader.metadata is not None and reader.metadata.creator == RESUME_LAYOUT_CREATOR
         rows = []
         total = 0
         for page_number, page in enumerate(reader.pages, 1):
-            for line_number, value in enumerate((page.extract_text() or '').splitlines(), 1):
+            lines = _formatted_page_lines(page) if formatted else (page.extract_text() or '').splitlines()
+            for line_number, value in enumerate(lines, 1):
                 text = normalize(value)
                 if not text:
                     continue
