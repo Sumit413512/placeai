@@ -70,6 +70,8 @@ async def lifespan(_: FastAPI):
     else:
         if settings.auto_create_schema:
             Base.metadata.create_all(bind=engine)
+            from app.preview_student import seed_preview_student
+            seed_preview_student(settings, engine)
         if not settings.uses_database_file_storage:
             settings.upload_dir.mkdir(parents=True, exist_ok=True)
     if settings.is_production and not transactional_email_configured(settings):
@@ -608,6 +610,10 @@ def health_check():
         payload["release_sha"] = release_sha
     if not settings.is_production:
         payload["database_target"] = safe_database_target(settings.database_url)
+        from app.preview_student import preview_student_ready
+        demo_ready = preview_student_ready(settings, engine)
+        if demo_ready is not None:
+            payload["preview_student_ready"] = demo_ready
     if database_error:
         payload["database_error"] = database_error
     if database != "ok":
