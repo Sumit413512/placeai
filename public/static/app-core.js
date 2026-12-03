@@ -62,6 +62,7 @@
   navIcons.roadmap = navIcons.readiness;
   navIcons['learning-hub'] = navIcons.documents;
   navIcons['study-tracker'] = navIcons.roadmap;
+  navIcons['coding-lab'] = navIcons.documents;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
   navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
@@ -310,6 +311,9 @@
       const allowed = new Set(['dashboard','opportunities','verified-jobs','applications','interviews','offers','readiness','roadmap','learning-hub','study-tracker','mock-interview','resume','documents','assistant','notifications','incidents','approvals','profile']);
       items = items.filter(([,id]) => allowed.has(id));
       items = [...items, ['Account','billing','Plan & billing']];
+    }
+    if (state.me.role === 'student' && state.codingLabEnabled) {
+      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab']] : [item]);
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -609,6 +613,10 @@
     $('#workspace-name').hidden = true;
     if (state.me.role === 'student') {
       try { state.studentAccess = await api('/billing/status'); } catch { state.studentAccess = null; }
+    }
+    state.codingLabEnabled = false;
+    if (state.me.role === 'student' && location.hostname.endsWith('.vercel.app')) {
+      try { state.codingLabEnabled = (await api('/coding-lab/status')).enabled === true; } catch { /* existing workspace remains available */ }
     }
     mountNav();
     await updateNotificationBadge();
@@ -950,7 +958,79 @@
     root.onclick=async e=>{const b=e.target.closest('[data-vault-withdraw],[data-vault-page]');if(!b)return;b.disabled=true;try{if(b.dataset.vaultPage){await renderAcademicVault(true,{...filters,offset:b.dataset.vaultPage});return;}await api(`/enterprise/documents/${b.dataset.vaultWithdraw}/submission`,{method:'DELETE'});toast('Submission withdrawn');await renderAcademicVault(false);}catch(err){toast('Could not update',err.message);}finally{b.disabled=false;}};
   }
 
+
+  // Preview-only student view. No changes to existing learning content or routes.
+  async function renderCodingLab() {
+    setPage('Coding Lab','Interactive programming'); setContextAction();
+    const data = await api('/coding-lab/lessons');
+    if (state.view !== 'coding-lab') return;
+    const root = document.createElement('section');
+    root.className = 'panel';
+    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Preview · restricted Python</span></div>'+
+      '<p>Practice only: this preview does not save progress. Trace values are interpreter state, not physical memory.</p>'+
+      '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
+      '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
+      '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
+      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="example">Example</button><button type="button" class="button button-secondary" data-lab-action="debug">Break &amp; fix</button><button type="button" class="button button-secondary" data-lab-action="practice">Challenge</button></div>'+
+      '<label>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
+      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button></div>'+
+      '<p data-lab-status role="status" aria-live="polite"></p></section>'+
+      '<section class="panel"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button></div>'+
+      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q = selector => root.querySelector(selector);
+    const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
+    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false;
+    for (const item of data.lessons) selector.add(new Option(item.title,item.id));
+    function step() {
+      const current = trace[position];
+      q('[data-lab-action="prev"]').disabled = !current || position === 0;
+      q('[data-lab-action="next"]').disabled = !current || position >= trace.length - 1;
+      q('[data-lab-step]').textContent = current ? 'Step '+(position+1)+' of '+trace.length+' · line '+current.line+' · '+current.event : 'Run code to inspect the trace.';
+      q('[data-lab-line]').textContent = current ? executed.split('\n')[current.line-1] || '' : '';
+      q('[data-lab-vars]').textContent = current ? Object.keys({...current.before,...current.variables}).map(k=>k+': '+(current.before[k] ?? '—')+' → '+(current.variables[k] ?? '—')).join('\n') : '';
+      q('[data-lab-output]').textContent = current ? current.output.join('\n') : '';
+    }
+    function reset() {trace=[];position=0;executed='';q('[data-lab-final]').textContent='';step();}
+    function explain(){q('[data-lab-explanation]').textContent=lesson[q('[data-lab-language]').value];}
+    function load() {
+      lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
+      q('[data-lab-title]').textContent=lesson.title;
+      q('[data-lab-challenge]').textContent=lesson.challenge;
+      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset();
+    }
+    selector.onchange=load; q('[data-lab-language]').onchange=explain;
+    code.oninput=reset; load();
+    root.onclick=async event=>{
+      const button=event.target.closest('[data-lab-action]');
+      if(!button||busy)return;
+      const action=button.dataset.labAction;
+      if(action==='prev'||action==='next'){position+=action==='prev'?-1:1;step();return;}
+      if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
+      if(action==='hint'){status.textContent=lesson.hint;return;}
+      const submitted=code.value;
+      let body={source:submitted}, path='/coding-lab/run';
+      if(action==='predict'){
+        const input=q('[data-lab-prediction]');
+        if(input.value.trim()===''||!input.checkValidity()){status.textContent='Enter a whole-number prediction.';return;}
+        path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/predict';body={value:Number(input.value)};
+      }else if(action==='submit'){path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/submit';}
+      busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent='Checking…';
+      if(action!=='predict')reset();
+      try{
+        const result=await api(path,{method:'POST',body:JSON.stringify(body)});
+        if(!root.isConnected||state.view!=='coding-lab')return;
+        if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
+        trace=result.trace;executed=submitted;position=0;step();
+        q('[data-lab-final]').textContent=result.output.join('\n')||'(no output)';
+        status.textContent=result.feedback||'Execution completed.';
+      }catch(error){if(root.isConnected)status.textContent=error.message||'Unable to run. Try again.';}
+      finally{busy=false;button.disabled=false;selector.disabled=false;code.disabled=false;}
+    };
+  }
+
   async function renderStudent(view) {
+    if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {
       await plugin({ api, state, esc, toast, setPage, setContextAction, pageHead, emptyState, fmtDate, navigate });
