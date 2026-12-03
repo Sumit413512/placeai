@@ -78,7 +78,7 @@
     if (detail.activities.length) {
       content = `<ul class="study-activity-list">${detail.activities.map(item => `<li><span class="study-activity-icon" data-kind="${e(item.kind)}" aria-hidden="true"></span>
         <div><strong>${e(item.title)}</strong>${item.detail ? `<span>${e(item.detail)}</span>` : ''}
-        ${item.captured_at ? `<time datetime="${e(item.captured_at)}">${e(new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(new Date(item.captured_at)))}</time>` : '<small>Daily aggregate</small>'}</div>
+        ${item.captured_at ? `<time datetime="${e(item.captured_at)}">${e(new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:detail.timezone}).format(new Date(item.captured_at)))}</time>` : '<small>Daily aggregate</small>'}</div>
         ${item.active_seconds ? `<b>${e(duration(item.active_seconds))}</b>` : ''}</li>`).join('')}</ul>`;
     } else if (!detail.activity_available) {
       content = `<p class="study-empty">${selectedDate > detail.today ? 'This is a future date. PlaceAI activity will appear after it happens.' : 'Activity tracking was not available for this date.'}</p>`;
