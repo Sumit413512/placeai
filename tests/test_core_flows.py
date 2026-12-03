@@ -571,6 +571,8 @@ def test_refresh_rotation_logout_revocation_and_password_reset_invalidation():
 
 
 def test_database_backed_file_storage_survives_without_local_disk():
+    from io import BytesIO
+    from reportlab.pdfgen.canvas import Canvas
     from app import storage
     from app.models import Resume, StoredFile
 
@@ -584,7 +586,11 @@ def test_database_backed_file_storage_survives_without_local_disk():
     previous_vercel = storage.settings.running_on_vercel
     try:
         storage.settings.running_on_vercel = True
-        pdf = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+        buffer = BytesIO()
+        document = Canvas(buffer)
+        document.drawString(48, 780, 'Student resume for database storage verification. Built a reporting tool for a class project.')
+        document.save()
+        pdf = buffer.getvalue()
         uploaded = client.post(
             "/students/resume", headers=auth(token),
             files={"file": ("resume.pdf", pdf, "application/pdf")},
