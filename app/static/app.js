@@ -63,6 +63,7 @@
   navIcons['learning-hub'] = navIcons.documents;
   navIcons['study-tracker'] = navIcons.roadmap;
   navIcons['coding-lab'] = navIcons.documents;
+  navIcons['builder-lab'] = navIcons.roadmap;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
   navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
@@ -313,7 +314,7 @@
       items = [...items, ['Account','billing','Plan & billing']];
     }
     if (state.me.role === 'student' && state.codingLabEnabled) {
-      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab']] : [item]);
+      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -615,8 +616,8 @@
       try { state.studentAccess = await api('/billing/status'); } catch { state.studentAccess = null; }
     }
     state.codingLabEnabled = false;
-    if (state.me.role === 'student' && location.hostname.endsWith('.vercel.app')) {
-      try { state.codingLabEnabled = (await api('/coding-lab/status')).enabled === true; } catch { /* existing workspace remains available */ }
+    if (state.me.role === 'student' && (location.hostname.endsWith('.vercel.app') || ['localhost','127.0.0.1'].includes(location.hostname))) {
+      try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
     }
     mountNav();
     await updateNotificationBadge();
@@ -962,12 +963,13 @@
   // Preview-only student view. No changes to existing learning content or routes.
   async function renderCodingLab() {
     setPage('Coding Lab','Interactive programming'); setContextAction();
-    const data = await api('/coding-lab/lessons');
+    const [data, progress] = await Promise.all([api('/coding-lab/lessons'), api('/coding-lab/progress')]);
     if (state.view !== 'coding-lab') return;
     const root = document.createElement('section');
     root.className = 'panel';
+    root.style.minWidth='0';
     root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Preview · restricted Python</span></div>'+
-      '<p>Practice only: this preview does not save progress. Trace values are interpreter state, not physical memory.</p>'+
+      '<p data-lab-storage></p><p data-lab-progress aria-live="polite"></p><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
       '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
       '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
@@ -981,7 +983,12 @@
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
     let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false;
+    let evidence = progress.concepts;
+    q('[data-lab-storage]').textContent = (state.labStorageMode==='temporary' ? 'Temporary preview storage; records may disappear. ' : '')+'Practice evidence only. Trace values are interpreter state, not physical memory.';
+    const back=q('[data-lab-return]');back.hidden=!state.builderProjectId;back.onclick=()=>navigate('builder-lab');
+    function showProgress(){const p=evidence[lesson.id];q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' challenges passed' : '';}
     for (const item of data.lessons) selector.add(new Option(item.title,item.id));
+    if(state.labLessonId&&data.lessons.some(l=>l.id===state.labLessonId)){selector.value=state.labLessonId;state.labLessonId=null;}
     function step() {
       const current = trace[position];
       q('[data-lab-action="prev"]').disabled = !current || position === 0;
@@ -997,7 +1004,7 @@
       lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
       q('[data-lab-title]').textContent=lesson.title;
       q('[data-lab-challenge]').textContent=lesson.challenge;
-      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset();
+      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset(); showProgress();
     }
     selector.onchange=load; q('[data-lab-language]').onchange=explain;
     code.oninput=reset; load();
@@ -1009,17 +1016,18 @@
       if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
       if(action==='hint'){status.textContent=lesson.hint;return;}
       const submitted=code.value;
-      let body={source:submitted}, path='/coding-lab/run';
+      let body={source:submitted,request_id:crypto.randomUUID()}, path='/coding-lab/run';
       if(action==='predict'){
         const input=q('[data-lab-prediction]');
         if(input.value.trim()===''||!input.checkValidity()){status.textContent='Enter a whole-number prediction.';return;}
-        path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/predict';body={value:Number(input.value)};
+        path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/predict';body={value:Number(input.value),request_id:crypto.randomUUID()};
       }else if(action==='submit'){path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/submit';}
       busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent='Checking…';
       if(action!=='predict')reset();
       try{
         const result=await api(path,{method:'POST',body:JSON.stringify(body)});
         if(!root.isConnected||state.view!=='coding-lab')return;
+        if(action==='predict'||action==='submit'){try{evidence=(await api('/coding-lab/progress')).concepts;showProgress();}catch{/* original assessment succeeded; refresh history on next visit */}}
         if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
         trace=result.trace;executed=submitted;position=0;step();
         q('[data-lab-final]').textContent=result.output.join('\n')||'(no output)';
@@ -1029,7 +1037,79 @@
     };
   }
 
+
+  // Preview project workspace. Student-owned tasks; no public sharing or fabricated collaborators.
+  async function renderBuilderLab() {
+    setPage('Builder Lab','Project workspace');setContextAction();
+    const data=await api('/builder-lab/projects');
+    const lessons=(await api('/coding-lab/lessons')).lessons;
+    if(state.view!=='builder-lab')return;
+    const root=document.createElement('section');root.className='panel';
+    root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
+      '<p role="note">Private project preview. Teams, reviews and pilots are not enabled. Do not enter confidential information in temporary preview storage.</p>'+
+      '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
+      '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q=s=>root.querySelector(s), list=q('[data-builder-list]'), detail=q('[data-builder-detail]'), status=q('[data-builder-status]');
+    let selected=null, busy=false;
+    function listProjects(items) {
+      list.replaceChildren();
+      for(const project of items){
+        const b=document.createElement('button');b.type='button';b.className='button button-secondary';b.textContent=project.title;
+        b.onclick=()=>work(()=>open(project.id));list.append(b);
+      }
+      if(!items.length)list.textContent='No projects yet.';
+    }
+    async function work(fn){
+      if(busy)return;busy=true;status.textContent='Working…';
+      try{await fn();if(root.isConnected)status.textContent='Done.';}
+      catch(e){if(root.isConnected)status.textContent=e.message||'Could not complete the request.';}
+      finally{busy=false;}
+    }
+    async function open(id){
+      const project=await api('/builder-lab/projects/'+encodeURIComponent(id));
+      if(!root.isConnected||state.view!=='builder-lab')return;
+      selected=id;state.builderProjectId=id;
+      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><h4>Tasks</h4><div data-task-list></div>'+
+        '<form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
+      q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
+      const form=q('[data-builder-task]');
+      for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
+      const taskList=q('[data-task-list]');
+      for(const task of project.tasks){
+        const item=document.createElement('div');item.className='activity-item';const label=document.createElement('label');
+        const check=document.createElement('input');check.type='checkbox';check.checked=task.completed;
+        label.append(check,document.createTextNode(' '+task.title));item.append(label);
+        check.onchange=()=>{const completed=check.checked;check.disabled=true;work(async()=>{
+          try{await api('/builder-lab/projects/'+encodeURIComponent(id)+'/tasks/'+encodeURIComponent(task.id),{method:'PATCH',body:JSON.stringify({completed})});await open(id);}
+          catch(e){check.checked=!completed;throw e;}finally{check.disabled=false;}
+        });};
+        if(task.concept_id){
+          const learn=document.createElement('button');learn.type='button';learn.className='button button-secondary';learn.textContent='Learn: '+task.concept_title;
+          learn.onclick=()=>{state.labLessonId=task.concept_id;state.builderProjectId=id;navigate('coding-lab');};item.append(learn);
+        }
+        taskList.append(item);
+      }
+      if(!project.tasks.length)taskList.textContent='No tasks yet. Add your first milestone or engineering task.';
+      let requestId=crypto.randomUUID();
+      form.oninput=()=>{requestId=crypto.randomUUID();};
+      form.onsubmit=e=>{e.preventDefault();work(async()=>{
+        await api('/builder-lab/projects/'+encodeURIComponent(selected)+'/tasks',{method:'POST',body:JSON.stringify({request_id:requestId,title:form.elements.title.value,concept_id:form.elements.concept.value||null})});
+        await open(selected);
+      });};
+    }
+    listProjects(data.items);
+    const create=q('[data-builder-create]');let createId=crypto.randomUUID();
+    create.oninput=()=>{createId=crypto.randomUUID();};
+    create.onsubmit=e=>{e.preventDefault();work(async()=>{
+      const project=await api('/builder-lab/projects',{method:'POST',body:JSON.stringify({request_id:createId,title:create.elements.title.value,problem:create.elements.problem.value})});
+      create.reset();createId=crypto.randomUUID();listProjects((await api('/builder-lab/projects')).items);await open(project.id);
+    });};
+    if(state.builderProjectId&&data.items.some(p=>p.id===state.builderProjectId))await open(state.builderProjectId);
+  }
+
   async function renderStudent(view) {
+    if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {

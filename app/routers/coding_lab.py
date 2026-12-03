@@ -1,5 +1,11 @@
 """Authenticated, preview-only Coding Lab foundation."""
 import os
+import hashlib
+from uuid import UUID, uuid4
+from sqlalchemy import func
+from app.lab_models import CodingEvidence
+from app.config import get_settings
+from app.study_service import lock_owner
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -13,7 +19,9 @@ router = APIRouter(prefix="/coding-lab", tags=["Coding Lab"])
 
 
 def enabled():
-    return os.getenv("VERCEL_ENV") == "preview" and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
+    if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        return os.getenv("VERCEL_ENV") == "preview" and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
+    return get_settings().environment in {"development", "test"} and os.getenv("PLACEAI_LABS_LOCAL_TEST") == "1"
 
 
 def require_preview():
@@ -24,16 +32,21 @@ def require_preview():
 class CodeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(min_length=1, max_length=1500)
+    request_id: UUID = Field(default_factory=uuid4)
 
 
 class Prediction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     value: int = Field(strict=True, ge=-1000000, le=1000000)
+    request_id: UUID = Field(default_factory=uuid4)
 
 
 @router.get("/status")
 def status(user: User = Depends(require_student)):
-    return {"enabled": enabled(), "persistence": False}
+    mode = "temporary" if get_settings().running_on_vercel else "local_test"
+    if get_settings().running_on_vercel and get_settings().database_url.startswith("postgresql"):
+        mode = "database"
+    return {"enabled": enabled(), "storage_mode": mode, "persistence": mode == "database"}
 
 
 @router.get("/lessons", dependencies=[Depends(require_preview)])
@@ -66,7 +79,9 @@ def predict(key: str, body: Prediction, request: Request, user: User = Depends(r
     lesson_key(key)
     limit(request, db, user)
     actual = lab.execute(lab.LESSONS[key]["example"])["output"][-1]
-    return {"correct": actual == body.value, "actual": actual}
+    result = {"correct": actual == body.value, "actual": actual}
+    save_evidence(db, user, key, "prediction", body.request_id, str(body.value), result["correct"])
+    return result
 
 
 @router.post("/lessons/{key}/submit", dependencies=[Depends(require_preview)])
@@ -74,6 +89,44 @@ def submit(key: str, body: CodeInput, request: Request, user: User = Depends(req
     lesson_key(key)
     limit(request, db, user)
     try:
-        return lab.assess(key, body.source)
+        result = lab.assess(key, body.source)
+        save_evidence(db, user, key, "challenge", body.request_id, body.source, result["passed"])
+        return result
     except lab.LabError as error:
         raise HTTPException(422, str(error)) from None
+
+
+
+def save_evidence(db, user, key, kind, request_id, payload, correct):
+    # No student source code is retained. This is practice evidence, not mastery.
+    lock_owner(db, user)
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    previous = db.query(CodingEvidence).filter_by(user_id=user.id, request_id=str(request_id)).first()
+    if previous:
+        if (previous.lesson_id, previous.kind, previous.payload_digest) != (key, kind, digest):
+            raise HTTPException(409, "This practice request belongs to a different attempt.")
+        return
+    if db.query(CodingEvidence).filter_by(user_id=user.id).count() >= 2000:
+        raise HTTPException(409, "Practice history limit reached.")
+    db.add(CodingEvidence(user_id=user.id, request_id=str(request_id), lesson_id=key,
+                          kind=kind, correct=correct, payload_digest=digest))
+    db.commit()
+
+
+@router.get("/progress", dependencies=[Depends(require_preview)])
+def progress(user: User = Depends(require_student), db: Session = Depends(get_db)):
+    rows = db.query(CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct,
+                    func.count(CodingEvidence.id)).filter_by(user_id=user.id).group_by(
+                    CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct).all()
+    result = {key: {"predictions": 0, "correct_predictions": 0, "challenges": 0,
+                    "passed_challenges": 0} for key in lab.LESSONS}
+    for key, kind, correct, count in rows:
+        if key not in result:
+            continue
+        if kind == "prediction":
+            result[key]["predictions"] += count
+            result[key]["correct_predictions"] += count if correct else 0
+        elif kind == "challenge":
+            result[key]["challenges"] += count
+            result[key]["passed_challenges"] += count if correct else 0
+    return {"concepts": result, "basis": "server-checked practice; not mastery"}
