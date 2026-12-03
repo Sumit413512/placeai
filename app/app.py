@@ -240,7 +240,7 @@ async def security_headers(request: Request, call_next):
         if "no-store" not in response.headers.get("Cache-Control", "").lower():
             response.headers["Cache-Control"] = "private, no-store"
         response.headers["Pragma"] = "no-cache"
-    if path.startswith("/learning-hub"):
+    if path.startswith(("/learning-hub", "/coding-lab", "/builder-lab")):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if path == "/health" or path.startswith("/auth/") or path in {
@@ -545,7 +545,7 @@ def ads_txt() -> Response:
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots(request: Request) -> Response:
-    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/mock-interview", "/learning-hub")
+    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/mock-interview", "/learning-hub", "/coding-lab", "/builder-lab")
     body = "User-agent: *\nAllow: /\n" + "".join(f"Disallow: {path}\n" for path in private_paths)
     body += f"Sitemap: {_public_base(request)}/sitemap.xml\n"
     return Response(content=body, media_type="text/plain")

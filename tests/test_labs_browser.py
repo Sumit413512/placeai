@@ -21,7 +21,7 @@ def test_labs_learning_to_project(browser, local_server):
         "email": email, "username": "lab-"+uuid4().hex[:12], "password": password})
     assert result.status == 201, result.text()
     with sqlite3.connect(local_server) as db:
-        db.execute("UPDATE users SET email_verified=1 WHERE id=?", (result.json()["id"],))
+        db.execute("UPDATE users SET email_verified=1, workspace_guide_pending=0 WHERE id=?", (result.json()["id"],))
         db.commit()
     page = context.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
@@ -33,7 +33,7 @@ def test_labs_learning_to_project(browser, local_server):
     page.get_by_role("dialog", name="Add an extra layer of protection", exact=True).get_by_role("button",name="Skip for now").click()
     page.wait_for_function("document.documentElement.dataset.placeaiWorkspaceReady === 'true'")
     # A newly registered student's guide can be dismissed via its own controls.
-    page.locator('#app-nav [data-view="coding-lab"]').click(force=True)
+    page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-title]")).to_have_text("Variables and expressions")
     page.locator("[data-lab-prediction]").fill("15")
     page.locator('[data-lab-action="predict"]').click()
@@ -46,7 +46,11 @@ def test_labs_learning_to_project(browser, local_server):
     page.locator("[data-lab-code]").fill("price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)")
     page.locator('[data-lab-action="submit"]').click()
     expect(page.locator("[data-lab-status]")).to_contain_text("passed")
-    page.locator('#app-nav [data-view="builder-lab"]').click(force=True)
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.set_viewport_size({"width":1440,"height":1000})
+    page.locator('#app-nav [data-view="builder-lab"]').click()
     create=page.locator("[data-builder-create]")
     create.locator('[name="title"]').fill("Campus expense tracker")
     create.locator('[name="problem"]').fill("Track total spending for a campus activity.")
@@ -67,6 +71,6 @@ def test_labs_learning_to_project(browser, local_server):
     page.reload()
     page.wait_for_function("document.documentElement.dataset.placeaiWorkspaceReady === 'true'")
     page.set_viewport_size({"width":1440,"height":1000})
-    page.locator('#app-nav [data-view="coding-lab"]').click(force=True)
+    page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed")
     context.close()

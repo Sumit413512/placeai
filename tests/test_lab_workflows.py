@@ -85,3 +85,27 @@ def test_builder_project_task_and_owner_isolation(lab):
     assert c.patch(update_path, headers=h, json={"completed":"true"}).status_code == 422
     assert c.patch(update_path, headers=h, json={"completed":True}).json()["completed"]
     assert c.get(path, headers=h).json()["tasks"][0]["completed"]
+
+
+def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
+    settings = SimpleNamespace(is_production=True, database_url="postgresql+psycopg://unused")
+    monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.delenv("PLACEAI_LABS_ENABLED", raising=False)
+    assert not coding_lab.enabled()
+    monkeypatch.setenv("PLACEAI_LABS_ENABLED", "1")
+    assert coding_lab.enabled()
+    settings.database_url = "sqlite://"
+    assert not coding_lab.enabled()
+    settings.database_url = "postgresql+psycopg://unused"
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    assert not coding_lab.enabled()
+
+
+def test_unready_production_schema_is_fail_closed(lab, monkeypatch):
+    monkeypatch.setattr(coding_lab, "storage_ready", lambda db: False)
+    status = lab.client.get("/coding-lab/status", headers=lab.owner)
+    assert status.status_code == 200 and not status.json()["enabled"]
+    assert not status.json()["persistence"]
+    assert lab.client.get("/coding-lab/lessons", headers=lab.owner).status_code == 503
+    assert lab.client.get("/builder-lab/projects", headers=lab.owner).status_code == 503

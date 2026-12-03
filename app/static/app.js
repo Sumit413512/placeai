@@ -616,7 +616,10 @@
       try { state.studentAccess = await api('/billing/status'); } catch { state.studentAccess = null; }
     }
     state.codingLabEnabled = false;
-    if (state.me.role === 'student' && (location.hostname.endsWith('.vercel.app') || ['localhost','127.0.0.1'].includes(location.hostname))) {
+    state.labStorageMode = null;
+    state.labLessonId = null;
+    state.builderProjectId = null;
+    if (state.me.role === 'student') {
       try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
     }
     mountNav();
@@ -968,7 +971,7 @@
     const root = document.createElement('section');
     root.className = 'panel';
     root.style.minWidth='0';
-    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Preview · restricted Python</span></div>'+
+    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · restricted Python</span></div>'+
       '<p data-lab-storage></p><p data-lab-progress aria-live="polite"></p><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
       '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
       '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
@@ -1046,11 +1049,12 @@
     if(state.view!=='builder-lab')return;
     const root=document.createElement('section');root.className='panel';
     root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
-      '<p role="note">Private project preview. Teams, reviews and pilots are not enabled. Do not enter confidential information in temporary preview storage.</p>'+
+      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p>'+
       '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
       '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q=s=>root.querySelector(s), list=q('[data-builder-list]'), detail=q('[data-builder-detail]'), status=q('[data-builder-status]');
+    q('[data-builder-storage]').textContent=state.labStorageMode==='temporary'?'Temporary preview storage; projects may disappear.':'';
     let selected=null, busy=false;
     function listProjects(items) {
       list.replaceChildren();
@@ -1080,7 +1084,7 @@
         const item=document.createElement('div');item.className='activity-item';const label=document.createElement('label');
         const check=document.createElement('input');check.type='checkbox';check.checked=task.completed;
         label.append(check,document.createTextNode(' '+task.title));item.append(label);
-        check.onchange=()=>{const completed=check.checked;check.disabled=true;work(async()=>{
+        check.onchange=()=>{const completed=check.checked;if(busy){check.checked=!completed;return;}check.disabled=true;work(async()=>{
           try{await api('/builder-lab/projects/'+encodeURIComponent(id)+'/tasks/'+encodeURIComponent(task.id),{method:'PATCH',body:JSON.stringify({completed})});await open(id);}
           catch(e){check.checked=!completed;throw e;}finally{check.disabled=false;}
         });};

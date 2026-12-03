@@ -1,9 +1,10 @@
-"""Authenticated, preview-only Coding Lab foundation."""
+"""Authenticated Coding Lab foundation with fail-closed production rollout."""
 import os
 import hashlib
 from uuid import UUID, uuid4
-from sqlalchemy import func
-from app.lab_models import CodingEvidence
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+from app.lab_models import CodingEvidence, BuilderProject, BuilderTask
 from app.config import get_settings
 from app.study_service import lock_owner
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,14 +20,37 @@ router = APIRouter(prefix="/coding-lab", tags=["Coding Lab"])
 
 
 def enabled():
+    settings = get_settings()
+    if settings.is_production or os.getenv("VERCEL_ENV") == "production":
+        return (settings.is_production and os.getenv("PLACEAI_LABS_ENABLED") == "1"
+                and os.getenv("VERCEL_ENV") in {None, "production"}
+                and settings.database_url.startswith("postgresql"))
     if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
         return os.getenv("VERCEL_ENV") == "preview" and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
-    return get_settings().environment in {"development", "test"} and os.getenv("PLACEAI_LABS_LOCAL_TEST") == "1"
+    return settings.environment in {"development", "test"} and os.getenv("PLACEAI_LABS_LOCAL_TEST") == "1"
 
 
-def require_preview():
+def storage_ready(db):
+    # No schema changes or credentials at request time. In production, require
+    # actual PostgreSQL and readable columns on all three migrated tables.
+    if not get_settings().is_production:
+        return True
+    try:
+        if db.get_bind().dialect.name != "postgresql":
+            return False
+        for model in (CodingEvidence, BuilderProject, BuilderTask):
+            db.execute(select(model).limit(0))
+        return True
+    except SQLAlchemyError:
+        db.rollback()
+        return False
+
+
+def require_labs(user: User = Depends(require_student), db: Session = Depends(get_db)):
     if not enabled():
-        raise HTTPException(404, "Coding Lab is not enabled.")
+        raise HTTPException(404, "Learning labs are not enabled.")
+    if not storage_ready(db):
+        raise HTTPException(503, "Learning labs are temporarily unavailable.")
 
 
 class CodeInput(BaseModel):
@@ -42,14 +66,16 @@ class Prediction(BaseModel):
 
 
 @router.get("/status")
-def status(user: User = Depends(require_student)):
-    mode = "temporary" if get_settings().running_on_vercel else "local_test"
-    if get_settings().running_on_vercel and get_settings().database_url.startswith("postgresql"):
-        mode = "database"
-    return {"enabled": enabled(), "storage_mode": mode, "persistence": mode == "database"}
+def status(user: User = Depends(require_student), db: Session = Depends(get_db)):
+    available = enabled() and storage_ready(db)
+    if get_settings().is_production or get_settings().database_url.startswith("postgresql"):
+        mode = "database" if available else "unavailable"
+    else:
+        mode = "temporary" if get_settings().running_on_vercel else "local_test"
+    return {"enabled": available, "storage_mode": mode, "persistence": available and mode == "database"}
 
 
-@router.get("/lessons", dependencies=[Depends(require_preview)])
+@router.get("/lessons", dependencies=[Depends(require_labs)])
 def lessons(user: User = Depends(require_student)):
     return {"lessons": [lab.public_lesson(key) for key in lab.LESSONS]}
 
@@ -65,7 +91,7 @@ def lesson_key(key):
     return key
 
 
-@router.post("/run", dependencies=[Depends(require_preview)])
+@router.post("/run", dependencies=[Depends(require_labs)])
 def run(body: CodeInput, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
     limit(request, db, user)
     try:
@@ -74,7 +100,7 @@ def run(body: CodeInput, request: Request, user: User = Depends(require_student)
         raise HTTPException(422, str(error)) from None
 
 
-@router.post("/lessons/{key}/predict", dependencies=[Depends(require_preview)])
+@router.post("/lessons/{key}/predict", dependencies=[Depends(require_labs)])
 def predict(key: str, body: Prediction, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
     lesson_key(key)
     limit(request, db, user)
@@ -84,7 +110,7 @@ def predict(key: str, body: Prediction, request: Request, user: User = Depends(r
     return result
 
 
-@router.post("/lessons/{key}/submit", dependencies=[Depends(require_preview)])
+@router.post("/lessons/{key}/submit", dependencies=[Depends(require_labs)])
 def submit(key: str, body: CodeInput, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
     lesson_key(key)
     limit(request, db, user)
@@ -113,7 +139,7 @@ def save_evidence(db, user, key, kind, request_id, payload, correct):
     db.commit()
 
 
-@router.get("/progress", dependencies=[Depends(require_preview)])
+@router.get("/progress", dependencies=[Depends(require_labs)])
 def progress(user: User = Depends(require_student), db: Session = Depends(get_db)):
     rows = db.query(CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct,
                     func.count(CodingEvidence.id)).filter_by(user_id=user.id).group_by(

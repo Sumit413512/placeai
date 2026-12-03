@@ -1,4 +1,4 @@
-"""Preview-only private project/task vertical slice, not a team or pilot system."""
+"""Feature-gated private project/task vertical slice, not a team or pilot system."""
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -7,11 +7,11 @@ from app.database import get_db
 from app.dependencies import require_student
 from app.models import User
 from app.lab_models import BuilderProject, BuilderTask
-from app.routers.coding_lab import require_preview, lesson_key, limit
+from app.routers.coding_lab import require_labs, lesson_key, limit
 from app.study_service import lock_owner
 from app.coding_lab_engine import public_lesson
 
-router = APIRouter(prefix="/builder-lab", tags=["Builder Lab"], dependencies=[Depends(require_preview)])
+router = APIRouter(prefix="/builder-lab", tags=["Builder Lab"], dependencies=[Depends(require_labs)])
 
 
 class Input(BaseModel):
