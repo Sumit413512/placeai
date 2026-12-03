@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import uuid
 import json
 import re
@@ -27,9 +29,9 @@ from app.placement_access import (
 from app.schemas import ApplicationCreate, ApplicationOut, JobOut, PlacementDriveOut, ResumeOut, StudentProfileCreate, StudentProfileOut
 from app.services import application_out, create_notification, drive_out, evaluate_drive_eligibility, evaluate_placement_policies, job_out, student_out
 from app.student_entitlements import require_student_premium_access
-from app.storage import delete_file, file_download_response, save_file, safe_upload_filename, validate_upload_signature
+from app.storage import DB_PREFIX, delete_file, file_download_response, save_file, safe_upload_filename, validate_upload_signature
 from app.storage import read_file_bytes
-from app import resume_evidence
+from app import resume_ats, resume_evidence
 from app.rate_limit import enforce_rate_limit
 from app.ai_rate_limit import student_ai_guard
 
@@ -110,31 +112,51 @@ def update_my_profile(data: StudentProfileCreate, current_user: User = Depends(r
     return student_out(profile)
 
 
+RESUME_LIMIT_BYTES = min(settings.max_resume_mb, 4) * 1024 * 1024
+
+
+def lock_resume_profile(user: User, db: Session) -> StudentProfile:
+    profile = get_or_create_profile(user, db)
+    return db.query(StudentProfile).filter_by(id=profile.id).populate_existing().with_for_update().one()
+
+
 @router.post("/resume", response_model=ResumeOut, status_code=status.HTTP_201_CREATED)
-async def upload_resume(file: UploadFile = File(...), current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+def upload_resume(request: Request, file: UploadFile = File(...),
+                  current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
     filename = safe_upload_filename(file.filename, "resume.pdf")
     if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are accepted")
-    data = await file.read(settings.max_resume_mb * 1024 * 1024 + 1)
-    if len(data) > settings.max_resume_mb * 1024 * 1024:
-        raise HTTPException(status_code=413, detail=f"Resume must be {settings.max_resume_mb} MB or smaller")
+        raise HTTPException(400, 'Choose a PDF resume.')
+    filename = filename[:-4][:251] + '.pdf'
+    data = file.file.read(RESUME_LIMIT_BYTES + 1)
+    if len(data) > RESUME_LIMIT_BYTES:
+        raise HTTPException(413, f"Choose a PDF no larger than {RESUME_LIMIT_BYTES // (1024 * 1024)} MB.")
     validate_upload_signature(data, ".pdf")
+    enforce_rate_limit(db, request, scope='resume:upload', identifier=current_user.id,
+                       limit=20, window_seconds=600, include_client_address=False)
+    resume_evidence.extract_lines(data)
 
-    profile = get_or_create_profile(current_user, db)
-    existing = db.query(Resume).filter(Resume.student_id == profile.id).first()
-    if existing:
-        delete_file(db, existing.filepath)
-        db.delete(existing)
-        db.flush()
-
-    stored_name = f"{profile.id}_{uuid.uuid4().hex[:12]}.pdf"
-    filepath = settings.upload_dir / stored_name
-    reference = save_file(
-        db, category="resume", original_filename=filename, mime_type="application/pdf", data=data, local_path=filepath
-    )
-    resume = Resume(student_id=profile.id, original_filename=filename, filepath=reference, is_parsed=False)
-    db.add(resume)
-    db.commit()
+    profile = lock_resume_profile(current_user, db)
+    existing = db.query(Resume).filter_by(student_id=profile.id).first()
+    previous = existing.filepath if existing else None
+    path = settings.upload_dir / f"{profile.id}_{uuid.uuid4().hex}.pdf"
+    try:
+        reference = save_file(db, category="resume", original_filename=filename,
+                              mime_type="application/pdf", data=data, local_path=path)
+        if existing:
+            # A new version gets a new identity, so legacy processing cannot update it.
+            db.delete(existing)
+            db.flush()
+        resume = Resume(student_id=profile.id, original_filename=filename, filepath=reference, is_parsed=False)
+        db.add(resume)
+        if previous and previous.startswith(DB_PREFIX):
+            delete_file(db, previous)
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_file(db, str(path))
+        raise
+    if previous and not previous.startswith(DB_PREFIX):
+        delete_file(db, previous)
     db.refresh(resume)
     return resume
 
@@ -170,16 +192,15 @@ class RoleTarget(BaseModel):
 
 
 @router.get('/resume/evidence')
-def resume_review(current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+def resume_review(include_preparation: bool = True, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
     profile = get_or_create_profile(current_user, db)
     return {'review': resume_evidence.saved_review(profile), 'alignment': resume_evidence.alignment(profile),
             'target': resume_evidence.target_config(profile), 'presets': resume_evidence.PRESETS,
-            'preparation': resume_evidence.preparation_context(profile, current_user, db)}
+            'preparation': resume_evidence.preparation_context(profile, current_user, db) if include_preparation else None,
+            'upload_limit_bytes': RESUME_LIMIT_BYTES}
 
 
-@router.put('/resume/target')
-def save_resume_target(data: RoleTarget, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
-    profile = get_or_create_profile(current_user, db)
+def apply_resume_target(profile: StudentProfile, data: RoleTarget) -> None:
     rows = []
     seen = set()
     for item in data.requirements:
@@ -188,30 +209,94 @@ def save_resume_target(data: RoleTarget, current_user: User = Depends(require_st
             raise HTTPException(422, 'Use a unique, non-empty requirement on each row.')
         seen.add(label.lower())
         rows.append({'label': label, 'priority': item.priority})
-    profile.target_role = resume_evidence.normalize(data.role)
-    if len(profile.target_role) < 2:
+    role = resume_evidence.normalize(data.role)
+    if len(role) < 2:
         raise HTTPException(422, 'Enter a target role.')
+    profile.target_role = role
     profile.role_requirements_json = json.dumps(rows)
+
+
+@router.put('/resume/target')
+def save_resume_target(data: RoleTarget, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+    profile = lock_resume_profile(current_user, db)
+    apply_resume_target(profile, data)
     db.commit()
     return {'target': resume_evidence.target_config(profile), 'review_required': True}
 
 
 @router.post('/resume/evidence')
-def run_resume_review(request: Request, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+def run_resume_review(request: Request, data: RoleTarget | None = None, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
     enforce_rate_limit(db, request, scope='resume:local-review', identifier=current_user.id,
                        limit=12, window_seconds=600, block_seconds=600, include_client_address=False)
-    profile = get_or_create_profile(current_user, db)
-    # Serialize against replacements to avoid publishing a review for an old file.
-    resume = db.query(Resume).filter(Resume.student_id == profile.id).with_for_update().first()
+    profile = lock_resume_profile(current_user, db)
+    resume = profile.resume
     if not resume:
         raise HTTPException(404, 'Upload a resume first.')
     raw = read_file_bytes(db, resume.filepath)
     if not raw:
         raise HTTPException(404, 'Resume file not found.')
+    if data is not None:
+        apply_resume_target(profile, data)
     result = resume_evidence.analyze(raw, profile)
     resume.evidence_review_json = json.dumps(result)
     db.commit()
     return result
+
+
+class JobDescription(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    description: str = Field(min_length=20, max_length=12_000)
+
+
+@router.post('/resume/requirements')
+def suggest_resume_requirements(data: JobDescription, student: User = Depends(require_student_premium_access)):
+    return {'requirements': resume_ats.requirements_from_posting(data.description)}
+
+
+class ResumeDraft(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    content_hash: str = Field(pattern=r'^[a-f0-9]{64}$')
+    target_hash: str = Field(pattern=r'^[a-f0-9]{64}$')
+    text: str = Field(min_length=1, max_length=resume_ats.MAX_DRAFT_CHARS)
+    confirmed: Literal[True]
+
+
+def reviewed_resume_source(db: Session, profile: StudentProfile) -> tuple[dict, bytes]:
+    review = resume_evidence.saved_review(profile)
+    if (not review or review['target_hash'] != resume_evidence.target_hash(profile)
+            or review.get('role_score') is None):
+        raise HTTPException(409, 'Check your current resume against a target role first.')
+    raw = read_file_bytes(db, profile.resume.filepath)
+    if not raw:
+        raise HTTPException(404, 'Resume file not found. Upload it again.')
+    if hashlib.sha256(raw).hexdigest() != review['content_hash']:
+        raise HTTPException(409, 'Your uploaded resume changed. Check it again.')
+    return review, raw
+
+
+@router.get('/resume/draft')
+def start_resume_draft(current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+    profile = lock_resume_profile(current_user, db)
+    review, raw = reviewed_resume_source(db, profile)
+    draft, prioritized = resume_ats.starter_text(raw, review['requirements'])
+    return {'text': draft, 'prioritized': prioritized,
+            'content_hash': review['content_hash'], 'target_hash': review['target_hash']}
+
+
+@router.post('/resume/draft')
+def check_resume_draft(data: ResumeDraft, request: Request,
+                       current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
+    enforce_rate_limit(db, request, scope='resume:draft', identifier=current_user.id,
+                       limit=12, window_seconds=600, include_client_address=False)
+    profile = lock_resume_profile(current_user, db)
+    review, _ = reviewed_resume_source(db, profile)
+    if data.content_hash != review['content_hash'] or data.target_hash != review['target_hash']:
+        raise HTTPException(409, 'Your resume or target changed. Start a new draft.')
+    raw = resume_ats.build_pdf(data.text)
+    revised = resume_evidence.analyze(raw, profile)
+    return {'original_score': review['role_score'], 'draft_score': revised['role_score'],
+            'requirements': revised['requirements'],
+            'pdf': base64.b64encode(raw).decode('ascii')}
 
 
 class ResumeCoachingFinding(BaseModel):

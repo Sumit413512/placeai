@@ -53,7 +53,7 @@ def target_hash(profile):
 
 
 def contains(text, term):
-    return bool(re.search(r'(?<![\w])' + re.escape(term) + r'(?![\w])', text, re.I))
+    return bool(re.search(r'(?<![\w+#])' + re.escape(term) + r'(?![\w+#])', text, re.I))
 
 
 def extract_lines(raw):
@@ -84,10 +84,18 @@ def extract_lines(raw):
 def requirement_result(requirement, lines, profile_skills):
     term = requirement['label']
     alternatives = [term, *ALIASES.get(term.lower(), [])]
-    matches = [row for row in lines if any(contains(row['quote'], t) for t in alternatives)]
-    affirmative = [row for row in matches if not DENIAL.search(row['quote'])]
-    # Context, not a skills list alone, is required for full documentary credit.
-    strong = [row for row in matches if ACTION.search(row['quote']) and not NEGATIVE.search(row['quote'])]
+    matches, affirmative, strong = [], [], []
+    for row in lines:
+        text = re.sub(r'(?i)(?:https?://|www\.)\S+|[\w.+-]+@[\w.-]+', ' ', row['quote'])
+        clauses = re.split(r';\s*|[.!?]\s+|\s+but\s+', text, flags=re.I)
+        matching = [clause for clause in clauses if any(contains(clause, value) for value in alternatives)]
+        if matching:
+            matches.append(row)
+        if any(not DENIAL.search(clause) for clause in matching):
+            affirmative.append(row)
+        # The action and skill must occur in the same affirmative clause.
+        if any(ACTION.search(clause) and not NEGATIVE.search(clause) for clause in matching):
+            strong.append(row)
     status = 'documented' if strong else ('partial' if affirmative else 'not_found')
     quotes = (strong or affirmative or matches)[:2]
     claimed = any(any(contains(skill, t) for t in alternatives) for skill in profile_skills)

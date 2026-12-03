@@ -291,7 +291,7 @@
 
   const navByRole = {
     student: [
-      ['Workspace','dashboard','Dashboard'],['Workspace','opportunities','Opportunities'],['Workspace','verified-jobs','Verified external jobs'],['Workspace','applications','Applications'],['Campus','drives','Placement drives'],['Campus','interviews','Interviews'],['Campus','offers','Offers'],['Campus','calendar','Placement calendar'],['Career','readiness','Readiness score'],['Career','roadmap','AI Career Roadmap'],['Career','learning-hub','Learning Hub'],['Career','study-tracker','Study tracker'],['Career','mock-interview','Mock interview coach'],['Career','resume','Resume & AI'],['Career','documents','Document vault'],['Career','assistant','AI placement assistant'],['Updates','announcements','Announcements'],['Updates','notifications','Notifications'],['Safety','incidents','Report an issue'],['Account','approvals','Profile approvals'],['Account','profile','Profile']
+      ['Workspace','dashboard','Dashboard'],['Workspace','opportunities','Opportunities'],['Workspace','verified-jobs','Verified external jobs'],['Workspace','applications','Applications'],['Campus','drives','Placement drives'],['Campus','interviews','Interviews'],['Campus','offers','Offers'],['Campus','calendar','Placement calendar'],['Career','readiness','Readiness score'],['Career','roadmap','AI Career Roadmap'],['Career','learning-hub','Learning Hub'],['Career','study-tracker','Study tracker'],['Career','mock-interview','Mock interview coach'],['Career','resume','Resume & ATS match'],['Career','documents','Document vault'],['Career','assistant','AI placement assistant'],['Updates','announcements','Announcements'],['Updates','notifications','Notifications'],['Safety','incidents','Report an issue'],['Account','approvals','Profile approvals'],['Account','profile','Profile']
     ],
     recruiter: [
       ['Workspace','dashboard','Dashboard'],['Hiring','jobs','Jobs'],['Hiring','pipeline','Drive pipeline'],['Hiring','candidates','Candidates'],['Hiring','interviews','Interviews'],['Hiring','offers','Offers'],['Trust','verification','Company verification'],['Collaboration','communications','Placement office messages'],['Insights','analytics','Analytics'],['Insights','assistant','AI placement assistant'],['Updates','notifications','Notifications'],['Account','profile','Company profile']
@@ -689,22 +689,228 @@
     }
   }
 
-  const requirementRow=(item,index)=>`<div class="evidence-requirement-row"><label>Requirement<input data-requirement-label aria-label="Requirement ${index}" value="${esc(item.label||'')}" minlength="2" maxlength="100" required></label><label>Importance<select data-requirement-priority aria-label="Importance for requirement ${index}"><option value="required" ${item.priority==='preferred'?'':'selected'}>Required</option><option value="preferred" ${item.priority==='preferred'?'selected':''}>Preferred</option></select></label><button type="button" class="row-button" data-remove-requirement aria-label="Remove requirement ${index}">Remove</button></div>`;
-  const evidenceQuote = q => `<blockquote><p>${esc(q.quote)}</p><cite>Resume · page ${q.page}, line ${q.line}</cite></blockquote>`;
-  async function renderResumeEvidence(){
-    const host=$('#resume-evidence-panel'); if(!host)return;
-    const data=await api('/students/resume/evidence'); if(!host.isConnected)return;
-    const target=data.target||{}, review=data.review, alignment=data.alignment||{};
-    const rows=(target.requirements?.length?target.requirements:[{label:'',priority:'required'}]).map((x,i)=>requirementRow(x,i+1)).join('');
-    host.innerHTML=`<section class="evidence-target"><div class="panel-head"><div><h2>Your target role</h2><p>Set a checklist from a job description, or start with an editable role template.</p></div></div><details ${target.role?'':'open'}><summary>${target.role?esc(target.role)+' · Edit checklist':'Choose a target role'}</summary><form id="resume-target-form" class="form-stack"><label>Role template<select id="evidence-preset" aria-label="Role template"><option value="">My own checklist</option>${Object.keys(data.presets||{}).map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label>Target role<input name="role" value="${esc(target.role||'')}" maxlength="160" minlength="2" required></label><div id="evidence-requirements" aria-label="Role requirements">${rows}</div><button type="button" class="row-button" id="add-evidence-requirement">Add requirement</button><p class="muted-copy">Use one skill or responsibility per row. Templates are starting points, not a live job specification.</p><button type="submit" class="button button-primary">Save target checklist</button><p role="status"></p></form></details></section><section class="evidence-review"><div class="panel-head"><div><h2>Evidence review</h2><p>Runs on PlaceAI’s server without sending your resume to an AI provider.</p></div><button class="button button-primary" id="run-evidence-review">${review?'Review again':'Review resume'}</button></div><details><summary>Profile and learning context</summary><p>${esc(data.preparation?.course||'Course not set')} · Semester ${data.preparation?.semester||'not set'}</p><p>${data.preparation?.notes_sections||0} notes sections marked complete · ${data.preparation?.video_units||0} video and quiz units completed · ${data.preparation?.completed_assessments||0} completed assessments</p><p>${esc(data.preparation?.note||'')}</p></details>${review?`<div class="evidence-score-grid"><article><small>Resume document rubric</small><strong>${review.resume_score}<span> / 100</span></strong><p>Visible checks below explain every point.</p></article><article><small>Target-role evidence coverage</small><strong>${alignment.current&&review.role_score!=null?review.role_score:'—'}<span>${alignment.current&&review.role_score!=null?' / 100':''}</span></strong><p>${esc(alignment.current?review.target_role||'Set your target role':'Target changed. Run the review again.')}</p></article></div><p class="muted-copy">${review.pages} page(s) · ${review.word_count} words · Reviewed ${fmtDate(review.generated_at)} · ${esc(review.version)}</p><h3>What to improve next</h3><ul>${[...(review.improvements||[]),...(alignment.current?(review.requirements||[]).filter(x=>x.status!=='documented').map(x=>`Add truthful evidence for ${x.label}; ${x.status==='partial'?'the current mention needs context':'no supporting resume evidence was found'}.`):[])].slice(0,12).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Review the evidence below and keep your resume accurate for each application.</li>'}</ul><details><summary>Document rubric · ${review.checks.length} checks</summary><div class="evidence-checks">${review.checks.map(x=>`<article><header><h3>${esc(x.label)}</h3><span>${x.earned} / ${x.weight}</span></header>${x.evidence.map(evidenceQuote).join('')}<p>${esc(x.suggestion)}</p></article>`).join('')}</div></details>${alignment.current&&review.requirements.length?`<h3>Role checklist with proof</h3><p>Required items weigh 2; preferred items weigh 1. Applied context earns full documentary credit; mentions earn half; no matching quote earns zero.</p><div class="evidence-checks">${review.requirements.map(x=>`<article><header><h3>${esc(x.label)}</h3><span class="evidence-status ${esc(x.status)}">${esc(x.status.replaceAll('_',' '))}</span></header><small>${esc(x.priority)} · ${x.credit*x.weight} / ${x.weight} points${x.profile_claim?' · Also listed in your profile':''}</small>${x.evidence.map(evidenceQuote).join('')||'<p>No matching quote found.</p>'}<p>${esc(x.explanation)}</p><details><summary>Practise this requirement</summary><p>${esc(x.practice_question)}</p></details></article>`).join('')}</div>`:''}<details><summary>Method and limits</summary><ul>${review.limitations.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'<p>Upload a text-based PDF, then review it. Uploading a file or using AI parsing alone does not earn readiness points.</p>'}${review&&alignment.current?`<details class="evidence-coaching"><summary>Optional AI improvement advice</summary><p>The local review is complete. For extra coaching, send selected skill and contribution excerpts plus your target role to PlaceAI’s configured provider (OpenAI, Google Gemini or Groq). Contact lines are excluded. AI advice cannot change your score.</p><form id="evidence-coaching-form" class="form-stack"><label class="check-label"><input type="checkbox" name="consent" required> I agree to this external AI processing as described in the Privacy Policy.</label><button class="button button-secondary">Get AI coaching</button><p role="status"></p></form>${review.coaching?`<div class="evidence-checks">${review.coaching.findings.map(x=>`<article>${evidenceQuote(x)}<p>${esc(x.suggestion)}</p></article>`).join('')}</div><p>AI suggestions require your review. Do not add claims or numbers you cannot support.</p>`:''}</details>`:''}<p id="evidence-review-status" role="status"></p></section>`;
-    const coaching=$('#evidence-coaching-form');if(coaching)coaching.onsubmit=async e=>{e.preventDefault();const b=coaching.querySelector('button'),message=coaching.querySelector('[role=status]');b.disabled=true;message.textContent='Preparing checked advice…';try{await api('/students/resume/coaching',{method:'POST',body:JSON.stringify({consent:new FormData(coaching).has('consent')})});if(state.view==='resume')await renderResumeEvidence();}catch(err){message.textContent=err.message+' Your local evidence review remains available.';}finally{b.disabled=false;}};
-    const renumber=()=>$$('.evidence-requirement-row',host).forEach((row,i)=>{row.querySelector('[data-requirement-label]').setAttribute('aria-label','Requirement '+(i+1));row.querySelector('[data-requirement-priority]').setAttribute('aria-label','Importance for requirement '+(i+1));row.querySelector('[data-remove-requirement]').setAttribute('aria-label','Remove requirement '+(i+1));});
-    $('#evidence-preset').onchange=e=>{const name=e.target.value;if(!name)return;$('#resume-target-form').elements.role.value=name;$('#evidence-requirements').innerHTML=(data.presets[name]||[]).map((label,i)=>requirementRow({label,priority:'required'},i+1)).join('');};
-    $('#add-evidence-requirement').onclick=()=>{const count=$$('.evidence-requirement-row',host).length;if(count>=30){toast('Checklist limit','Use up to 30 focused requirements.');return;}$('#evidence-requirements').insertAdjacentHTML('beforeend',requirementRow({},count+1));$('#evidence-requirements').lastElementChild.querySelector('input').focus();};
-    $('#evidence-requirements').onclick=e=>{const button=e.target.closest('[data-remove-requirement]');if(!button)return;button.closest('.evidence-requirement-row').remove();renumber();};
-    $('#resume-target-form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button[type=submit]'),status=f.querySelector('[role=status]');b.disabled=true;try{const requirements=$$('.evidence-requirement-row',f).map(row=>({label:row.querySelector('[data-requirement-label]').value.trim(),priority:row.querySelector('[data-requirement-priority]').value}));if(!requirements.length)throw new Error('Add at least one requirement.');await api('/students/resume/target',{method:'PUT',body:JSON.stringify({role:f.elements.role.value.trim(),requirements})});await renderResumeEvidence();toast('Target saved','Review your resume again to update role coverage.');}catch(err){status.textContent=err.message;}finally{b.disabled=false;}};
-    $('#run-evidence-review').onclick=async e=>{const b=e.target;b.disabled=true;$('#evidence-review-status').textContent='Reviewing your resume…';try{await api('/students/resume/evidence',{method:'POST'});if(state.view==='resume')await renderResumeEvidence();}catch(err){if($('#evidence-review-status'))$('#evidence-review-status').textContent=err.message;}finally{b.disabled=false;}};
+  const requirementRow = (item, index) => `<div class="evidence-requirement-row">
+    <label>Requirement<input data-requirement-label aria-label="Requirement ${index}" value="${esc(item.label || '')}" minlength="2" maxlength="100" required></label>
+    <label>Importance<select data-requirement-priority aria-label="Importance for requirement ${index}"><option value="required" ${item.priority === 'preferred' ? '' : 'selected'}>Required</option><option value="preferred" ${item.priority === 'preferred' ? 'selected' : ''}>Preferred</option></select></label>
+    <button type="button" class="row-button" data-remove-requirement aria-label="Remove requirement ${index}">Remove</button>
+  </div>`;
+  const evidenceQuote = q => `<blockquote><p>${esc(q.quote)}</p><cite>Resume · page ${q.page}, extracted line ${q.line}</cite></blockquote>`;
+  const atsStates = {documented:'Evidence found', partial:'Mention only', not_found:'No evidence found'};
+
+  function atsResultMarkup(review) {
+    if (!review || review.role_score == null) return '';
+    const requirements = [...review.requirements].sort((a, b) => b.weight * (1 - b.credit) - a.weight * (1 - a.credit));
+    return `<section class="evidence-review" aria-labelledby="resume-ats-result">
+      <div class="panel-head"><div><h2 id="resume-ats-result" tabindex="-1">ATS match for ${esc(review.target_role)}</h2><p>PlaceAI estimates how well your PDF documents the requirements you selected.</p></div><strong class="ats-score">${review.role_score}<small> / 100</small></strong></div>
+      <h3>What to improve next</h3><ul>${requirements.filter(item => item.credit < 1).slice(0, 6).map(item =>
+        `<li><strong>${esc(item.label)}</strong> · ${item.credit ? 'Add a real project or work example showing how you used it.' : 'Add it only if you have relevant experience you can describe.'}</li>`
+      ).join('') || '<li>Your resume shows applied evidence for every selected requirement.</li>'}</ul>
+      <details><summary>See the scoring and resume quotes</summary>
+        <p>Required items count twice as much as preferred items. Applied evidence earns full credit and a mention earns half. No evidence earns zero. Employers may use different criteria.</p>
+        <div class="evidence-checks">${requirements.map(item => `<article><header><h3>${esc(item.label)}</h3><span class="evidence-status ${esc(item.status)}">${atsStates[item.status]}</span></header>
+          <small>${esc(item.priority)} · ${item.credit * item.weight} / ${item.weight} points</small>${item.evidence.map(evidenceQuote).join('')}<p>${esc(item.explanation)}</p></article>`).join('')}</div>
+      </details>
+      <details><summary>PDF and formatting suggestions</summary>
+        <p>${review.pages} page(s) · ${review.word_count} readable words</p>
+        <ul>${review.checks.filter(item => item.status === 'review').map(item => `<li>${esc(item.suggestion)}</li>`).join('') || '<li>The document checks found no suggested fixes.</li>'}</ul>
+      </details>
+      <button type="button" class="button button-primary" data-ats-draft>Improve and export PDF</button>
+      <p data-ats-draft-status role="status"></p><div data-ats-editor></div>
+    </section>`;
   }
+
+  const downloadResumeDraft = encoded => {
+    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'tailored-resume.pdf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  async function openResumeDraft(host, button) {
+    const status = $('[data-ats-draft-status]', host);
+    const editor = $('[data-ats-editor]', host);
+    button.disabled = true;
+    status.textContent = 'Reading your resume…';
+    try {
+      const draft = await api('/students/resume/draft');
+      if (!editor.isConnected) return;
+      status.textContent = '';
+      editor.innerHTML = `<form class="form-stack ats-draft">
+        <label>Resume draft<textarea name="text" rows="12" maxlength="50000" required></textarea></label>
+        <p>${draft.prioritized ? 'PlaceAI moved relevant skills you already listed to the front of your skills list.' : 'This draft starts with the text extracted from your resume.'} Use the suggestions above to edit it. The export uses a single-column layout and keeps your original PDF available.</p>
+        <label class="ats-confirm"><input type="checkbox" required> I checked that the draft reflects my actual experience.</label>
+        <div class="row-actions"><button class="button button-primary" type="submit">Check the revised PDF</button><button class="button button-secondary" type="button" data-ats-download hidden>Download revised PDF</button></div>
+        <p role="status"></p><div data-ats-draft-gaps></div>
+      </form>`;
+      const form = $('form', editor), output = $('[role="status"]', form), gaps = $('[data-ats-draft-gaps]', form);
+      const download = $('[data-ats-download]', form), check = $('button[type="submit"]', form);
+      form.elements.text.value = draft.text;
+      form.elements.text.focus();
+      form.oninput = () => { download.hidden = true; gaps.replaceChildren(); output.textContent = ''; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        download.hidden = true;
+        gaps.replaceChildren();
+        const submittedText = form.elements.text.value;
+        check.disabled = true;
+        output.textContent = 'Building and checking your PDF…';
+        try {
+          const result = await api('/students/resume/draft', {method:'POST', body:JSON.stringify({
+            text: submittedText, content_hash:draft.content_hash, target_hash:draft.target_hash, confirmed:true
+          })});
+          if (!form.isConnected || form.elements.text.value !== submittedText || !form.querySelector('[type="checkbox"]').checked) return;
+          output.textContent = `Original ${result.original_score}/100 · Revised PDF ${result.draft_score}/100`;
+          const missing = result.requirements.filter(item => item.credit < 1);
+          gaps.innerHTML = missing.length ? `<p>Still needs evidence: ${missing.map(item => esc(item.label)).join(', ')}.</p>` : '';
+          download.onclick = () => downloadResumeDraft(result.pdf);
+          download.hidden = false;
+        } catch (error) { output.textContent = error.message; }
+        finally { check.disabled = false; }
+      };
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  async function renderResumeWorkspace() {
+    let [resume, data] = await Promise.all([
+      api('/students/resume').catch(error => { if (error.status !== 404) throw error; return null; }),
+      api('/students/resume/evidence?include_preparation=false')
+    ]);
+    const target = data.target || {}, limit = data.upload_limit_bytes || 4 * 1024 * 1024;
+    const rows = target.requirements?.length ? target.requirements : [{label:'',priority:'required'}];
+    $('#app-content').innerHTML = `<div id="resume-workspace"><div class="page-head resume-readiness-head"><div><h1>Resume & ATS match</h1><p>Check your resume against a target job and improve it using evidence from your PDF.</p></div></div>
+      <section class="form-panel"><div class="panel-head"><div><h2>Your resume</h2><p>Text-based PDF up to ${limit / (1024 * 1024)} MB</p></div></div>
+        <div class="resume-card"><div><span class="resume-icon">PDF</span><div><strong id="ats-resume-name">${esc(resume?.original_filename || 'No resume uploaded')}</strong></div></div>
+          <div class="row-actions"><button type="button" class="button button-primary" id="ats-upload">${resume ? 'Replace PDF' : 'Upload PDF'}</button>
+          <input id="resume-file" type="file" accept=".pdf,application/pdf" hidden></div></div>
+        <p id="ats-upload-status" role="status"></p>
+        <button type="button" class="row-button" id="ats-original" ${resume ? '' : 'hidden'}>Download original PDF</button>
+      </section>
+      <div id="resume-evidence-panel">
+        <section class="evidence-target"><h2>Target job</h2><form id="resume-target-form" class="form-stack">
+          <label>Target role<input name="role" value="${esc(target.role || '')}" maxlength="160" minlength="2" required placeholder="e.g. Graduate data analyst"></label>
+          <label>Job description (optional)<textarea name="description" maxlength="12000" rows="4" placeholder="Paste the skills and responsibilities from the posting"></textarea></label>
+          <button type="button" class="row-button" id="ats-suggest">Find requirements in the posting</button>
+          <label>Role template<select id="evidence-preset"><option value="">Choose a template or enter your own</option>${Object.keys(data.presets || {}).map(name => `<option>${esc(name)}</option>`).join('')}</select></label>
+          <p>Review the list and add any job-specific requirements the suggestions missed.</p>
+          <div id="evidence-requirements" aria-label="Role requirements">${rows.map((item,i) => requirementRow(item,i+1)).join('')}</div>
+          <button type="button" class="row-button" id="add-evidence-requirement">Add requirement</button>
+          <button type="submit" class="button button-primary" id="ats-check" ${resume ? '' : 'disabled'}>Check ATS match</button>
+          <p id="ats-check-status" role="status">${resume ? '' : 'Upload a PDF to check your match.'}</p>
+        </form></section>
+        <div id="ats-result">${atsResultMarkup(data.alignment?.current ? data.review : null)}</div>
+      </div></div>`;
+    const host = $('#resume-workspace');
+    const form = $('#resume-target-form', host), inputs = $('#evidence-requirements', host), result = $('#ats-result', host);
+    const check = $('#ats-check', host), upload = $('#ats-upload', host), picker = $('#resume-file', host);
+    const formStatus = $('#ats-check-status', host), uploadStatus = $('#ats-upload-status', host);
+    const original = $('#ats-original', host);
+    const readRows = () => $$('.evidence-requirement-row', inputs).map(row => ({
+      label:row.querySelector('[data-requirement-label]').value.trim(), priority:row.querySelector('[data-requirement-priority]').value
+    }));
+    const setRows = items => { inputs.innerHTML = items.map((item,i) => requirementRow(item,i+1)).join(''); };
+    const clearResult = () => { result.replaceChildren(); };
+    result.onclick = event => {
+      const button = event.target.closest('[data-ats-draft]');
+      if (button) void openResumeDraft(result, button);
+    };
+    upload.onclick = () => picker.click();
+    original.onclick = async () => {
+      try { await downloadAuthorized('/students/resume/download', resume.original_filename); }
+      catch (error) { uploadStatus.textContent = error.message; }
+    };
+    picker.onchange = async () => {
+      const file = picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.pdf') || file.size > limit) {
+        uploadStatus.textContent = `Choose a PDF up to ${limit / (1024 * 1024)} MB.`;
+        return;
+      }
+      upload.disabled = check.disabled = original.disabled = true;
+      uploadStatus.textContent = 'Uploading and checking PDF text…';
+      try {
+        const body = new FormData();
+        body.append('file', file);
+        resume = await api('/students/resume', {method:'POST',body});
+        if (!host.isConnected) return;
+        $('#ats-resume-name', host).textContent = resume.original_filename;
+        upload.textContent = 'Replace PDF';
+        original.hidden = false;
+        uploadStatus.textContent = 'Resume uploaded. Select your target and check the match.';
+        formStatus.textContent = '';
+        clearResult();
+      } catch (error) { uploadStatus.textContent = error.message; }
+      finally { upload.disabled = original.disabled = false; check.disabled = !resume; }
+    };
+    $('#evidence-preset', host).onchange = event => {
+      const name = event.target.value;
+      if (!name) return;
+      if (!form.elements.role.value.trim()) form.elements.role.value = name;
+      setRows(data.presets[name].map(label => ({label,priority:'required'})));
+      clearResult();
+    };
+    $('#ats-suggest', host).onclick = async event => {
+      const button = event.currentTarget, description = form.elements.description.value.trim();
+      if (description.length < 20) { formStatus.textContent = 'Paste at least 20 characters from the job description.'; return; }
+      button.disabled = check.disabled = true;
+      formStatus.textContent = 'Looking for recognizable skills in the posting…';
+      try {
+        const response = await api('/students/resume/requirements', {method:'POST', body:JSON.stringify({description})});
+        if (!form.isConnected) return;
+        const existing = readRows().filter(item => item.label), known = new Set(existing.map(item => item.label.toLowerCase()));
+        const added = response.requirements.filter(label => !known.has(label.toLowerCase())).slice(0, 30 - existing.length);
+        if (added.length) {
+          setRows([...existing, ...added.map(label => ({label, priority:'required'}))]);
+          clearResult();
+        }
+        formStatus.textContent = added.length ? 'Review the suggested requirements and mark any that are preferred.' : 'No new recognized skills. You can add requirements manually.';
+      } catch (error) { formStatus.textContent = error.message; }
+      finally { button.disabled = false; check.disabled = !resume || upload.disabled; }
+    };
+    $('#add-evidence-requirement', host).onclick = () => {
+      const count = inputs.children.length;
+      if (count >= 30) { formStatus.textContent = 'Use up to 30 requirements.'; return; }
+      inputs.insertAdjacentHTML('beforeend', requirementRow({},count+1));
+      inputs.lastElementChild.querySelector('input').focus();
+      clearResult();
+    };
+    inputs.onclick = event => {
+      const button = event.target.closest('[data-remove-requirement]');
+      if (!button) return;
+      button.closest('.evidence-requirement-row').remove();
+      setRows(readRows());
+      clearResult();
+    };
+    form.oninput = event => {
+      if (!event.target.matches('[name="description"]')) clearResult();
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!resume || upload.disabled) return;
+      const requirements = readRows();
+      if (!requirements.length) { formStatus.textContent = 'Add at least one role requirement.'; return; }
+      const role = form.elements.role.value.trim();
+      const fields = [...form.elements].filter(field => !field.disabled);
+      fields.forEach(field => { field.disabled = true; });
+      upload.disabled = true;
+      formStatus.textContent = 'Checking your resume…';
+      try {
+        const review = await api('/students/resume/evidence', {method:'POST',body:JSON.stringify({role,requirements})});
+        if (!form.isConnected) return;
+        result.innerHTML = atsResultMarkup(review);
+        formStatus.textContent = '';
+        $('#resume-ats-result', result)?.focus();
+      } catch (error) { formStatus.textContent = error.message; }
+      finally { fields.forEach(field => { field.disabled = false; }); upload.disabled = false; }
+    };
+  }
+
   async function viewVaultFile(id,filename){
     const popup=window.open('about:blank','_blank');
     if(!popup)throw new Error('Allow a new tab to view the document, or use Download.');
@@ -799,14 +1005,8 @@
       const drives = await api('/students/drives');
       $('#app-content').innerHTML = `${pageHead('Campus placement drives','Institution-approved hiring events for your batch.')}${drives.length ? `<div class="data-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Drive</th><th>Company / role</th><th>Criteria</th><th>Event date</th><th>Status</th><th></th></tr></thead><tbody>${drives.map(d => `<tr><td><span class="table-primary">${esc(d.title)}</span><span class="table-secondary">Registration ${d.registration_deadline ? `until ${fmtDate(d.registration_deadline)}` : 'open'}</span></td><td>${esc(d.company_name || '—')}<span class="table-secondary">${esc(d.job_title || '')}</span></td><td>CGPA ${d.min_cgpa ?? 'Any'}<span class="table-secondary">${esc((d.allowed_branches || []).join(', ') || 'All branches')}</span></td><td>${fmtDate(d.event_date)}</td><td>${statusBadge(d.status)}</td><td><button class="row-button primary" data-action="check-eligibility" data-id="${d.id}">Check eligibility</button></td></tr>`).join('')}</tbody></table></div></div>` : emptyState('DR','No open campus drives','Your placement office has not opened a placement drive right now.')}`;
     } else if (view === 'resume') {
-      setPage('Resume & AI','Career intelligence'); setContextAction();
-      let resume = null; try { resume = await api('/students/resume'); } catch(e) { if(e.status !== 404) throw e; }
-      const profile = await api('/students/profile'); state.profile = profile;
-      $('#app-content').innerHTML = `<div class="page-head resume-readiness-head"><div><h1>Resume & role evidence</h1><p>Understand what your resume shows and what to improve next.</p></div></div>
-      <section class="form-panel"><div class="panel-head"><div><h2>Resume</h2><p>PDF only · maximum 5 MB</p></div></div><div class="resume-card"><div><span class="resume-icon">PDF</span><div><strong>${resume ? esc(resume.original_filename) : 'No resume uploaded'}</strong><small>${resume ? `Uploaded ${fmtDate(resume.uploaded_at)} · ${resume.is_parsed ? 'AI parsed' : 'Not parsed'}` : 'Upload a text-based PDF to unlock resume analysis.'}</small></div></div><div class="row-actions"><label class="row-button primary">${resume ? 'Replace' : 'Upload'}<input id="resume-file" type="file" accept="application/pdf" hidden></label>${resume ? `<button class="row-button" data-action="parse-resume">Parse with AI</button>` : ''}</div></div>
-      <div id="resume-evidence-panel"></div><details class="panel"><summary>Optional AI profile tools</summary><div class="ai-box"><div class="ai-box-head"><span>AI profile summary</span><button class="row-button primary" data-action="generate-summary">Generate / refresh</button></div><p>${profile.ai_summary ? esc(profile.ai_summary) : 'No AI summary yet. Generate one only after your profile contains accurate education and skills.'}</p></div>
-      ${resume?.ai_parsed_data ? `<div class="ai-box"><div class="ai-box-head"><span>PARSED RESUME DATA</span><span>${(resume.ai_parsed_data.skills || []).length} skills detected</span></div>${tags(resume.ai_parsed_data.skills || [])}<p>${esc(resume.ai_parsed_data.summary || '')}</p></div>` : ''}</details></section>`;
-      await renderResumeEvidence();
+      setPage('Resume & ATS match','Career intelligence'); setContextAction();
+      await renderResumeWorkspace();
     } else if (view === 'profile') {
       setPage('Profile','Student account'); setContextAction();
       const p = await api('/students/profile'); state.profile = p;
@@ -1340,7 +1540,6 @@
       else if(a==='apply-job'){openModal(`<span class="section-kicker">Application</span><h2>Submit application</h2><p class="form-intro">Add a concise cover note or submit without one.</p><form id="apply-form" class="form-stack"><input type="hidden" name="job_id" value="${id}"><label>Cover note <span class="optional">optional</span><textarea name="cover_note" rows="5" placeholder="Why are you interested in this role?"></textarea></label><button class="button button-primary button-full">Submit application</button></form>`);}
       else if(a==='recover-processing'){const button=action;button.disabled=true;try{const result=await api(`/platform/processing-recovery/${encodeURIComponent(button.dataset.kind)}/${encodeURIComponent(id)}/retry`,{method:'POST'});toast('Recovery requested',result.message);await navigate('recovery');}finally{if(button.isConnected)button.disabled=false;}}
       else if(a==='check-eligibility'){const r=await api(`/students/drives/${id}/eligibility`);openModal(`<span class="section-kicker">Eligibility check</span><h2>${r.eligible?'You are eligible':'Not currently eligible'}</h2><p class="form-intro">${r.eligible?'Your current academic profile satisfies this drive’s configured criteria.':'Your profile does not satisfy every configured criterion.'}</p>${r.reasons?.length?`<div class="ai-box"><div class="ai-box-head"><span>REASONS</span></div><p>${r.reasons.map(esc).join('<br>')}</p></div>`:''}<button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}
-      else if(a==='parse-resume'){await api('/ai/parse-resume',{method:'POST'});toast('Resume parsed','Review the extracted data before relying on it.');navigate('resume');}
       else if(a==='generate-summary'){await api('/ai/generate-summary',{method:'POST'});toast('Summary generated','AI output should be reviewed for accuracy.');navigate('resume');}
       else if(a==='delete-job'){if(confirm('Delete this job permanently?')){await api(`/jobs/${id}`,{method:'DELETE'});toast('Job deleted');navigate('jobs');}}
       else if(a==='approve-job'||a==='reject-job'){const val=a==='approve-job'?'approved':'rejected';await api(`/institutions/jobs/${id}/approval`,{method:'PATCH',body:JSON.stringify({approval_status:val})});toast(`Job ${val}`);navigate('jobs');}
@@ -1395,7 +1594,6 @@
         return;
       }
       if(e.target.id==='platform-registration-role'){state.platformRegistrationRole=e.target.value||'';await navigate('registrations');return;}
-      if(e.target.id==='resume-file'&&e.target.files[0]){const form=new FormData();form.append('file',e.target.files[0]);await api('/students/resume',{method:'POST',body:form});toast('Resume uploaded');navigate('resume');}
       if(e.target.id==='student-csv-file'&&e.target.files[0]){const form=new FormData();form.append('file',e.target.files[0]);const result=await api('/institutions/import/students.csv',{method:'POST',body:form});toast('CSV import complete',`${result.created} created · ${result.failed} failed`);if(result.errors?.length){openModal(`<span class="section-kicker">CSV import report</span><h2>${result.created} students created</h2><p class="form-intro">${result.failed} rows could not be imported.</p><div class="ai-box"><div class="ai-box-head"><span>ROW ERRORS</span></div><p>${result.errors.map(x=>`Row ${x.row}: ${esc(x.error)}`).join('<br>')}</p></div><button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}await navigate('students');}
       if(e.target.classList.contains('application-status-select')&&e.target.value){await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status:e.target.value})});toast('Application stage updated');await viewApplicants(e.target.dataset.job);}
     }catch(err){toast('Update failed',err.message,'error');}
