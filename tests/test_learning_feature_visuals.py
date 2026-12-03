@@ -8,14 +8,14 @@ def test_study_calendar_accessible_and_banners_mirrored():
     assert study==read("public/static/study-tracker.js")
     assert "Your study rhythm" not in study and "study-welcome" not in study
     assert "calendarMarkup()" in study and "aria-pressed" in study
-    assert "data-study-day" in study and "study-selected-date" in study
+    assert "data-study-day" in study and "study-day-dialog" in study
     assert "timeZone:detail.timezone" in study
     assert "study-todo" in study and "study-placeai-activity" in study
     assert "study-metrics" not in study and "study-targets" not in study
     learn=read("app/static/learning-hub.js")
     assert learn==read("public/static/learning-hub.js")
     assert "placeai-learning-photo" in learn
-    assert "placeai-study-photo" in study
+    assert "placeai-study-photo" not in study
     for path in ("app/static/selected-theme.css","app/static/study-tracker.css","app/static/mock-interview.css"):
         assert read(path)==read(path.replace("app/static/","public/static/"))
     for path in ("app/templates/mock-interview.html","public/mock-interview.html","app/embedded_pages.py"):
