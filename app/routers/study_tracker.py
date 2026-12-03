@@ -1,16 +1,18 @@
 from __future__ import annotations
-from datetime import date, timedelta
+from calendar import monthrange
+from datetime import date, timedelta, timezone
 import json
 from typing import Literal
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import require_student
 from app.models import User, utcnow
-from app.study_models import StudyPlan, StudyGoal, NotebookProgress, StudyDaily, StudyTargets
+from app.study_models import (StudyPlan, StudyGoal, NotebookProgress, StudyDaily, StudyTargets,
+                              StudyTask, StudyActivityEvent)
 from app import study_service as service, study_targets
 
 router = APIRouter(prefix='/study-tracker', tags=['Study tracker'])
@@ -99,6 +101,171 @@ class ReadingInput(Input):
     source: Literal['web','offline'] = 'web'
     active_seconds: int = Field(default=0,ge=0,le=60)
     event_id: UUID
+
+
+class TaskInput(Input):
+    day: date
+    title: str = Field(min_length=1, max_length=240)
+
+
+class TaskUpdate(Input):
+    title: str | None = Field(default=None, min_length=1, max_length=240)
+    completed: bool | None = None
+
+
+TRACKING_ROLLOUT_DAY = date(2026, 10, 24)
+
+
+def tracking_start(user, zone):
+    account_day = service.local_day(user.created_at, zone) if user.created_at else TRACKING_ROLLOUT_DAY
+    return max(TRACKING_ROLLOUT_DAY, account_day)
+
+
+def task_data(row):
+    return {'id': row.id, 'day': str(row.day), 'title': row.title, 'completed': row.completed}
+
+
+@router.get('/calendar')
+def calendar_month(year: int = Query(ge=2020, le=2100), month: int = Query(ge=1, le=12),
+                   user: User = Depends(require_student), db: Session = Depends(get_db)):
+    zone = service.user_zone(db, user.id)
+    today = service.local_day(utcnow(), zone)
+    started = tracking_start(user, zone)
+    first = date(year, month, 1)
+    last = date(year, month, monthrange(year, month)[1])
+    rows = {row.day: row for row in db.query(StudyDaily).filter(
+        StudyDaily.user_id == user.id, StudyDaily.day >= first, StudyDaily.day <= last).all()}
+    mocks = service.mock_records(db, user, since=first, zone=zone)
+    mock_days = set()
+    for row in mocks:
+        day = service.local_day(row.completed_at or row.created_at, zone)
+        if day <= last:
+            mock_days.add(day)
+    days = []
+    for number in range(1, last.day + 1):
+        day = date(year, month, number)
+        row = rows.get(day)
+        has_activity = bool(row and (row.notes_seconds or row.video_seconds or row.sections_completed
+                                     or row.lessons_completed)) or day in mock_days
+        if day > today:
+            status = 'future'
+        elif has_activity:
+            status = 'active'
+        elif day < started:
+            status = 'untracked'
+        elif day < today:
+            status = 'inactive'
+        else:
+            status = 'today-empty'
+        days.append({'date': str(day), 'status': status})
+    return {
+        'year': year, 'month': month, 'days': days, 'today': str(today),
+        'tracking_started': str(started), 'timezone': zone,
+        'min_year': started.year, 'max_year': today.year + 1,
+        'status_basis': ('Green means authenticated PlaceAI learning activity was recorded. Red is used only for '
+                         'past dates on or after tracking began with no activity. Earlier dates are untracked.'),
+    }
+
+
+@router.get('/days/{day}')
+def day_detail(day: date, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    zone = service.user_zone(db, user.id)
+    today = service.local_day(utcnow(), zone)
+    started = tracking_start(user, zone)
+    tasks = db.query(StudyTask).filter_by(user_id=user.id, day=day).order_by(
+        StudyTask.created_at, StudyTask.id).all()
+    events = db.query(StudyActivityEvent).filter_by(user_id=user.id, day=day).order_by(
+        StudyActivityEvent.occurred_at, StudyActivityEvent.id).all()
+    activities = []
+    logged = {'notes': 0, 'video': 0}
+    local_zone = ZoneInfo(zone)
+    for event in events:
+        if event.kind in logged:
+            logged[event.kind] += event.active_seconds
+        moment = event.occurred_at.replace(tzinfo=timezone.utc).astimezone(local_zone)
+        activities.append({
+            'kind': event.kind, 'title': event.title, 'detail': event.detail,
+            'active_seconds': event.active_seconds, 'captured_at': moment.isoformat(), 'source': 'event',
+        })
+    aggregate = db.get(StudyDaily, (user.id, day))
+    if aggregate:
+        for kind, total, title in (
+            ('notes', aggregate.notes_seconds, 'Notes viewed'),
+            ('video', aggregate.video_seconds, 'Course learning'),
+        ):
+            remainder = max(0, total - logged[kind])
+            if remainder:
+                activities.append({
+                    'kind': kind, 'title': title,
+                    'detail': 'Verified active time; item-level detail was not captured for this activity.',
+                    'active_seconds': remainder, 'captured_at': None, 'source': 'daily_aggregate',
+                })
+        if aggregate.sections_completed:
+            activities.append({
+                'kind': 'notes', 'title': 'Note sections completed',
+                'detail': f'{aggregate.sections_completed} completed', 'active_seconds': 0,
+                'captured_at': None, 'source': 'daily_aggregate',
+            })
+        if aggregate.lessons_completed:
+            activities.append({
+                'kind': 'video', 'title': 'Course lessons completed',
+                'detail': f'{aggregate.lessons_completed} video and quiz completions', 'active_seconds': 0,
+                'captured_at': None, 'source': 'daily_aggregate',
+            })
+    for mock in service.mock_records(db, user, since=day, zone=zone):
+        completed = mock.completed_at or mock.created_at
+        if service.local_day(completed, zone) != day:
+            continue
+        moment = completed.replace(tzinfo=timezone.utc).astimezone(local_zone)
+        activities.append({
+            'kind': 'mock', 'title': 'Mock interview completed',
+            'detail': 'Completed PlaceAI interview practice', 'active_seconds': 0,
+            'captured_at': moment.isoformat(), 'source': 'mock_interview',
+        })
+    activities.sort(key=lambda item: item['captured_at'] or '')
+    return {
+        'date': str(day), 'timezone': zone, 'today': str(today), 'tracking_started': str(started),
+        'tasks': [task_data(row) for row in tasks], 'activities': activities,
+        'activity_available': day >= started and day <= today,
+        'activity_basis': ('Active time counts bounded note-reading and video-playback intervals only. Paused, idle, '
+                           'background, seeking and offline time are not counted. Detailed event names are shown only '
+                           'where they were captured; older totals remain labelled as aggregates.'),
+    }
+
+
+@router.post('/tasks', status_code=201)
+def create_task(body: TaskInput, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    service.lock_owner(db, user)
+    if db.query(StudyTask.id).filter_by(user_id=user.id, day=body.day).count() >= 100:
+        raise HTTPException(409, 'You can keep up to 100 tasks on one date')
+    row = StudyTask(user_id=user.id, day=body.day, title=body.title)
+    db.add(row); db.commit(); db.refresh(row)
+    return task_data(row)
+
+
+@router.patch('/tasks/{identifier}')
+def update_task(identifier: str, body: TaskUpdate, user: User = Depends(require_student),
+                db: Session = Depends(get_db)):
+    service.lock_owner(db, user)
+    row = db.query(StudyTask).filter_by(id=identifier, user_id=user.id).first()
+    if not row:
+        raise HTTPException(404, 'Task not found')
+    changes = body.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(422, 'Choose a task change')
+    for key, value in changes.items():
+        setattr(row, key, value)
+    db.commit()
+    return task_data(row)
+
+
+@router.delete('/tasks/{identifier}', status_code=204)
+def delete_task(identifier: str, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    service.lock_owner(db, user)
+    row = db.query(StudyTask).filter_by(id=identifier, user_id=user.id).first()
+    if not row:
+        raise HTTPException(404, 'Task not found')
+    db.delete(row); db.commit()
 
 
 def owned_plan(db, identifier, user):
@@ -231,10 +398,12 @@ def save_reading(identifier:str,body:ReadingInput,user:User=Depends(require_stud
     if row and row.last_event_id==str(body.event_id):return service.reading_data(db,book)
     now=utcnow();daily=service.day_row(db,user.id,now)
     elapsed=max(0,(now-daily.last_pulse_at).total_seconds()) if daily.last_pulse_at else 0
-    if body.source=='web':daily.notes_seconds+=int(min(body.active_seconds,elapsed,60))
+    credited=int(min(body.active_seconds,elapsed,60)) if body.source=='web' else 0
+    daily.notes_seconds+=credited
     daily.last_pulse_at=now
     selected=keys[:keys.index(body.section_key)+1] if body.through else [body.section_key]
     book.last_read_section=body.section_key
+    changed=0
     for key in selected:
         item=db.get(NotebookProgress,(identifier,key))
         if item is None:
@@ -246,5 +415,11 @@ def save_reading(identifier:str,body:ReadingInput,user:User=Depends(require_stud
                 if old:old.sections_completed=max(0,old.sections_completed-1)
                 item.completed_at=None
             item.completed=body.completed
+            changed+=1
         item.source,item.last_read_at,item.last_event_id=body.source,now,str(body.event_id)
+    if credited or changed:
+        action = (f'{changed} section{"s" if changed != 1 else ""} completion updated' if changed
+                  else f'Section {body.section_key} viewed')
+        service.record_activity(db,user,now,kind='notes',title=book.title,detail=action,
+                                resource_id=book.id,active_seconds=credited,event_id=body.event_id)
     db.commit();return service.reading_data(db,book)

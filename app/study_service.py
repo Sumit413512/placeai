@@ -3,13 +3,15 @@ from __future__ import annotations
 import json
 import math
 from datetime import datetime, time, timedelta, timezone
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy import func
 from app.models import (User, StudentProfile, LearningNotebook, MockInterview,
                         VideoCourse, utcnow)
 from app.roadmap_models import CareerRoadmap
-from app.study_models import StudyPlan, StudyGoal, NotebookProgress, StudyDaily, StudyTargets
+from app.study_models import (StudyPlan, StudyGoal, NotebookProgress, StudyDaily, StudyTargets,
+                              StudyActivityEvent)
 
 
 def local_day(now, zone='Asia/Kolkata'):
@@ -67,12 +69,49 @@ def day_row(db, user_id, now):
     return row
 
 
+def record_activity(db, user, now, *, kind, title, detail='', resource_id=None, active_seconds=0, event_id=None):
+    """Persist useful activity detail without accepting identity or duration from an unauthenticated source."""
+    day = local_day(now, user_zone(db, user.id))
+    identifier = str(event_id or uuid4())
+    existing = db.query(StudyActivityEvent).filter_by(user_id=user.id, event_id=identifier).first()
+    if existing:
+        return existing
+    recent = db.query(StudyActivityEvent).filter(
+        StudyActivityEvent.user_id == user.id,
+        StudyActivityEvent.day == day,
+        StudyActivityEvent.kind == kind,
+        StudyActivityEvent.resource_id == resource_id,
+        StudyActivityEvent.occurred_at >= now - timedelta(minutes=5),
+    ).order_by(StudyActivityEvent.occurred_at.desc()).first()
+    # Playback and reading pulses are intentionally coalesced. This keeps the audit trail
+    # useful and bounded without turning a timeupdate stream into unlimited rows.
+    if recent and active_seconds and recent.detail == detail:
+        recent.active_seconds += max(0, int(active_seconds))
+        recent.occurred_at = now
+        return recent
+    count = db.query(StudyActivityEvent.id).filter_by(user_id=user.id, day=day).count()
+    if count >= 500:
+        if recent:
+            recent.active_seconds += max(0, int(active_seconds))
+            recent.occurred_at = now
+        return recent
+    row = StudyActivityEvent(
+        user_id=user.id, day=day, occurred_at=now, kind=kind,
+        title=str(title)[:240], detail=str(detail)[:240], resource_id=resource_id,
+        active_seconds=max(0, int(active_seconds)), event_id=identifier[:64],
+    )
+    db.add(row)
+    return row
+
+
 def record_video_time(db, user, seconds, now):
     # All study writes lock the owner before resource rows, including concurrent tabs.
     daily = day_row(db, user.id, now)
     elapsed = max(0, (now-daily.last_pulse_at).total_seconds()) if daily.last_pulse_at else 0
-    daily.video_seconds += int(min(60, elapsed, max(0, seconds)))
+    credited = int(min(60, elapsed, max(0, seconds)))
+    daily.video_seconds += credited
     daily.last_pulse_at = now
+    return credited
 
 
 def owned_roadmap(db, identifier, user):

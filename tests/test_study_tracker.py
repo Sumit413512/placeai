@@ -1,10 +1,10 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 import pytest
 from app.models import LearningNotebook,StudentProfile,MockInterview,Job,VideoViewerProgress,VideoCourse,utcnow
 from app.routers import study_tracker
-from app.study_models import StudyDaily,NotebookProgress,StudyPlan
+from app.study_models import StudyActivityEvent,StudyDaily,StudyTask,NotebookProgress,StudyPlan
 from test_learning_hub import hub,plan_data,chapter_data  # noqa: F401
 from test_learning_video import video,ready_lesson  # noqa: F401
 
@@ -232,3 +232,40 @@ def test_video_and_quiz_count_once_in_daily_targets(video, quiz_first):
     assert video.api.get('/study-tracker').json()['targets']['daily']['lessons']['done'] == 1
     video.actor[0] = video.other
     assert video.api.get('/study-tracker').json()['targets']['daily']['lessons']['done'] == 0
+
+
+def test_calendar_statuses_dated_tasks_activity_and_owner_isolation(tracker, monkeypatch):
+    now = datetime(2026, 12, 3, 20, 0)  # 4 December in Asia/Kolkata.
+    monkeypatch.setattr(study_tracker, 'utcnow', lambda: now)
+    tracker.owner.created_at = datetime(2026, 10, 24, 8, 0)
+    tracker.db.add(StudyDaily(user_id=tracker.owner.id, day=datetime(2026, 12, 3).date(),
+                              notes_seconds=75, video_seconds=30, sections_completed=1,
+                              lessons_completed=0))
+    tracker.db.add(StudyActivityEvent(user_id=tracker.owner.id, day=datetime(2026, 12, 3).date(),
+                                      occurred_at=datetime(2026, 12, 3, 18, 0), kind='notes',
+                                      title='Database notes', detail='Section 1.1 viewed',
+                                      active_seconds=75, event_id='event-1'))
+    tracker.db.commit()
+
+    month = tracker.client.get('/study-tracker/calendar?year=2026&month=12')
+    assert month.status_code == 200
+    statuses = {item['date']: item['status'] for item in month.json()['days']}
+    assert statuses['2026-12-01'] == 'inactive'
+    assert statuses['2026-12-03'] == 'active'
+    assert statuses['2026-12-04'] == 'today-empty'
+    assert statuses['2026-12-05'] == 'future'
+    assert month.json()['timezone'] == 'Asia/Kolkata'
+
+    created = tracker.client.post('/study-tracker/tasks', json={'day': '2026-12-03', 'title': 'Review joins'})
+    assert created.status_code == 201
+    task_id = created.json()['id']
+    assert tracker.client.patch('/study-tracker/tasks/' + task_id, json={'completed': True}).json()['completed']
+    detail = tracker.client.get('/study-tracker/days/2026-12-03').json()
+    assert detail['tasks'] == [{'id': task_id, 'day': '2026-12-03', 'title': 'Review joins', 'completed': True}]
+    assert any(item['title'] == 'Database notes' and item['active_seconds'] == 75 for item in detail['activities'])
+    assert any(item['title'] == 'Course learning' and item['active_seconds'] == 30 for item in detail['activities'])
+
+    tracker.actor[0] = tracker.other
+    assert tracker.client.get('/study-tracker/days/2026-12-03').json()['tasks'] == []
+    assert tracker.client.patch('/study-tracker/tasks/' + task_id, json={'completed': False}).status_code == 404
+    assert tracker.client.delete('/study-tracker/tasks/' + task_id).status_code == 404

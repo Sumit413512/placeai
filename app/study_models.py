@@ -65,3 +65,35 @@ class StudyTargets(Base):
     reminders = Column(Boolean, nullable=False, default=False)
     reminder_start_day = Column(Date)
     last_digest_day = Column(Date)
+
+
+class StudyTask(Base):
+    """A private, date-specific student to-do item."""
+    __tablename__ = 'study_tasks'
+    __table_args__ = (Index('ix_study_task_owner_day', 'user_id', 'day', 'created_at'),)
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    day = Column(Date, nullable=False)
+    title = Column(String(240), nullable=False)
+    completed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class StudyActivityEvent(Base):
+    """Bounded, authenticated detail for learning actions captured after rollout."""
+    __tablename__ = 'study_activity_events'
+    __table_args__ = (
+        Index('ix_study_event_owner_day', 'user_id', 'day', 'occurred_at'),
+        UniqueConstraint('user_id', 'event_id', name='uq_study_activity_event'),
+    )
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    day = Column(Date, nullable=False)
+    occurred_at = Column(DateTime, nullable=False, default=utcnow)
+    kind = Column(String(24), nullable=False)
+    title = Column(String(240), nullable=False)
+    detail = Column(String(240), nullable=False, default='')
+    resource_id = Column(String(100))
+    active_seconds = Column(Integer, nullable=False, default=0)
+    event_id = Column(String(64), nullable=False)

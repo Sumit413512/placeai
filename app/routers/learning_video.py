@@ -26,7 +26,7 @@ from app.media_delivery import private_media_response
 from app.models import (User, VideoCourse, VideoLesson, VideoProgress, VideoEnrollment,
                         VideoViewerProgress, utcnow)
 from app.routers.learning_hub import generation_available, wake_worker
-from app.study_service import day_row, lock_owner, record_video_time
+from app.study_service import day_row, lock_owner, record_activity, record_video_time
 
 router = APIRouter(prefix="/learning-hub/video", tags=["Video Learning"])
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
@@ -449,9 +449,10 @@ def progress(course_id: str, position: int, body: Playback,
     intervals = json.loads(record.coverage_json)
     # A seek saves resume position but never awards watched time. Playback up to 2x is supported.
     allowance = min(30, max(0, (now - record.updated_at).total_seconds()) * 2.5 + 2)
+    credited = 0
     if 0 < distance <= allowance:
         intervals.append([record.position_seconds, endpoint])
-        record_video_time(db,user,min(distance,max(0,(now-record.updated_at).total_seconds())),now)
+        credited = record_video_time(db,user,min(distance,max(0,(now-record.updated_at).total_seconds())),now)
     merged = []
     for start, end in sorted(intervals):
         if merged and start <= merged[-1][1] + .25:
@@ -464,6 +465,11 @@ def progress(course_id: str, position: int, body: Playback,
     previously_complete = record.video_completed and record.practice_completed
     record.video_completed = record.video_completed or record.watched_seconds >= row.duration_seconds * .9
     count_lesson_completion(db, user, record, previously_complete, now)
+    completed_now = not previously_complete and record.video_completed and record.practice_completed
+    if credited or completed_now:
+        record_activity(db, user, now, kind='video', title=course.title,
+                        detail=f'{row.title}{" · lesson completed" if completed_now else ""}',
+                        resource_id=row.id, active_seconds=credited)
     db.commit()
     return progress_data(record)
 
@@ -494,6 +500,9 @@ def practice(course_id: str, position: int, body: Answers,
     # it or the next legitimate timeupdate looks like a seek and loses coverage.
     flag_modified(record, "updated_at")
     count_lesson_completion(db, user, record, previously_complete, utcnow())
+    if not previously_complete and record.video_completed and record.practice_completed:
+        record_activity(db, user, utcnow(), kind='video', title=course.title,
+                        detail=f'{row.title} · lesson completed', resource_id=row.id)
     db.commit()
     return {"results": results, "solution": content["solution"], **progress_data(record)}
 
