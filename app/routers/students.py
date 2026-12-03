@@ -295,7 +295,7 @@ def check_resume_draft(data: ResumeDraft, request: Request,
     raw = resume_ats.build_pdf(data.text)
     revised = resume_evidence.analyze(raw, profile)
     return {'original_score': review['role_score'], 'draft_score': revised['role_score'],
-            'requirements': revised['requirements'],
+            'requirements': revised['requirements'], 'pages': revised['pages'],
             'pdf': base64.b64encode(raw).decode('ascii')}
 
 

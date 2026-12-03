@@ -40,7 +40,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261202-account-routing',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261203-resume-ats'
+    '/static/app-core.js?v=20261203-resume-layout'
   ];
 
   const loadNext = (index) => {
