@@ -119,3 +119,70 @@
 @media(max-width:850px){#study-tracker .study-calendar-detail{grid-template-columns:1fr}#study-tracker .study-day-stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:550px){#study-tracker .study-calendar{gap:5px}#study-tracker .study-calendar-day{min-height:65px;padding:6px 2px;border-radius:9px}#study-tracker .study-calendar-weekday{font-size:11px}#study-tracker .study-calendar-day strong{font-size:17px!important}#study-tracker .study-day-stats>div{padding:10px}}
 @media(prefers-reduced-motion:reduce){#study-tracker .study-calendar-day{transition:none}#study-tracker .study-calendar-day:hover{transform:none}#study-tracker .study-calendar-detail{animation:none}}
+
+/* PLACEAI_STUDY_CALENDAR_V2 — compact, truthful date status with exactly two date panels. */
+#study-tracker{--study-blue:#075fca;--study-navy:#092850;--study-line:#d8e3ef;--study-soft:#f5f9fe;--study-green:#178257;--study-red:#bf3e4b;--study-grey:#8795a7;color:#172b45}
+#study-tracker .panel{border-color:var(--study-line);border-radius:18px;box-shadow:0 12px 34px rgba(14,53,96,.07)}
+#study-tracker :is(h2,h3){color:var(--study-navy)!important}
+#study-tracker p{color:#52657d}
+#study-tracker .button-primary{background:var(--study-blue);border-color:var(--study-blue)}
+#study-tracker :is(button,input,select):focus-visible{outline:3px solid #85b9ff;outline-offset:2px}
+#study-tracker .study-calendar-panel{padding:clamp(18px,3vw,30px);margin-bottom:20px}
+#study-tracker .study-calendar-header{align-items:flex-start;margin-bottom:14px}
+#study-tracker .study-calendar-header>div:first-child{max-width:590px}
+#study-tracker .study-calendar-header h2{margin:3px 0 4px}
+#study-tracker .study-date-kicker{color:var(--study-blue);font-size:11px;letter-spacing:.12em}
+#study-tracker .study-calendar-controls{display:flex;gap:10px;flex-wrap:wrap}
+#study-tracker .study-calendar-controls label{display:grid;gap:4px;min-width:128px;font-size:12px;font-weight:700;color:#53677f}
+#study-tracker .study-calendar-controls select{padding:9px 34px 9px 10px;border-color:#c9d8e8;border-radius:10px;font-weight:700;color:var(--study-navy)}
+#study-tracker .study-calendar-key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:15px 0 10px;font-size:12px;color:#53677f}
+#study-tracker .study-calendar-key span{display:flex;align-items:center;gap:6px}
+#study-tracker .study-calendar-key i,#study-tracker .study-calendar-dot{display:block;width:8px;height:8px;border-radius:50%;background:var(--study-grey)}
+#study-tracker .study-calendar-key .is-active,#study-tracker .is-active .study-calendar-dot{background:var(--study-green)}
+#study-tracker .study-calendar-key .is-inactive,#study-tracker .is-inactive .study-calendar-dot{background:var(--study-red)}
+#study-tracker .study-calendar-key .is-untracked,#study-tracker .is-untracked .study-calendar-dot{background:#fff;border:1.5px solid var(--study-grey);box-sizing:border-box}
+#study-tracker .study-calendar-key .is-future,#study-tracker .is-future .study-calendar-dot{background:#b9d4f4}
+#study-tracker .study-weekdays,#study-tracker .study-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;list-style:none;padding:0}
+#study-tracker .study-weekdays{margin:6px 0;color:#718197;text-align:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+#study-tracker .study-weekdays li{padding:5px 0}
+#study-tracker .study-calendar{margin:0}
+#study-tracker .study-calendar li{min-width:0}
+#study-tracker .study-calendar-day{position:relative;display:grid;place-items:center;min-height:48px;width:100%;padding:5px;border:1px solid #dce6f0;border-radius:10px;background:#fff;color:#223b5a;cursor:pointer;box-sizing:border-box;transition:border-color .15s ease,background .15s ease,transform .15s ease}
+#study-tracker .study-calendar-day:hover{transform:translateY(-1px);border-color:#8eb9e8;background:#f6faff;box-shadow:none}
+#study-tracker .study-calendar-number{font-size:14px;font-weight:800;line-height:1}
+#study-tracker .study-calendar-dot{position:absolute;right:5px;top:5px;width:7px;height:7px}
+#study-tracker .study-calendar-day.is-selected{outline:2px solid var(--study-blue);outline-offset:1px;background:#eef6ff;box-shadow:none}
+#study-tracker .study-calendar-day.is-future{color:#7c8ca0;background:#f8fbff}
+#study-tracker .study-calendar-day.is-untracked{color:#7d8794;background:#fafbfc;border-style:dashed}
+#study-tracker .study-calendar-day.is-inactive{background:#fffafb}
+#study-tracker .study-calendar-blank{min-height:48px}
+#study-tracker .study-calendar-basis{margin:12px 0 0;font-size:12px;line-height:1.5;color:#6b7c91}
+#study-tracker .study-selected-date{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:20px;align-items:start}
+#study-tracker .study-date-section{padding:clamp(18px,3vw,28px);min-width:0}
+#study-tracker .study-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+#study-tracker .study-section-heading h2{margin:3px 0 0}
+#study-tracker .study-empty{padding:18px;border:1px dashed #cbd9e8;border-radius:12px;background:#f8fbff;margin:0 0 16px}
+#study-tracker .study-task-list,#study-tracker .study-activity-list{list-style:none;padding:0;margin:0}
+#study-tracker .study-task-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid #e3ebf3}
+#study-tracker .study-task-list label{display:flex;align-items:flex-start;gap:10px;min-width:0;color:#243b57;cursor:pointer}
+#study-tracker .study-task-list input{width:18px;height:18px;margin-top:2px;accent-color:var(--study-blue);flex:0 0 auto}
+#study-tracker .study-task-list span{overflow-wrap:anywhere}
+#study-tracker .study-task-list .is-complete{text-decoration:line-through;color:#718197}
+#study-tracker .study-task-delete{border:0;background:transparent;color:#8d3d47;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:7px;font:inherit;font-size:12px}
+#study-tracker #study-task-form{margin:18px 0 0;padding-top:16px;border-top:1px solid #e3ebf3;gap:8px}
+#study-tracker #study-task-form>div{display:flex;gap:8px}
+#study-tracker #study-task-form input{flex:1}
+#study-tracker #study-task-form .button{justify-self:auto;white-space:nowrap}
+#study-tracker .study-active-total{padding:7px 10px;border-radius:999px;background:#eaf5ff;color:#0757ad;font-size:12px}
+#study-tracker .study-activity-list li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:11px;align-items:start;padding:14px 0;border-bottom:1px solid #e3ebf3}
+#study-tracker .study-activity-icon{width:30px;height:30px;border-radius:9px;background:#e8f2ff;position:relative}
+#study-tracker .study-activity-icon:after{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--study-blue)}
+#study-tracker .study-activity-icon[data-kind="notes"]{background:#eef6e9}.study-activity-icon[data-kind="notes"]:after{background:#4c8b38}
+#study-tracker .study-activity-icon[data-kind="mock"]{background:#f5ecff}.study-activity-icon[data-kind="mock"]:after{background:#7e48b5}
+#study-tracker .study-activity-list li>div{display:grid;gap:2px;min-width:0}
+#study-tracker .study-activity-list :is(span,time,small){color:#687a90;font-size:12px;overflow-wrap:anywhere}
+#study-tracker .study-activity-list b{color:#285d91;font-size:12px;white-space:nowrap}
+#study-tracker .study-activity-basis{margin:16px 0 0;font-size:12px;line-height:1.55;color:#6a7a8e}
+@media(max-width:850px){#study-tracker .study-selected-date{grid-template-columns:1fr}}
+@media(max-width:560px){#study-tracker .study-calendar-controls{width:100%}#study-tracker .study-calendar-controls label{flex:1;min-width:110px}#study-tracker .study-weekdays,#study-tracker .study-calendar{gap:3px}#study-tracker .study-calendar-day,#study-tracker .study-calendar-blank{min-height:40px}#study-tracker .study-calendar-day{border-radius:8px;padding:3px}#study-tracker .study-calendar-number{font-size:12px}#study-tracker .study-calendar-dot{top:4px;right:4px;width:6px;height:6px}#study-tracker #study-task-form>div{align-items:stretch;flex-direction:column}#study-tracker .study-activity-list li{grid-template-columns:30px minmax(0,1fr)}#study-tracker .study-activity-list b{grid-column:2;white-space:normal}}
+@media(prefers-reduced-motion:reduce){#study-tracker .study-calendar-day{transition:none}}
