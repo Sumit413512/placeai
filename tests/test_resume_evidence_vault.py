@@ -165,3 +165,104 @@ def test_ai_coaching_requires_consent_rejects_invented_quotes_and_cannot_set_sco
     assert api.get('/students/resume/evidence').json()['review']['resume_score']==original['resume_score']
     result['score']=100
     assert api.post('/students/resume/coaching',json={'consent':True}).status_code==502
+
+
+@pytest.mark.parametrize('role,primary,secondary', [
+    ('Data analyst', 'SQL', 'Power BI'),
+    ('Frontend developer', 'JavaScript', 'React'),
+    ('Software engineer', 'Java', 'Testing'),
+    ('Cloud engineer', 'Terraform', 'Kubernetes'),
+    ('Data engineer', 'Python', 'ETL'),
+    ('Sales associate', 'Salesforce', 'Lead generation'),
+    ('Product designer', 'Figma', 'User research'),
+    ('Finance analyst', 'Excel', 'Accounting'),
+])
+@pytest.mark.parametrize('document_variant,expected', [('applied', 100), ('mentions', 50), ('absent', 0), ('negated', 0)])
+def test_ats_role_matrix(role, primary, secondary, document_variant, expected):
+    from types import SimpleNamespace
+
+    target = SimpleNamespace(target_role=role, skills=[],
+                             role_requirements_json=json.dumps([
+                                 {'label': primary, 'priority': 'required'},
+                                 {'label': secondary, 'priority': 'preferred'},
+                             ]))
+    content = {
+        'applied': [f'Built a team deliverable using {primary}.', f'Designed a separate solution using {secondary}.'],
+        'mentions': [f'Skills: {primary}, {secondary}', f'Studying {primary} and {secondary}'],
+        'absent': ['Volunteered on an environmental survey and maintained the project schedule.'],
+        'negated': [f'No {primary} experience.', f'Unfamiliar with {secondary}.'],
+    }[document_variant]
+    raw = pdf_bytes(['Education: Bachelor of Engineering', 'Project and experience summary', *content])
+    review = resume_evidence.analyze(raw, target)
+    assert review['role_score'] == expected
+    original, _ = resume_evidence.extract_lines(raw)
+    assert all(quote in original for item in review['requirements'] for quote in item['evidence'])
+
+
+def test_ats_upload_failures_preserve_original_and_export_checks_exact_pdf(evidence):
+    import base64
+    from app.resume_ats import build_pdf
+    from app.routers.students import RESUME_LIMIT_BYTES
+    from pypdf import PdfWriter
+
+    api = evidence.client
+    raw = pdf_bytes(['Education: Bachelor of Engineering', 'Projects',
+                     'Built Python pipelines for 100 records', 'Skills: Excel, Python'])
+    assert api.post('/students/resume',files={'file':('resume.pdf',raw,'application/pdf')}).status_code == 201
+    blank = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(600, 800)
+    writer.write(blank)
+    protected = io.BytesIO()
+    writer.encrypt('sample')
+    writer.write(protected)
+    for invalid, code in [(b'not a PDF', 400), (b'%PDF-broken', 422), (blank.getvalue(), 422),
+                          (protected.getvalue(), 422),(b'x' * (RESUME_LIMIT_BYTES + 1), 413)]:
+        response = api.post('/students/resume',files={'file':('replacement.pdf',invalid,'application/pdf')})
+        assert response.status_code == code, response.text
+        assert api.get('/students/resume/download').content == raw
+
+    suggested = api.post('/students/resume/requirements', json={'description':'Build Python pipelines. Experience with Redis and JavaScript.'})
+    assert suggested.json()['requirements'] == ['Python', 'Redis', 'JavaScript']
+    target = {'role':'Data engineer','requirements':[
+        {'label':'Python','priority':'required'}, {'label':'Redis','priority':'preferred'}]}
+    review = api.post('/students/resume/evidence', json=target)
+    assert review.status_code == 200, review.text
+    assert review.json()['role_score'] == 66
+    draft = api.get('/students/resume/draft').json()
+    assert draft['prioritized'] and 'Skills: Python, Excel' in draft['text']
+    assert 'Redis' not in draft['text']
+    payload = {key:draft[key] for key in ('content_hash','target_hash','text')}
+    assert api.post('/students/resume/draft',json={**payload,'confirmed':False}).status_code == 422
+    payload['text'] += '\nBuilt a Redis cache for project queries.'
+    result = api.post('/students/resume/draft',json={**payload,'confirmed':True})
+    assert result.status_code == 200, result.text
+    version = result.json()
+    assert (version['original_score'],version['draft_score']) == (66,100)
+    generated = base64.b64decode(version['pdf'], validate=True)
+    assert generated == build_pdf(payload['text'])
+    evidence.db.refresh(evidence.profile)
+    assert resume_evidence.analyze(generated,evidence.profile)['role_score'] == 100
+    assert api.get('/students/resume/download').content == raw
+    assert api.get('/students/resume/evidence').json()['alignment']['score'] == 66
+
+    evidence.actor[0] = evidence.other
+    assert api.get('/students/resume/draft').status_code == 409
+    evidence.actor[0] = evidence.owner
+    assert api.post('/students/resume',files={'file':('updated.pdf',generated,'application/pdf')}).status_code == 201
+    assert api.post('/students/resume/draft',json={**payload,'confirmed':True}).status_code == 409
+    assert api.post('/students/resume/evidence',json=target).json()['role_score'] == 100
+
+
+def test_ats_scoring_does_not_credit_links_or_unrelated_actions(evidence):
+    profile = evidence.profile
+    profile.target_role = 'Developer'
+    profile.role_requirements_json = json.dumps([
+        {'label': 'SQL', 'priority': 'required'},
+        {'label': 'Docker', 'priority': 'required'},
+        {'label': 'Java', 'priority': 'required'},
+    ])
+    raw = pdf_bytes(['Education: Bachelor of Engineering', 'Built a project; Skills: Docker',
+                     'Portfolio https://example.org/work/SQL', 'Built a JavaScript service.'])
+    result = resume_evidence.analyze(raw, profile)
+    assert [item['status'] for item in result['requirements']] == ['not_found','partial','not_found']

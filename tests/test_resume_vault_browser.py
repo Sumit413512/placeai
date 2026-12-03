@@ -1,4 +1,5 @@
 """Real local UI -> authenticated HTTP -> isolated DB, with student and staff sessions."""
+import re
 from pathlib import Path
 from uuid import uuid4
 from sqlalchemy import create_engine
@@ -35,27 +36,40 @@ def test_resume_review_and_consented_semester_documents(browser,local_server):
     raw=pdf_bytes(['Education: Bachelor of Engineering','Projects','Built Python pipelines for 100 records','Skills: Python, SQL'])
     page.locator('#resume-file').set_input_files({'name':'evidence-resume.pdf','mimeType':'application/pdf','buffer':raw})
     expect(page.locator('.resume-card')).to_contain_text('evidence-resume.pdf')
-    page.get_by_label('Role template',exact=True).select_option('Data engineer')
-    while page.locator('.evidence-requirement-row').count()>2:
-        page.get_by_role('button',name='Remove requirement 3',exact=True).click()
-    page.get_by_label('Requirement 1',exact=True).fill('Python')
-    page.get_by_label('Requirement 2',exact=True).fill('Redis')
+    assert page.get_by_role('button',name='Parse with AI').count() == 0
+    page.get_by_label('Target role',exact=True).fill('Data engineer')
+    page.get_by_label('Job description (optional)',exact=True).fill('The role requires Python. Experience with Redis is preferred.')
+    page.get_by_role('button',name='Find requirements in the posting').click()
+    expect(page.get_by_label('Requirement 1',exact=True)).to_have_value('Python')
+    expect(page.get_by_label('Requirement 2',exact=True)).to_have_value('Redis')
     page.get_by_label('Importance for requirement 2',exact=True).select_option('preferred')
-    page.get_by_role('button',name='Save target checklist',exact=True).click()
-    expect(page.get_by_label('Target role',exact=True)).to_have_value('Data engineer')
-    page.get_by_role('button',name='Review resume',exact=True).click()
-    expect(page.locator('.evidence-score-grid')).to_contain_text('66')
-    expect(page.get_by_role('heading',name='Role checklist with proof')).to_be_visible()
+    page.get_by_role('button',name='Check ATS match',exact=True).click()
+    expect(page.locator('.ats-score')).to_contain_text('66')
+    page.get_by_text('See the scoring and resume quotes',exact=True).click()
     expect(page.locator('#resume-evidence-panel')).to_contain_text('Built Python pipelines for 100 records')
     assert page.locator('.evidence-status.not_found').count()==1
+    page.get_by_role('button',name='Improve and export PDF').click()
+    draft = page.get_by_label('Resume draft',exact=True)
+    expect(draft).to_have_value(re.compile('Built Python'))
+    draft.fill(draft.input_value() + '\nBuilt a Redis cache for project queries.')
+    page.locator('.ats-confirm input').check()
+    page.get_by_role('button',name='Check the revised PDF').click()
+    expect(page.locator('.ats-draft [role=status]')).to_have_text('Original 66/100 · Revised PDF 100/100')
+    with page.expect_download() as revised:
+        page.get_by_role('button',name='Download revised PDF').click()
+    from app.resume_evidence import extract_lines
+    revised_text = ' '.join(row['quote'] for row in extract_lines(Path(revised.value.path()).read_bytes())[0])
+    assert 'Built a Redis cache for project queries.' in revised_text
+    page.locator('#resume-file').set_input_files({'name':'bad.pdf','mimeType':'application/pdf','buffer':b'not a pdf'})
+    expect(page.locator('#ats-upload-status')).to_contain_text('valid PDF')
+    expect(page.locator('.resume-card')).to_contain_text('evidence-resume.pdf')
     output=Path('../../outputs/placeai-evidence-20261024');output.mkdir(parents=True,exist_ok=True)
     for width in (1440,768,390,320):
         page.set_viewport_size({'width':width,'height':1000})
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
     page.set_viewport_size({'width':1440,'height':1000})
-    page.screenshot(path=str(output/'local-resume-review.png'),full_page=True)
     page.reload(wait_until='load')
-    expect(page.locator('.evidence-score-grid')).to_contain_text('66')
+    expect(page.locator('.ats-score')).to_contain_text('66')
     expect(page.locator('#auth-overlay')).to_be_hidden()
     page.goto(BASE_URL+'/?view=documents',wait_until='load')
     page.get_by_label('Document semester',exact=True).fill('4')
