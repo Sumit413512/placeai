@@ -64,7 +64,8 @@ def parse(source):
             identifier(node.targets[0])
         if isinstance(node, ast.For):
             identifier(node.target)
-            if node.orelse or not isinstance(node.iter, ast.Call) or node.iter.func.id != "range":
+            if (node.orelse or not isinstance(node.iter, ast.Call)
+                    or not isinstance(node.iter.func, ast.Name) or node.iter.func.id != "range"):
                 raise LabError("Use for variable in range(stop).")
         if isinstance(node, ast.Compare) and len(node.ops) != 1:
             raise LabError("Use one comparison at a time.")
