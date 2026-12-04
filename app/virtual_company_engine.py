@@ -18,11 +18,11 @@ SCENARIOS = {
         "product": "CartFlow",
         "role": "Junior Software Engineer",
         "ticket_id": "SIM-ENG-101",
-        "title": "Discount is being added as a surcharge",
+        "title": "Checkout total is higher than expected after discount",
         "summary": (
-            "A checkout helper is adding a flat discount instead of subtracting it. "
-            "Reproduce the defect, repair the function, pass hidden tests, then identify "
-            "the root cause during review."
+            "A checkout calculation is producing the wrong total for a reported order. "
+            "Reproduce the defect, inspect the implementation, repair it, pass hidden tests, "
+            "then identify the root cause during review."
         ),
         "simulation_notice": (
             "This is a PlaceAI simulated professional experience. It is not employment "
@@ -69,16 +69,27 @@ def scenario(key: str) -> dict:
         raise KeyError("Simulation scenario not found.") from exc
 
 
-def public_scenario(key: str) -> dict:
+def catalog_scenario(key: str) -> dict:
     item = scenario(key)
     return {
         field: item[field]
         for field in (
             "scenario_id", "version", "company", "product", "role", "ticket_id",
-            "title", "summary", "simulation_notice", "onboarding", "bug_report",
-            "buggy_source", "root_cause_options",
+            "title", "summary", "simulation_notice",
         )
     }
+
+
+def public_scenario(key: str, state: str = "onboarding") -> dict:
+    item = scenario(key)
+    result = {**catalog_scenario(key), "onboarding": item["onboarding"]}
+    if state in {"reproducing", "implementing", "review", "completed"}:
+        result["bug_report"] = item["bug_report"]
+    if state in {"implementing", "review", "completed"}:
+        result["buggy_source"] = item["buggy_source"]
+    if state in {"review", "completed"}:
+        result["root_cause_options"] = item["root_cause_options"]
+    return result
 
 
 def reproduce(key: str) -> dict:
@@ -123,10 +134,11 @@ def evaluate_fix(key: str, source: str) -> dict:
     hidden_result = lab.execute(source + "\n" + "\n".join(hidden_lines))
     count = len(item["hidden_tests"])
     hidden_outputs = hidden_result["output"][-count:] if len(hidden_result["output"]) >= count else []
-    hidden_passed = (
-        len(hidden_outputs) == count
-        and all(actual == expected for actual, (_, expected) in zip(hidden_outputs, item["hidden_tests"]))
+    hidden_pass_count = sum(
+        actual == expected
+        for actual, (_, expected) in zip(hidden_outputs, item["hidden_tests"])
     )
+    hidden_passed = len(hidden_outputs) == count and hidden_pass_count == count
     passed = visible_passed and hidden_passed
     return {
         "passed": passed,
@@ -136,7 +148,7 @@ def evaluate_fix(key: str, source: str) -> dict:
             "actual": visible_output,
             "passed": visible_passed,
         },
-        "hidden_tests": {"total": count, "passed": count if hidden_passed else 0},
+        "hidden_tests": {"total": count, "passed": hidden_pass_count},
         "source_digest": _digest(source),
         "message": (
             "Visible and hidden checkout tests passed. The fix is ready for code review."
