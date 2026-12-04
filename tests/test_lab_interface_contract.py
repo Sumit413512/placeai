@@ -22,6 +22,11 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
         'data-lab-action="assessment-submit"',
         'data-lab-action="verify-exit"',
         'data-vc-stages',
+        'skill-passport',
+        'Your evidence, with its source attached',
+        'Private · not a score',
+        'data-passport-counts',
+        'data-passport-sections',
         'Ship an engineering ticket in simulation',
         'Simulated company',
         "aria-current','step'",
@@ -54,6 +59,9 @@ def test_lab_design_is_responsive_and_respects_reduced_motion():
     assert ".vc-stage-strip" in css
     assert ".vc-summary-grid" in css
     assert ".vc-ticket-panel" in css
+    assert ".passport-workspace" in css
+    assert ".passport-class-grid" in css
+    assert ".passport-provenance" in css
 
 
 def test_every_served_workspace_shell_loads_lab_styles():
