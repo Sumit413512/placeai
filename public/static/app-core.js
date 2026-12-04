@@ -974,7 +974,7 @@
       '<p data-lab-storage class="lab-note"></p><p data-lab-recommendation class="lab-recommendation"></p><nav data-lab-path class="lab-path" aria-label="Coding Lab learning missions"></nav><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
       '<div class="lab-grid"><aside class="panel lab-sidebar"><h3>Learning path</h3><label>Concept <select data-lab-lesson></select></label><label>Explanation <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label><p data-lab-progress aria-live="polite"></p><section data-lab-verification class="lab-verification" hidden><strong>Independent verification</strong><p data-lab-verification-copy></p><button type="button" class="button button-secondary" data-lab-action="verify-start">Verify independently</button></section></aside>'+
       '<section class="panel lab-editor"><div class="lab-editor-head"><div><h3 data-lab-title></h3><p data-lab-mode-copy class="lab-note"></p></div><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div><p data-lab-explanation></p><p data-lab-challenge hidden></p>'+
-      '<section data-lab-assessment class="lab-assessment-panel" hidden><div class="lab-assessment-head"><div><span class="lab-assessment-badge">Independent assessment</span><h4 data-lab-assessment-title></h4></div><button type="button" class="button button-secondary" data-lab-action="verify-exit">Return to practice</button></div><p data-lab-assessment-prompt></p><p data-lab-assessment-policy class="lab-note"></p></section>'+
+      '<section data-lab-assessment class="lab-assessment-panel" hidden><div class="lab-assessment-head"><div><span class="lab-assessment-badge">Independent assessment</span><h4 data-lab-assessment-title></h4></div><button type="button" class="button button-secondary" data-lab-action="verify-exit">Pause verification</button></div><p data-lab-assessment-prompt></p><p data-lab-assessment-policy class="lab-note"></p></section>'+
       '<div class="lab-mode-switcher" role="group" aria-label="Learning mode"><button type="button" data-lab-mode="example" aria-pressed="true">Learn</button><button type="button" data-lab-mode="debug" aria-pressed="false">Debug</button><button type="button" data-lab-mode="practice" aria-pressed="false">Challenge</button></div>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
       '<label data-lab-predict-block>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
@@ -1007,7 +1007,10 @@
       if(verification?.available){
         const ready=p.practice_status==='demonstrated';
         verify.disabled=!ready||assessmentMode;
-        if(verification.passed){
+        if(assessmentAttempt?.state==='started'&&!assessmentMode){
+          copy.textContent='Independent verification is paused. Resume it to continue; PlaceAI hints remain disabled until the attempt is submitted.';
+          verify.textContent='Resume verification';
+        }else if(verification.passed){
           copy.textContent='Version '+verification.latest_passed_version+' passed. This is concept-specific evidence, not broad Python mastery.';
           verify.textContent='Try another verification';
         }else if(ready){
@@ -1042,6 +1045,7 @@
       q('[data-lab-assessment-title]').textContent=task.title+' · version '+attempt.assessment_version;
       q('[data-lab-assessment-prompt]').textContent=task.prompt;
       q('[data-lab-assessment-policy]').textContent=task.assistance_policy;
+      q('[data-lab-action="verify-exit"]').textContent=attempt.state==='submitted'?'Return to practice':'Pause verification';
       q('[data-lab-mode-switcher]').hidden=true;
       q('[data-lab-explanation]').hidden=true;
       q('[data-lab-challenge]').hidden=true;
@@ -1058,7 +1062,8 @@
       reset();showProgress();
     }
     function exitAssessment(){
-      assessmentMode=false;assessmentAttempt=null;
+      const paused=assessmentAttempt?.state==='started';
+      assessmentMode=false;if(!paused)assessmentAttempt=null;
       q('[data-lab-assessment]').hidden=true;
       q('[data-lab-action="assessment-submit"]').hidden=true;
       q('[data-lab-path]').hidden=false;
@@ -1067,6 +1072,7 @@
       q('[data-lab-explanation]').hidden=false;
       selector.disabled=false;q('[data-lab-language]').disabled=false;
       setMode('example');showProgress();
+      status.textContent=paused?'Independent verification paused. Resume it before using PlaceAI hints for this concept.':'';
     }
     async function enterAssessment(){
       const p=evidence[lesson.id];
@@ -1094,7 +1100,7 @@
       q('[data-lab-predict-block]').hidden=mode!=='example';
       q('[data-lab-action="predict"]').hidden=mode!=='example';
       q('[data-lab-action="submit"]').hidden=mode!=='practice';
-      q('[data-lab-action="hint"]').hidden=mode==='example';
+      q('[data-lab-action="hint"]').hidden=mode==='example'||assessmentAttempt?.state==='started';
       q('[data-lab-challenge]').hidden=mode!=='practice';
       q('[data-lab-mode-copy]').textContent=mode==='example'
         ? 'Predict first, run the example, then inspect how each step changes state.'
@@ -1165,6 +1171,7 @@
         if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
         if(action==='assessment-submit'){
           assessmentAttempt=result.attempt;q('[data-lab-action="assessment-submit"]').hidden=true;
+          q('[data-lab-action="verify-exit"]').textContent='Return to practice';
           status.textContent=result.result.feedback+' '+result.result.scope;
           return;
         }
