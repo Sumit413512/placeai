@@ -1,0 +1,148 @@
+"""Verify current private-Lab/Virtual-Company Alembic revisions on isolated PostgreSQL."""
+from __future__ import annotations
+
+import os
+import sys
+
+from sqlalchemy import create_engine, inspect, text
+
+
+URL = os.environ["MIGRATION_TEST_DATABASE_URL"]
+STATE = sys.argv[1] if len(sys.argv) > 1 else "head"
+
+
+def assert_runtime_security(conn, table: str) -> None:
+    enabled = conn.execute(
+        text("SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass(:table)"),
+        {"table": f"public.{table}"},
+    ).scalar_one()
+    assert enabled is True, table
+
+    policy = conn.execute(
+        text(
+            "SELECT 1 FROM pg_policies "
+            "WHERE schemaname='public' AND tablename=:table "
+            "AND policyname='placeai_backend_runtime' AND 'placeai_render_runtime'=ANY(roles)"
+        ),
+        {"table": table},
+    ).scalar()
+    assert policy == 1, table
+
+    for role in ("placeai_render_runtime", "service_role"):
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            allowed = conn.execute(
+                text("SELECT has_table_privilege(:role, :table, :privilege)"),
+                {"role": role, "table": f"public.{table}", "privilege": privilege},
+            ).scalar_one()
+            assert allowed is True, (table, role, privilege)
+
+    for role in ("anon", "authenticated"):
+        allowed = conn.execute(
+            text("SELECT has_table_privilege(:role, :table, 'SELECT')"),
+            {"role": role, "table": f"public.{table}"},
+        ).scalar_one()
+        assert allowed is False, (table, role)
+
+
+engine = create_engine(URL, future=True)
+with engine.connect() as conn:
+    version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    inspector = inspect(conn)
+
+    if STATE == "downgraded":
+        assert version == "20261205_0038", version
+        assert inspector.has_table("coding_lab_assessment_attempts")
+        assert not inspector.has_table("virtual_company_sessions")
+        assert not inspector.has_table("virtual_company_events")
+        print("PlaceAI migration verification: downgrade to 0038 OK")
+        raise SystemExit(0)
+
+    assert STATE == "head", STATE
+    assert version == "20261205_0039", version
+
+    # Existing independent-assessment boundary remains intact.
+    assert inspector.has_table("coding_lab_assessment_attempts")
+    assessment_columns = {
+        item["name"] for item in inspector.get_columns("coding_lab_assessment_attempts")
+    }
+    expected_assessment = {
+        "id", "user_id", "request_id", "concept_id", "assessment_id",
+        "assessment_version", "evaluator_version", "variant_id", "state",
+        "passed", "submission_digest", "started_at", "submitted_at",
+    }
+    assert expected_assessment <= assessment_columns
+    assessment_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("coding_lab_assessment_attempts")
+    }
+    assert "uq_lab_assessment_request" in assessment_uniques
+    assessment_indexes = {
+        item["name"] for item in inspector.get_indexes("coding_lab_assessment_attempts")
+    }
+    assert {"ix_lab_assessment_owner_concept", "ix_lab_assessment_owner_state"} <= assessment_indexes
+    assert_runtime_security(conn, "coding_lab_assessment_attempts")
+
+    # New Virtual Company state/event persistence.
+    assert inspector.has_table("virtual_company_sessions")
+    session_columns = {
+        item["name"] for item in inspector.get_columns("virtual_company_sessions")
+    }
+    expected_session = {
+        "id", "user_id", "request_id", "scenario_id", "scenario_version", "state",
+        "workspace_source", "attempt_count", "initial_submission_digest",
+        "final_submission_digest", "started_at", "updated_at", "completed_at",
+    }
+    assert expected_session <= session_columns, sorted(expected_session - session_columns)
+
+    session_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("virtual_company_sessions")
+    }
+    assert "uq_virtual_company_session_request" in session_uniques
+    raw_session_indexes = inspector.get_indexes("virtual_company_sessions")
+    session_indexes = {item["name"] for item in raw_session_indexes}
+    assert "ix_virtual_company_owner_scenario" in session_indexes
+    assert "uq_virtual_company_active_scenario" in session_indexes
+    active_index = next(
+        item for item in raw_session_indexes
+        if item["name"] == "uq_virtual_company_active_scenario"
+    )
+    assert active_index.get("unique") is True
+    session_checks = {
+        item["name"] for item in inspector.get_check_constraints("virtual_company_sessions")
+    }
+    assert {
+        "ck_virtual_company_session_state",
+        "ck_virtual_company_attempt_count",
+    } <= session_checks
+    session_fks = inspector.get_foreign_keys("virtual_company_sessions")
+    assert any(
+        item.get("referred_table") == "users"
+        and item.get("constrained_columns") == ["user_id"]
+        for item in session_fks
+    ), session_fks
+    assert_runtime_security(conn, "virtual_company_sessions")
+
+    assert inspector.has_table("virtual_company_events")
+    event_columns = {item["name"] for item in inspector.get_columns("virtual_company_events")}
+    expected_event = {
+        "id", "session_id", "request_id", "event_type", "outcome", "payload_digest", "created_at",
+    }
+    assert expected_event <= event_columns, sorted(expected_event - event_columns)
+    event_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("virtual_company_events")
+    }
+    assert "uq_virtual_company_event_request" in event_uniques
+    event_indexes = {item["name"] for item in inspector.get_indexes("virtual_company_events")}
+    assert "ix_virtual_company_event_session" in event_indexes
+    event_fks = inspector.get_foreign_keys("virtual_company_events")
+    assert any(
+        item.get("referred_table") == "virtual_company_sessions"
+        and item.get("constrained_columns") == ["session_id"]
+        for item in event_fks
+    ), event_fks
+    assert_runtime_security(conn, "virtual_company_events")
+
+    for table in ("coding_lab_evidence", "builder_lab_projects", "builder_lab_tasks"):
+        assert inspector.has_table(table)
+        assert_runtime_security(conn, table)
+
+print("PlaceAI migration verification: head 0039 OK")
