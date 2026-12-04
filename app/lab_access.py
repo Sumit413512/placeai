@@ -4,7 +4,8 @@ import os
 
 APPROVED_PREVIEW_BRANCHES = frozenset({
     "feat/coding-lab-foundation-20261204",
-    "feat/placeai-labs-evidence-slice-20261204",\n    "feat/placeai-virtual-company-slice-20261205",
+    "feat/placeai-labs-evidence-slice-20261204",
+    "feat/placeai-virtual-company-slice-20261205",
 })
 
 
