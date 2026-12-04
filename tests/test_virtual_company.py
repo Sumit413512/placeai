@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.lab_models import VirtualCompanyAction
 from app.models import User, UserRole
 from app.routers import virtual_company
 from app.utils import create_access_token
@@ -226,6 +227,11 @@ def test_virtual_company_state_machine_is_owner_scoped_idempotent_and_recoverabl
     ).json() == complete_payload
 
     detail = c.get(f"/virtual-company/sessions/{session_id}", headers=h).json()
+    with company.sessions() as db:
+        audit_rows = db.query(VirtualCompanyAction).filter_by(session_id=session_id).all()
+        assert audit_rows
+        assert all(correct_source not in row.result_json for row in audit_rows)
+        assert all("final = total - discount" not in row.result_json for row in audit_rows)
     actions = [(item["action"], item["outcome"]) for item in detail["timeline"]]
     assert ("onboard", "passed") in actions
     assert ("reproduce", "passed") in actions
