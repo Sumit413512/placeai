@@ -33,7 +33,7 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
         'independently assessed.',
         "['Learning','virtual-company','Virtual Company']",
         'Simulated workplace',
-        'not employment history',
+        'This is not employment or an employer-issued experience record.',
     ):
         assert marker in source
 
