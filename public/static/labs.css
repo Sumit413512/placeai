@@ -95,11 +95,14 @@
   .lab-trace { grid-column: 1 / -1; }
 }
 
-@media (max-width: 720px) {
-  .lab-workspace { padding: 14px; border-radius: 16px; }
+@media (max-width: 900px) {
   .lab-grid { grid-template-columns: minmax(0, 1fr); }
   .lab-sidebar { position: static; }
   .lab-trace { grid-column: auto; }
+}
+
+@media (max-width: 720px) {
+  .lab-workspace { padding: 14px; border-radius: 16px; }
   .lab-editor textarea { min-height: 210px; }
   .lab-workspace .row-actions { flex-wrap: wrap; }
   .lab-workspace .button { min-height: 44px; }
