@@ -1,0 +1,344 @@
+"""Owner-private Skill Passport aggregation from existing PlaceAI evidence sources."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from app import coding_assessment
+from app import coding_lab_engine as lab
+from app import virtual_company_engine as simulation
+from app.lab_models import BuilderProject, BuilderTask, CodingAssessmentAttempt, CodingEvidence
+from app.models import StudentProfile, User
+from app.virtual_company_models import VirtualCompanySession
+
+
+VERSION = "placeai-skill-passport-1"
+
+EVIDENCE_CLASSES = [
+    {
+        "id": "independently_assessed",
+        "label": "Independently assessed",
+        "meaning": "Passed a specific versioned PlaceAI assessment.",
+        "verification": "versioned_placeai_assessment",
+    },
+    {
+        "id": "simulated_workplace",
+        "label": "Simulated workplace application",
+        "meaning": "Completed a versioned PlaceAI simulated workplace scenario.",
+        "verification": "placeai_simulated_application",
+    },
+    {
+        "id": "practice_observed",
+        "label": "Practice observed",
+        "meaning": "Completed a server-checked PlaceAI practice challenge.",
+        "verification": "server_observed_practice",
+    },
+    {
+        "id": "project_contribution",
+        "label": "Project contribution",
+        "meaning": "Recorded completion of a task in the student's private Builder project.",
+        "verification": "student_recorded_contribution",
+    },
+    {
+        "id": "self_reported",
+        "label": "Self-reported",
+        "meaning": "Skill listed by the student on their profile.",
+        "verification": "none",
+    },
+]
+
+CLASS_ORDER = {item["id"]: index for index, item in enumerate(EVIDENCE_CLASSES)}
+SCENARIO_CONCEPTS = {
+    simulation.SCENARIO_ID: {"python.variables.v1"},
+}
+
+
+def iso(value) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat() + ("Z" if value.tzinfo is None else "")
+
+
+def concept_title(concept_id: str) -> str:
+    try:
+        return lab.public_lesson(concept_id)["title"]
+    except (KeyError, lab.LabError):
+        return concept_id
+
+
+def _self_reported(profile: StudentProfile | None) -> list[dict]:
+    if not profile:
+        return []
+    seen, items = set(), []
+    for raw in profile.skills:
+        label = " ".join(str(raw or "").split())
+        key = label.casefold()
+        if not label or key in seen:
+            continue
+        seen.add(key)
+        items.append({
+            "evidence_class": "self_reported",
+            "title": label,
+            "claim": f"{label} is listed on the student's PlaceAI profile.",
+            "source": {"type": "student_profile"},
+            "limitations": ["Self-reported only; PlaceAI has not verified this skill from this record."],
+        })
+    return items
+
+
+def _practice(db: Session, user: User) -> list[dict]:
+    rows = db.query(CodingEvidence).filter(
+        CodingEvidence.user_id == user.id,
+        CodingEvidence.kind == "challenge",
+        CodingEvidence.correct.is_(True),
+    ).order_by(CodingEvidence.created_at, CodingEvidence.id).all()
+    grouped: dict[str, dict] = {}
+    seen = set()
+    for row in rows:
+        signature = (row.lesson_id, row.payload_digest)
+        if signature in seen:
+            continue
+        seen.add(signature)
+        entry = grouped.setdefault(row.lesson_id, {
+            "count": 0,
+            "first": row.created_at,
+            "last": row.created_at,
+        })
+        entry["count"] += 1
+        entry["last"] = row.created_at
+    return [{
+        "evidence_class": "practice_observed",
+        "title": concept_title(concept_id),
+        "claim": f"Completed server-checked PlaceAI practice for {concept_title(concept_id)}.",
+        "source": {
+            "type": "coding_lab_challenge",
+            "concept_id": concept_id,
+            "unique_successful_submissions": data["count"],
+            "first_observed_at": iso(data["first"]),
+            "last_observed_at": iso(data["last"]),
+        },
+        "limitations": [
+            "This is assisted practice evidence, not an independent assessment or broad skill mastery."
+        ],
+    } for concept_id, data in sorted(grouped.items())]
+
+
+def _assessments(db: Session, user: User) -> list[dict]:
+    rows = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id,
+        state="submitted",
+        passed=True,
+    ).order_by(CodingAssessmentAttempt.submitted_at, CodingAssessmentAttempt.id).all()
+    latest: dict[tuple[str, str, str, str], CodingAssessmentAttempt] = {}
+    for row in rows:
+        key = (row.concept_id, row.assessment_id, row.assessment_version, row.evaluator_version)
+        latest[key] = row
+    items = []
+    for key, row in sorted(latest.items(), key=lambda pair: pair[0]):
+        items.append({
+            "evidence_class": "independently_assessed",
+            "title": concept_title(row.concept_id),
+            "claim": (
+                f"Passed PlaceAI assessment {row.assessment_id} version {row.assessment_version} "
+                f"for {concept_title(row.concept_id)}."
+            ),
+            "source": {
+                "type": "coding_lab_assessment",
+                "source_id": row.id,
+                "concept_id": row.concept_id,
+                "assessment_id": row.assessment_id,
+                "assessment_version": row.assessment_version,
+                "evaluator_version": row.evaluator_version,
+                "submission_digest": row.submission_digest,
+                "submitted_at": iso(row.submitted_at),
+            },
+            "limitations": [
+                "This verifies this specific PlaceAI assessment, not broad Python mastery.",
+                "The PlaceAI assessment interface disabled PlaceAI hints/reference solutions; external tool use is not claimed to be prevented.",
+            ],
+        })
+    return items
+
+
+def _simulations(db: Session, user: User) -> list[dict]:
+    rows = db.query(VirtualCompanySession).filter_by(
+        user_id=user.id,
+        state="completed",
+    ).order_by(VirtualCompanySession.completed_at, VirtualCompanySession.id).all()
+    items = []
+    for row in rows:
+        try:
+            spec = simulation.definition(row.scenario_id, row.scenario_version)
+        except simulation.ScenarioError:
+            items.append({
+                "evidence_class": "simulated_workplace",
+                "title": row.scenario_id,
+                "claim": "A historical PlaceAI simulation completion exists, but its scenario definition is unavailable.",
+                "source": {
+                    "type": "virtual_company_session",
+                    "source_id": row.id,
+                    "scenario_id": row.scenario_id,
+                    "scenario_version": row.scenario_version,
+                    "source_status": "unavailable",
+                    "completed_at": iso(row.completed_at),
+                },
+                "limitations": [
+                    "PlaceAI cannot safely reconstruct unavailable historical scenario context.",
+                    "This record is not employment history.",
+                ],
+            })
+            continue
+        items.append({
+            "evidence_class": "simulated_workplace",
+            "title": f"{spec['role']} · {spec['ticket_id']}",
+            "claim": (
+                f"Completed the {spec['ticket_id']} task in the simulated {spec['company']} "
+                f"{spec['project']} workplace scenario."
+            ),
+            "source": {
+                "type": "virtual_company_session",
+                "source_id": row.id,
+                "scenario_id": row.scenario_id,
+                "scenario_version": row.scenario_version,
+                "evaluator_version": spec["evaluator_version"],
+                "ticket_id": spec["ticket_id"],
+                "initial_patch_digest": row.initial_submission_digest,
+                "final_patch_digest": row.final_submission_digest,
+                "completed_at": iso(row.completed_at),
+                "source_status": "available",
+            },
+            "limitations": [
+                "This is PlaceAI simulated workplace evidence, not employment history or employer validation."
+            ],
+        })
+    return items
+
+
+def _builder(db: Session, user: User) -> list[dict]:
+    rows = db.query(BuilderTask, BuilderProject).join(
+        BuilderProject,
+        BuilderTask.project_id == BuilderProject.id,
+    ).filter(
+        BuilderProject.owner_id == user.id,
+        BuilderTask.completed.is_(True),
+    ).order_by(BuilderTask.created_at, BuilderTask.id).all()
+    return [{
+        "evidence_class": "project_contribution",
+        "title": task.title,
+        "claim": f"Recorded completion of '{task.title}' in private project '{project.title}'.",
+        "source": {
+            "type": "builder_task",
+            "source_id": task.id,
+            "project_id": project.id,
+            "project_title": project.title,
+            "concept_id": task.concept_id,
+            "concept_title": concept_title(task.concept_id) if task.concept_id else None,
+            "recorded_at": iso(task.created_at),
+        },
+        "limitations": [
+            "This is a student-owned project contribution record, not independent skill verification or employment."
+        ],
+    } for task, project in rows]
+
+
+def _recommendations(items: list[dict]) -> list[dict]:
+    practice = {
+        item["source"]["concept_id"]
+        for item in items
+        if item["evidence_class"] == "practice_observed"
+    }
+    assessed = {
+        item["source"]["concept_id"]
+        for item in items
+        if item["evidence_class"] == "independently_assessed"
+    }
+    simulations = {
+        item["source"]["scenario_id"]
+        for item in items
+        if item["evidence_class"] == "simulated_workplace"
+        and item["source"].get("source_status") == "available"
+    }
+    self_reported = {
+        item["title"].casefold()
+        for item in items
+        if item["evidence_class"] == "self_reported"
+    }
+    recommendations = []
+
+    if "python" in self_reported and "python.variables.v1" not in practice:
+        recommendations.append({
+            "type": "practice",
+            "title": "Turn your Python profile claim into observed practice",
+            "description": "Start the supported Variables and expressions Coding Lab challenge.",
+            "target_view": "coding-lab",
+            "concept_id": "python.variables.v1",
+        })
+
+    for concept_id in sorted(practice - assessed):
+        if concept_id in coding_assessment.ASSESSMENTS:
+            recommendations.append({
+                "type": "independent_assessment",
+                "title": f"Verify {concept_title(concept_id)} independently",
+                "description": "A PlaceAI independent assessment exists for this practiced concept.",
+                "target_view": "coding-lab",
+                "concept_id": concept_id,
+            })
+
+    for scenario_id, concepts in SCENARIO_CONCEPTS.items():
+        if assessed.intersection(concepts) and scenario_id not in simulations:
+            recommendations.append({
+                "type": "simulated_application",
+                "title": "Apply verified evidence in a simulated engineering task",
+                "description": (
+                    "An available Virtual Company scenario is explicitly mapped to evidence you have already passed."
+                ),
+                "target_view": "virtual-company",
+                "scenario_id": scenario_id,
+            })
+
+    if not recommendations:
+        recommendations.append({
+            "type": "none",
+            "title": "No stronger PlaceAI evidence step is currently available",
+            "description": (
+                "Your passport only recommends stronger evidence paths that PlaceAI currently implements and can verify."
+            ),
+            "target_view": None,
+        })
+    return recommendations[:3]
+
+
+def build_passport(db: Session, user: User) -> dict:
+    profile = user.student_profile or db.query(StudentProfile).filter_by(user_id=user.id).first()
+    items = [
+        *_assessments(db, user),
+        *_simulations(db, user),
+        *_practice(db, user),
+        *_builder(db, user),
+        *_self_reported(profile),
+    ]
+    items.sort(key=lambda item: (CLASS_ORDER[item["evidence_class"]], item["title"].casefold()))
+    counts = {item["id"]: 0 for item in EVIDENCE_CLASSES}
+    for item in items:
+        counts[item["evidence_class"]] += 1
+    return {
+        "version": VERSION,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "student": {
+            "name": (profile.full_name if profile else None) or user.username,
+            "degree": profile.degree if profile else None,
+            "branch": profile.branch if profile else None,
+        },
+        "evidence_classes": EVIDENCE_CLASSES,
+        "counts": counts,
+        "items": items,
+        "recommendations": _recommendations(items),
+        "limitations": [
+            "This private passport is an evidence index, not a mastery, employability or hiring score.",
+            "Self-reported skills and Builder task completion are not verified competencies.",
+            "Simulated workplace records are not employment history.",
+            "Public sharing, QR credentials and employer/government recognition are not enabled in this slice.",
+        ],
+        "public_sharing": False,
+    }
