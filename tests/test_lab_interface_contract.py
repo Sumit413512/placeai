@@ -21,11 +21,19 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
         'data-lab-assessment',
         'data-lab-action="assessment-submit"',
         'data-lab-action="verify-exit"',
+        'data-vc-stages',
+        'data-vc-status',
+        'data-vc-code',
+        'data-vc-action="run"',
+        'data-vc-action="submit"',
         'data-lab-action="play"',
         'data-lab-stack',
         'data-builder-journey',
         'Verified project evidence:',
         'independently assessed.',
+        "['Learning','virtual-company','Virtual Company']",
+        'Simulated workplace',
+        'not employment history',
     ):
         assert marker in source
 
@@ -40,6 +48,9 @@ def test_lab_design_is_responsive_and_respects_reduced_motion():
     assert "--lab-navy: var(--pa-lock-navy-900, #001c49)" in css
     assert ".lab-verification" in css
     assert ".lab-assessment-panel" in css
+    assert ".vc-stage-strip" in css
+    assert ".vc-summary-grid" in css
+    assert ".vc-ticket-panel" in css
 
 
 def test_every_served_workspace_shell_loads_lab_styles():
