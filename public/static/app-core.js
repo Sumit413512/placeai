@@ -64,6 +64,7 @@
   navIcons['study-tracker'] = navIcons.roadmap;
   navIcons['coding-lab'] = navIcons.documents;
   navIcons['builder-lab'] = navIcons.roadmap;
+  navIcons['virtual-company'] = navIcons.jobs;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
   navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
@@ -78,6 +79,9 @@
     contextAction: null,
     profile: null,
     studentAccess: null,
+    virtualCompanyEnabled: false,
+    virtualCompanyStorageMode: null,
+    virtualCompanySessionId: null,
   };
 
   const studentViewPlugins = new Map();
@@ -313,8 +317,16 @@
       items = items.filter(([,id]) => allowed.has(id));
       items = [...items, ['Account','billing','Plan & billing']];
     }
-    if (state.me.role === 'student' && state.codingLabEnabled) {
-      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
+    if (state.me.role === 'student' && (state.codingLabEnabled || state.virtualCompanyEnabled)) {
+      items = items.flatMap(item => {
+        if (item[1] !== 'learning-hub') return [item];
+        const learning = [['Learning', 'learning-hub', item[2]]];
+        if (state.codingLabEnabled) {
+          learning.push(['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']);
+        }
+        if (state.virtualCompanyEnabled) learning.push(['Learning', 'virtual-company', 'Virtual Company']);
+        return learning;
+      });
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -619,8 +631,22 @@
     state.labStorageMode = null;
     state.labLessonId = null;
     state.builderProjectId = null;
+    state.virtualCompanyEnabled = false;
+    state.virtualCompanyStorageMode = null;
+    state.virtualCompanySessionId = null;
     if (state.me.role === 'student') {
-      try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
+      const [labs, company] = await Promise.all([
+        api('/coding-lab/status').catch(() => null),
+        api('/virtual-company/status').catch(() => null)
+      ]);
+      if (labs) {
+        state.codingLabEnabled = labs.enabled === true;
+        state.labStorageMode = labs.storage_mode;
+      }
+      if (company) {
+        state.virtualCompanyEnabled = company.enabled === true;
+        state.virtualCompanyStorageMode = company.storage_mode;
+      }
     }
     mountNav();
     await updateNotificationBadge();
@@ -1258,7 +1284,153 @@
     if(state.builderProjectId&&data.items.some(p=>p.id===state.builderProjectId))await open(state.builderProjectId);
   }
 
+
+  async function renderVirtualCompany() {
+    setPage('Virtual Company','Professional simulation');setContextAction();
+    const [catalog,sessionsData]=await Promise.all([
+      api('/virtual-company/scenarios'),
+      api('/virtual-company/sessions')
+    ]);
+    if(state.view!=='virtual-company')return;
+    const root=document.createElement('section');root.className='lab-workspace virtual-company-workspace';
+    root.innerHTML=
+      '<header class="vc-head"><div><div class="vc-eyebrow"><span class="vc-simulation-badge">Simulation</span><span>Software engineering workplace</span></div><h2>Work the ticket, not a chatbot</h2><p>Reproduce a real defect, repair code, pass hidden tests and defend the root cause.</p></div></header>'+
+      '<p data-vc-storage class="vc-storage-note" role="note"></p>'+
+      '<div class="vc-layout"><aside class="panel vc-sidebar"><h3>Your simulation</h3><div data-vc-session-list class="vc-session-list"></div><button type="button" class="button button-secondary button-full" data-vc-new>Start new simulation</button><p class="lab-note">Completed records are simulated professional evidence only. They are never employment history.</p></aside>'+
+      '<main class="panel vc-main"><div data-vc-empty></div><div data-vc-detail hidden></div></main></div>'+
+      '<p data-vc-status role="status" aria-live="polite"></p>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q=s=>root.querySelector(s), status=q('[data-vc-status]'), list=q('[data-vc-session-list]'),
+      detail=q('[data-vc-detail]'), empty=q('[data-vc-empty]'), startNew=q('[data-vc-new]');
+    q('[data-vc-storage]').textContent=state.virtualCompanyStorageMode==='temporary'
+      ? 'Temporary preview storage; this simulation may disappear when the preview restarts.'
+      : '';
+    const scenario=catalog.items?.[0];
+    let sessions=sessionsData.items||[], busy=false;
+
+    function setStatus(message){if(root.isConnected)status.textContent=message||'';}
+    async function work(fn){
+      if(busy)return;busy=true;root.setAttribute('aria-busy','true');
+      try{await fn();}catch(error){setStatus(error.message||'Could not complete this simulation action.');}
+      finally{busy=false;root.removeAttribute('aria-busy');}
+    }
+    function stageIndex(value){return ({onboarding:0,reproducing:1,implementing:2,review:3,completed:4})[value]??0;}
+    function timeline(stateValue){
+      const current=stageIndex(stateValue), stages=['Onboarding','Reproduce','Fix','Review'];
+      const nav=document.createElement('ol');nav.className='vc-timeline';nav.setAttribute('aria-label','Simulation progress');
+      stages.forEach((label,index)=>{
+        const item=document.createElement('li');
+        item.className=(index<current?'is-complete ':index===current&&current<4?'is-current ':'')+'vc-stage';
+        if(stateValue==='completed')item.classList.add('is-complete');
+        item.innerHTML='<span></span><strong></strong>';
+        item.querySelector('span').textContent=String(index+1).padStart(2,'0');
+        item.querySelector('strong').textContent=label;
+        if(index===current&&current<4)item.setAttribute('aria-current','step');
+        nav.append(item);
+      });
+      return nav;
+    }
+    function sessionButton(item){
+      const button=document.createElement('button');button.type='button';button.className='vc-session-button';
+      if(item.id===state.virtualCompanySessionId)button.classList.add('is-current');
+      const title=document.createElement('strong');title.textContent=item.ticket_id+' · '+item.scenario.title;
+      const meta=document.createElement('span');meta.textContent=item.state.replaceAll('_',' ');
+      button.append(title,meta);button.onclick=()=>work(()=>open(item.id));return button;
+    }
+    function renderSessions(){
+      list.replaceChildren(...sessions.map(sessionButton));
+      if(!sessions.length){const note=document.createElement('p');note.className='lab-note';note.textContent='No simulation sessions yet.';list.append(note);}
+    }
+    function renderStart(){
+      detail.hidden=true;empty.hidden=false;empty.replaceChildren();
+      const card=document.createElement('section');card.className='vc-start-card';
+      const badge=document.createElement('span');badge.className='vc-simulation-badge';badge.textContent='Simulation';
+      const title=document.createElement('h3');title.textContent=scenario?.title||'Software engineering simulation';
+      const copy=document.createElement('p');copy.textContent=scenario?.summary||'Complete a professional software-engineering task.';
+      const meta=document.createElement('div');meta.className='vc-meta';
+      for(const [label,value] of [['Role',scenario?.role],['Company',scenario?.company],['Product',scenario?.product],['Ticket',scenario?.ticket_id]]){
+        const item=document.createElement('div');item.innerHTML='<span></span><strong></strong>';
+        item.querySelector('span').textContent=label;item.querySelector('strong').textContent=value||'—';meta.append(item);
+      }
+      const notice=document.createElement('p');notice.className='vc-claim-note';notice.textContent=scenario?.simulation_notice||'This is a simulated professional experience.';
+      const button=document.createElement('button');button.type='button';button.className='button button-primary';button.textContent='Start simulation';
+      button.onclick=()=>work(async()=>{const created=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),scenario_id:scenario.scenario_id})});await refreshSessions();await open(created.id);});
+      card.append(badge,title,copy,meta,notice,button);empty.append(card);
+    }
+    async function refreshSessions(){
+      sessions=(await api('/virtual-company/sessions')).items||[];renderSessions();
+    }
+    function addHeader(session,target){
+      const head=document.createElement('div');head.className='vc-ticket-head';
+      const left=document.createElement('div'), badge=document.createElement('span');badge.className='vc-simulation-badge';badge.textContent='Simulation';
+      const title=document.createElement('h3');title.textContent=session.ticket_id+' · '+session.scenario.title;
+      const meta=document.createElement('p');meta.className='lab-note';meta.textContent=session.role+' · '+session.scenario.company+' · '+session.scenario.product;
+      left.append(badge,title,meta);
+      const statePill=document.createElement('span');statePill.className='vc-state-pill';statePill.textContent=session.state.replaceAll('_',' ');
+      head.append(left,statePill);target.append(head,timeline(session.state));
+    }
+    function infoGrid(values){
+      const grid=document.createElement('div');grid.className='vc-meta';
+      for(const [label,value] of values){const item=document.createElement('div');item.innerHTML='<span></span><strong></strong>';item.querySelector('span').textContent=label;item.querySelector('strong').textContent=String(value??'—');grid.append(item);}
+      return grid;
+    }
+    async function open(id){
+      const session=await api('/virtual-company/sessions/'+encodeURIComponent(id));
+      if(!root.isConnected||state.view!=='virtual-company')return;
+      state.virtualCompanySessionId=id;renderSessions();empty.hidden=true;detail.hidden=false;detail.replaceChildren();addHeader(session,detail);
+      const body=document.createElement('section');body.className='vc-stage-panel';detail.append(body);
+      const stageTitle=document.createElement('h4'), stageCopy=document.createElement('p');body.append(stageTitle,stageCopy);
+      if(session.state==='onboarding'){
+        stageTitle.textContent='Understand the product and your responsibility';
+        stageCopy.textContent=session.scenario.onboarding.product_context;
+        const expectation=document.createElement('div');expectation.className='vc-callout';expectation.textContent=session.scenario.onboarding.engineering_expectation;body.append(expectation);
+        const action=document.createElement('button');action.type='button';action.className='button button-primary';action.textContent='Begin ticket';
+        action.onclick=()=>work(async()=>{await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/onboard',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID()})});setStatus('Onboarding complete. Reproduce the reported issue next.');await open(id);});body.append(action);
+      }else if(session.state==='reproducing'){
+        stageTitle.textContent='Reproduce the reported defect';
+        stageCopy.textContent='Confirm the reported behavior before editing the implementation.';
+        const report=session.scenario.bug_report;body.append(infoGrid([['Reported input',report.reported_input],['Reported result',report.reported_actual],['Expected result',report.reported_expected]]));
+        const result=document.createElement('div');result.className='vc-callout';result.hidden=true;body.append(result);
+        const action=document.createElement('button');action.type='button';action.className='button button-primary';action.textContent='Reproduce bug';
+        action.onclick=()=>work(async()=>{const response=await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/reproduce',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID()})});result.hidden=false;result.textContent='Reproduced: '+response.reproduction.actual+' instead of '+response.reproduction.expected+'.';setStatus(response.message);await open(id);});body.append(action);
+      }else if(session.state==='implementing'){
+        stageTitle.textContent='Repair the implementation';
+        stageCopy.textContent='Keep the function contract intact. Run your code as often as needed, save the draft, then submit it to the server-owned hidden tests.';
+        const editor=document.createElement('textarea');editor.className='vc-code-editor';editor.rows=12;editor.spellcheck=false;editor.value=session.draft_source||session.scenario.buggy_source||'';editor.setAttribute('aria-label','Simulation code editor');body.append(editor);
+        const actions=document.createElement('div');actions.className='row-actions';
+        const run=document.createElement('button');run.type='button';run.className='button button-secondary';run.textContent='Run code';
+        const save=document.createElement('button');save.type='button';save.className='button button-secondary';save.textContent='Save draft';
+        const submit=document.createElement('button');submit.type='button';submit.className='button button-primary';submit.textContent='Submit fix';
+        actions.append(run,save,submit);body.append(actions);
+        const output=document.createElement('div');output.className='vc-test-result';output.hidden=true;body.append(output);
+        run.onclick=()=>work(async()=>{const result=await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/run',{method:'POST',body:JSON.stringify({source:editor.value})});output.hidden=false;output.textContent='Program output: '+(result.output?.join(', ')||'no output');setStatus('Code executed in the bounded PlaceAI runtime.');});
+        save.onclick=()=>work(async()=>{await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/draft',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),source:editor.value})});setStatus('Draft saved.');});
+        submit.onclick=()=>work(async()=>{const response=await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/submit',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),source:editor.value})});const tests=response.evaluation.hidden_tests;output.hidden=false;output.classList.toggle('is-pass',response.evaluation.passed);output.textContent='Visible test '+(response.evaluation.visible_test.passed?'passed':'failed')+' · Hidden tests '+tests.passed+'/'+tests.total+' passed.';setStatus(response.message);if(response.session.state!=='implementing')await open(id);});
+      }else if(session.state==='review'){
+        stageTitle.textContent='Defend the root cause';
+        stageCopy.textContent='Your fix passed the required tests. Identify the defect that your code change actually corrected.';
+        const form=document.createElement('form');form.className='vc-review-options';
+        for(const option of session.scenario.root_cause_options||[]){const label=document.createElement('label'),radio=document.createElement('input');radio.type='radio';radio.name='root-cause';radio.value=option.id;label.append(radio,document.createTextNode(' '+option.label));form.append(label);}
+        const action=document.createElement('button');action.type='submit';action.className='button button-primary';action.textContent='Complete code review';form.append(action);body.append(form);
+        form.onsubmit=e=>{e.preventDefault();const selected=form.elements['root-cause']?.value;if(!selected){setStatus('Choose the root cause supported by your fix.');return;}work(async()=>{const response=await api('/virtual-company/sessions/'+encodeURIComponent(id)+'/review',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),root_cause_id:selected})});setStatus(response.message);if(response.session.state==='completed')await open(id);});};
+      }else{
+        stageTitle.textContent='Ticket completed';
+        stageCopy.textContent='You reproduced a defect, implemented a general fix, passed server-owned tests and defended the root cause.';
+        const evidence=session.evidence;body.append(infoGrid([['Tests passed',evidence.tests_passed?'Yes':'No'],['Root cause confirmed',evidence.root_cause_confirmed?'Yes':'No'],['Scenario version',evidence.scenario_version]]));
+        const notice=document.createElement('div');notice.className='vc-claim-note';notice.textContent=evidence.claim_limit;body.append(notice);
+        const again=document.createElement('button');again.type='button';again.className='button button-secondary';again.textContent='Start a new simulation run';
+        again.onclick=()=>work(async()=>{const created=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),scenario_id:session.scenario.scenario_id})});await refreshSessions();await open(created.id);});body.append(again);
+      }
+    }
+    startNew.onclick=()=>{state.virtualCompanySessionId=null;renderSessions();renderStart();};
+    renderSessions();
+    const active=sessions.find(item=>item.state!=='completed');
+    const selected=sessions.find(item=>item.id===state.virtualCompanySessionId);
+    if(selected||active)await open((selected||active).id);else renderStart();
+  }
+
   async function renderStudent(view) {
+    if(view==='virtual-company'&&state.virtualCompanyEnabled)return renderVirtualCompany();
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
