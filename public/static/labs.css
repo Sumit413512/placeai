@@ -210,6 +210,142 @@
   color: var(--lab-ink);
 }
 
+.vc-simulated-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--lab-blue-200);
+  border-radius: 999px;
+  background: var(--lab-blue-soft);
+  color: var(--lab-blue-deep);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.vc-stage-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin: 16px 0;
+}
+.vc-stage {
+  min-width: 0;
+  padding: 9px 8px;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: #fff;
+  color: #58738a;
+  font-size: .82rem;
+  font-weight: 800;
+  text-align: center;
+}
+.vc-stage.is-done {
+  border-color: var(--lab-blue-200);
+  background: var(--lab-blue-faint);
+  color: var(--lab-blue-deep);
+}
+.vc-stage.is-current {
+  border-color: var(--lab-blue);
+  background: var(--lab-blue-soft);
+  box-shadow: inset 0 0 0 1px var(--lab-blue);
+}
+.vc-context { margin-bottom: 14px; }
+.vc-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.vc-summary-grid > div {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--lab-line);
+  border-radius: 11px;
+  background: var(--lab-blue-faint);
+}
+.vc-summary-grid small,
+.vc-summary-grid strong { display: block; }
+.vc-summary-grid small { margin-bottom: 4px; color: #5a7389; }
+.vc-summary-grid strong { overflow-wrap: anywhere; color: var(--lab-navy); }
+.vc-start-card h3,
+.vc-ticket-panel h3,
+.vc-complete h3 { color: var(--lab-navy); }
+.vc-code-preview {
+  max-height: 300px;
+  overflow: auto;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  background: var(--lab-navy-deep);
+  color: #e9f5ff;
+  line-height: 1.55;
+}
+.vc-ticket-panel textarea {
+  width: 100%;
+  min-height: 280px;
+  resize: vertical;
+  border-color: var(--lab-blue-200);
+  background: var(--lab-navy-deep);
+  color: #e9f5ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .94rem;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.vc-ticket-head,
+.vc-review {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.vc-attempts {
+  flex: 0 0 auto;
+  color: #547087;
+  font-size: .84rem;
+  font-weight: 700;
+}
+.vc-review {
+  display: block;
+  margin: 12px 0 16px;
+  padding: 13px 14px;
+  border-left: 4px solid var(--lab-blue);
+  border-radius: 0 11px 11px 0;
+  background: var(--lab-blue-faint);
+}
+.vc-review strong { color: var(--lab-navy); }
+.vc-review p { margin: 6px 0 0; color: var(--lab-ink); }
+.vc-output {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--lab-ink);
+  line-height: 1.45;
+}
+.vc-history {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.vc-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: var(--lab-blue-faint);
+}
+.vc-history strong { color: var(--lab-ink); text-transform: capitalize; }
+.vc-history span { color: #547087; text-transform: capitalize; }
+
 @media (max-width: 1120px) {
   .lab-grid { grid-template-columns: minmax(170px, .65fr) minmax(360px, 1.35fr); }
   .lab-trace { grid-column: 1 / -1; }
@@ -217,6 +353,7 @@
 
 @media (max-width: 900px) {
   .lab-grid { grid-template-columns: minmax(0, 1fr); }
+  .vc-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lab-sidebar { position: static; }
   .lab-trace { grid-column: auto; }
 }
@@ -230,4 +367,9 @@
   .lab-workspace .row-actions { flex-wrap: wrap; }
   .lab-workspace .button { min-height: 44px; }
   .lab-path { grid-template-columns: minmax(0, 1fr); }
+  .vc-stage-strip { grid-template-columns: minmax(0, 1fr); }
+  .vc-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .vc-ticket-head { flex-direction: column; }
+  .vc-history li { align-items: flex-start; flex-direction: column; }
+  .vc-ticket-panel textarea { min-height: 240px; }
 }
