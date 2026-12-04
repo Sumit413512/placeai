@@ -111,6 +111,9 @@ def test_independent_assessment_is_practice_gated_private_versioned_and_idempote
                           json={"level":5, "request_id":str(uuid4())})
     assert blocked_hint.status_code == 409
     assert "disabled" in blocked_hint.json()["detail"].lower()
+    other_hint = c.post("/coding-lab/lessons/python.loops.v1/hint", headers=h,
+                        json={"level":1, "request_id":str(uuid4())})
+    assert other_hint.status_code == 200
     assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
                   json={"request_id":start_id}).json()["id"] == attempt["id"]
     # A different request ID still resumes the one active assessment for this concept.
