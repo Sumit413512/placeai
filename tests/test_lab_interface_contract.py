@@ -26,7 +26,8 @@ def test_lab_design_is_responsive_and_respects_reduced_motion():
     assert "@media (max-width: 720px)" in css
     assert "prefers-reduced-motion: reduce" in css
     assert ".lab-focus .lab-grid" in css
-    assert "#0878da" in css
+    assert "--lab-blue: var(--pa-lock-blue-600, #0068e6)" in css
+    assert "--lab-navy: var(--pa-lock-navy-900, #001c49)" in css
 
 
 def test_every_served_workspace_shell_loads_lab_styles():
