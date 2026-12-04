@@ -132,6 +132,7 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator(".vc-simulated-badge").first).to_contain_text("Simulated")
     expect(page.get_by_text("Simulated company").first).to_be_visible()
     expect(page.locator(".vc-stage[aria-current=\"step\"]")).to_have_text("Onboard")
+    expect(page.locator(".vc-stage").first).not_to_have_class(r".*is-done.*")
     expect(page.get_by_role("heading", name="Ship an engineering ticket in simulation")).to_be_visible()
     page.get_by_role("button", name="Start simulated role").click()
     expect(page.get_by_role("heading", name="1. Team onboarding")).to_be_visible()
