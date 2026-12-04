@@ -122,6 +122,8 @@ def test_virtual_company_is_private_stateful_and_recoverable(company, monkeypatc
 
     assert c.get("/virtual-company/scenario").status_code == 401
     assert c.get("/virtual-company/scenario", headers=company.recruiter).status_code == 403
+    status = c.get("/virtual-company/status", headers=h)
+    assert status.status_code == 200 and status.json()["enabled"] is True
 
     session = _start(c, h)
     session_id = session["id"]
