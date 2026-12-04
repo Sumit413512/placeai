@@ -134,13 +134,17 @@ def session_data(db: Session, row: VirtualCompanySession) -> dict:
         VirtualCompanyEvent.created_at,
         VirtualCompanyEvent.id,
     ).all()
+    spec = simulation.definition(row.scenario_id, row.scenario_version)
     evidence = None
     if row.state == "completed":
         evidence = {
             "mode": "simulated_workplace",
             "scenario_id": row.scenario_id,
             "scenario_version": row.scenario_version,
-            "ticket_id": simulation.TICKET_ID,
+            "evaluator_version": spec["evaluator_version"],
+            "ticket_id": spec["ticket_id"],
+            "initial_patch_digest": row.initial_submission_digest,
+            "final_patch_digest": row.final_submission_digest,
             "completed_at": row.completed_at.isoformat() + "Z" if row.completed_at else None,
             "claim": (
                 "This is verified PlaceAI simulated workplace practice. "
@@ -149,7 +153,7 @@ def session_data(db: Session, row: VirtualCompanySession) -> dict:
         }
     return {
         "id": row.id,
-        "scenario": simulation.public_scenario(),
+        "scenario": simulation.public_scenario(row.scenario_id, row.scenario_version),
         "state": row.state,
         "workspace_source": row.workspace_source,
         "attempt_count": row.attempt_count,
@@ -157,7 +161,7 @@ def session_data(db: Session, row: VirtualCompanySession) -> dict:
         "updated_at": row.updated_at.isoformat() + "Z" if row.updated_at else None,
         "completed_at": row.completed_at.isoformat() + "Z" if row.completed_at else None,
         "evidence": evidence,
-        "review_request": simulation.REVIEW_REQUEST if row.state == "review" else None,
+        "review_request": spec["review_request"] if row.state == "review" else None,
         "history": [
             {
                 "event_type": item.event_type,
@@ -236,7 +240,7 @@ def start(
     user: User = Depends(require_virtual_company),
     db: Session = Depends(get_db),
 ):
-    if body.scenario_id != simulation.SCENARIO_ID:
+    if body.scenario_id not in simulation.CURRENT_SCENARIO_VERSIONS:
         raise HTTPException(404, "Simulation scenario not found.")
     rate_limit(request, db, user)
     lock_owner(db, user)
@@ -261,13 +265,14 @@ def start(
     if db.query(VirtualCompanySession).filter_by(user_id=user.id).count() >= 20:
         raise HTTPException(409, "Virtual Company session limit reached.")
 
+    spec = simulation.definition(body.scenario_id)
     row = VirtualCompanySession(
         user_id=user.id,
         request_id=str(body.request_id),
-        scenario_id=simulation.SCENARIO_ID,
-        scenario_version=simulation.SCENARIO_VERSION,
+        scenario_id=body.scenario_id,
+        scenario_version=spec["version"],
         state="onboarding",
-        workspace_source=simulation.BROKEN_SOURCE,
+        workspace_source=spec["broken_source"],
     )
     db.add(row)
     db.flush()
@@ -317,14 +322,14 @@ def reproduce(
     lock_owner(db, user)
     row = owned(db, user, session_id)
     previous = event_for(db, row, body.request_id, "bug_reproduced")
-    result = simulation.reproduce()
+    result = simulation.reproduce(row.scenario_id, row.scenario_version)
     if previous:
         return {"session": session_data(db, row), "result": result}
     require_state(row, "investigating")
     if not result["bug_reproduced"]:
         raise HTTPException(500, "Simulation fixture no longer reproduces the ticket defect.")
     row.state = "fixing"
-    row.workspace_source = simulation.BROKEN_SOURCE
+    row.workspace_source = simulation.definition(row.scenario_id, row.scenario_version)["broken_source"]
     row.updated_at = utcnow()
     record_event(db, row, body.request_id, "bug_reproduced", "fixing")
     db.commit()
@@ -375,7 +380,9 @@ def submit_patch(
     if previous:
         return {
             "session": session_data(db, row),
-            "result": simulation.replay_result(previous.outcome),
+            "result": simulation.replay_result(
+                previous.outcome, row.scenario_id, row.scenario_version
+            ),
         }
 
     if row.state == "fixing":
@@ -388,7 +395,7 @@ def submit_patch(
         raise HTTPException(409, "Patch submission is not available in the current simulation state.")
 
     try:
-        evaluation = evaluator(body.source)
+        evaluation = evaluator(body.source, row.scenario_id, row.scenario_version)
     except simulation.lab.LabError as error:
         raise HTTPException(422, str(error)) from None
 
