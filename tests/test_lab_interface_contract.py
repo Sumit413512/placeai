@@ -10,6 +10,8 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
     for marker in (
         'data-lab-path',
         'data-lab-action="focus"',
+        'data-lab-mode="example"',
+        'data-lab-mode="practice"',
         'data-lab-action="play"',
         'data-lab-stack',
         'data-builder-journey',
