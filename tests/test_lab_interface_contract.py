@@ -7,15 +7,24 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_lab_runtime_assets_remain_mirrored_and_functional():
     source = (ROOT / "app/static/app.js").read_text()
     assert source == (ROOT / "public/static/app-core.js").read_text()
+    bootstrap = (ROOT / "public/static/app.js").read_text()
+    assert bootstrap != source
+    assert "__PLACEAI_PRODUCTION_BOOTSTRAP__" in bootstrap
+    assert "/static/app-core.js" in bootstrap
     for marker in (
         'data-lab-path',
         'data-lab-action="focus"',
         'data-lab-mode="example"',
         'data-lab-mode="practice"',
+        'data-lab-verification',
+        'data-lab-assessment',
+        'data-lab-action="assessment-submit"',
+        'data-lab-action="verify-exit"',
         'data-lab-action="play"',
         'data-lab-stack',
         'data-builder-journey',
         'Verified project evidence:',
+        'independently assessed.',
     ):
         assert marker in source
 
@@ -28,6 +37,8 @@ def test_lab_design_is_responsive_and_respects_reduced_motion():
     assert ".lab-focus .lab-grid" in css
     assert "--lab-blue: var(--pa-lock-blue-600, #0068e6)" in css
     assert "--lab-navy: var(--pa-lock-navy-900, #001c49)" in css
+    assert ".lab-verification" in css
+    assert ".lab-assessment-panel" in css
 
 
 def test_every_served_workspace_shell_loads_lab_styles():
