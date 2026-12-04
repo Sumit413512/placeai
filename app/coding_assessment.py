@@ -128,6 +128,23 @@ def _required_product(tree: ast.AST, item: dict) -> bool:
     return False
 
 
+def public_result(passed: bool) -> dict:
+    return {
+        "passed": passed,
+        "feedback": (
+            "Independent assessment passed for this specific concept and assessment version."
+            if passed else
+            "This submitted attempt did not satisfy every assessment check. "
+            "Review the task before starting another attempt."
+        ),
+        "scope": (
+            "This evidence verifies this specific PlaceAI task under the assistance-free "
+            "PlaceAI assessment interface. It is not broad Python mastery and does not "
+            "prove that external tools were unavailable."
+        ),
+    }
+
+
 def evaluate(concept_id: str, variant_id: str, source: str, version: str | None = None) -> dict:
     """Evaluate one immutable assessment version without exposing hidden values."""
     item = variant(concept_id, variant_id, version)
@@ -145,18 +162,4 @@ def evaluate(concept_id: str, variant_id: str, source: str, version: str | None 
         "prints_required_result": bool(output) and output[-1] == item["expected"],
     }
     passed = all(checks.values())
-    return {
-        "passed": passed,
-        "checks": checks,
-        "feedback": (
-            "Independent assessment passed for this specific concept and assessment version."
-            if passed else
-            "This submitted attempt did not satisfy every assessment check. "
-            "Review the task before starting another attempt."
-        ),
-        "scope": (
-            "This evidence verifies this specific PlaceAI task under the assistance-free "
-            "PlaceAI assessment interface. It is not broad Python mastery and does not "
-            "prove that external tools were unavailable."
-        ),
-    }
+    return {**public_result(passed), "checks": checks}
