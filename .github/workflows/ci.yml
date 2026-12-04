@@ -48,6 +48,7 @@ jobs:
         shell: bash
         env:
           PGPASSWORD: isolated-ci-test-only
+          PYTHONPATH: .
           MIGRATION_TEST_DATABASE_URL: postgresql+psycopg://placeai_test:isolated-ci-test-only@localhost:5432/placeai_migration_test
         run: |
           set -euo pipefail
