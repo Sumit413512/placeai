@@ -104,8 +104,69 @@
   color: var(--lab-blue-deep);
   box-shadow: 0 4px 12px rgba(0, 82, 184, .08);
 }
-.lab-editor [hidden] { display: none !important; }
+.lab-workspace [hidden] { display: none !important; }
 .lab-context-actions { align-items: center; }
+.lab-verification {
+  margin-top: 18px;
+  padding: 13px;
+  border: 1px solid var(--lab-blue-200);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff 0%, var(--lab-blue-faint) 100%);
+}
+.lab-verification strong {
+  display: block;
+  color: var(--lab-navy);
+}
+.lab-verification p {
+  margin: 7px 0 11px;
+  color: #46647d;
+  font-size: .88rem;
+  line-height: 1.45;
+}
+.lab-verification .button {
+  width: 100%;
+  justify-content: center;
+}
+.lab-assessment-panel {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--lab-blue-300);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--lab-blue-faint), #fff);
+  box-shadow: inset 0 0 0 1px rgba(0, 104, 230, .05);
+}
+.lab-assessment-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lab-assessment-head h4 {
+  margin: 5px 0 0;
+  color: var(--lab-navy);
+}
+.lab-assessment-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--lab-blue-soft);
+  color: var(--lab-blue-deep);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.lab-assessment-panel [data-lab-assessment-prompt] {
+  margin: 14px 0 8px;
+  color: var(--lab-ink);
+  font-weight: 700;
+  line-height: 1.55;
+}
+.lab-assessment-panel [data-lab-assessment-policy] {
+  margin: 0;
+  line-height: 1.5;
+}
 .lab-editor textarea {
   min-height: 230px;
   resize: vertical;
@@ -162,8 +223,8 @@
 
 @media (max-width: 720px) {
   .lab-workspace { padding: 14px; border-radius: 16px; }
-  .lab-editor-head { align-items: stretch; flex-direction: column; }
-  .lab-editor-head .button { align-self: flex-start; }
+  .lab-editor-head, .lab-assessment-head { align-items: stretch; flex-direction: column; }
+  .lab-editor-head .button, .lab-assessment-head .button { align-self: flex-start; }
   .lab-mode-switcher { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lab-editor textarea { min-height: 210px; }
   .lab-workspace .row-actions { flex-wrap: wrap; }
