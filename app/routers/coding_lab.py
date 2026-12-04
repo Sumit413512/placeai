@@ -144,6 +144,11 @@ def submit(key: str, body: CodeInput, request: Request, user: User = Depends(req
 def hint(key: str, body: HintRequest, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
     lesson_key(key)
     limit(request, db, user)
+    lock_owner(db, user)
+    if db.query(CodingAssessmentAttempt.id).filter_by(
+        user_id=user.id, concept_id=key, state="started"
+    ).first():
+        raise HTTPException(409, "PlaceAI hints are disabled while this independent assessment is active.")
     guidance = lab.hint(key, body.level)
     save_evidence(db, user, key, "hint", body.request_id, f"level:{body.level}", False)
     return {"level": body.level, "guidance": guidance,
