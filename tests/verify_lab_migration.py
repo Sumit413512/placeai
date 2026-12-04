@@ -97,10 +97,22 @@ with engine.connect() as conn:
         item["name"] for item in inspector.get_unique_constraints("virtual_company_sessions")
     }
     assert "uq_virtual_company_session_request" in session_uniques
-    session_indexes = {
-        item["name"] for item in inspector.get_indexes("virtual_company_sessions")
-    }
+    raw_session_indexes = inspector.get_indexes("virtual_company_sessions")
+    session_indexes = {item["name"] for item in raw_session_indexes}
     assert "ix_virtual_company_owner_scenario" in session_indexes
+    assert "uq_virtual_company_active_scenario" in session_indexes
+    active_index = next(
+        item for item in raw_session_indexes
+        if item["name"] == "uq_virtual_company_active_scenario"
+    )
+    assert active_index.get("unique") is True
+    session_checks = {
+        item["name"] for item in inspector.get_check_constraints("virtual_company_sessions")
+    }
+    assert {
+        "ck_virtual_company_session_state",
+        "ck_virtual_company_attempt_count",
+    } <= session_checks
     session_fks = inspector.get_foreign_keys("virtual_company_sessions")
     assert any(
         item.get("referred_table") == "users"
