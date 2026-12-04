@@ -9,14 +9,16 @@ from app import coding_lab_engine as lab
 
 ASSESSMENT_VERSION = "1"
 EVALUATOR_VERSION = "variables-product-v1"
+CURRENT_ASSESSMENT_VERSIONS = {"python.variables.v1": ASSESSMENT_VERSION}
 
 ASSESSMENTS = {
     "python.variables.v1": {
-        "assessment_id": "python.variables.verify.v1",
-        "title": "Variables and expressions · independent verification",
-        "version": ASSESSMENT_VERSION,
-        "evaluator_version": EVALUATOR_VERSION,
-        "variants": (
+        ASSESSMENT_VERSION: {
+            "assessment_id": "python.variables.verify.v1",
+            "title": "Variables and expressions · independent verification",
+            "version": ASSESSMENT_VERSION,
+            "evaluator_version": EVALUATOR_VERSION,
+            "variants": (
             {
                 "id": "cart-total",
                 "prompt": (
@@ -59,20 +61,22 @@ ASSESSMENTS = {
                 "target": "order_total",
                 "expected": 56,
             },
-        ),
+            ),
+        },
     },
 }
 
 
-def definition(concept_id: str) -> dict:
+def definition(concept_id: str, version: str | None = None) -> dict:
     try:
-        return ASSESSMENTS[concept_id]
+        chosen_version = version or CURRENT_ASSESSMENT_VERSIONS[concept_id]
+        return ASSESSMENTS[concept_id][chosen_version]
     except KeyError as exc:
-        raise KeyError("Assessment not found.") from exc
+        raise KeyError("Assessment version not found.") from exc
 
 
-def variant(concept_id: str, variant_id: str) -> dict:
-    spec = definition(concept_id)
+def variant(concept_id: str, variant_id: str, version: str | None = None) -> dict:
+    spec = definition(concept_id, version)
     for item in spec["variants"]:
         if item["id"] == variant_id:
             return item
@@ -85,9 +89,9 @@ def choose_variant(concept_id: str, user_id: str, request_id: str) -> dict:
     return spec["variants"][int.from_bytes(digest[:4], "big") % len(spec["variants"])]
 
 
-def public_task(concept_id: str, variant_id: str) -> dict:
-    spec = definition(concept_id)
-    item = variant(concept_id, variant_id)
+def public_task(concept_id: str, variant_id: str, version: str | None = None) -> dict:
+    spec = definition(concept_id, version)
+    item = variant(concept_id, variant_id, version)
     return {
         "assessment_id": spec["assessment_id"],
         "assessment_version": spec["version"],
@@ -124,9 +128,9 @@ def _required_product(tree: ast.AST, item: dict) -> bool:
     return False
 
 
-def evaluate(concept_id: str, variant_id: str, source: str) -> dict:
-    """Evaluate one assessment without exposing the hidden values before submission."""
-    item = variant(concept_id, variant_id)
+def evaluate(concept_id: str, variant_id: str, source: str, version: str | None = None) -> dict:
+    """Evaluate one immutable assessment version without exposing hidden values."""
+    item = variant(concept_id, variant_id, version)
     tree = lab.parse(source)
     result = lab.execute(source)
     final = result["trace"][-1]["variables"] if result["trace"] else {}
