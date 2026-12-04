@@ -242,7 +242,7 @@ async def security_headers(request: Request, call_next):
         if "no-store" not in response.headers.get("Cache-Control", "").lower():
             response.headers["Cache-Control"] = "private, no-store"
         response.headers["Pragma"] = "no-cache"
-    if path.startswith(("/learning-hub", "/coding-lab", "/builder-lab")):
+    if path.startswith(("/learning-hub", "/coding-lab", "/builder-lab", "/virtual-company")):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if path == "/health" or path.startswith("/auth/") or path in {
