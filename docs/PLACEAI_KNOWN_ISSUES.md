@@ -7,7 +7,7 @@ Severity meanings: Critical blocks release; High blocks the affected feature; Me
 |---|---|---|---|---|
 | KI-001 | High | Lab persistence | PR #350 preview uses ephemeral SQLite. It is valid for preview testing, not durable production evidence. | Validate additive migration and behaviour on isolated PostgreSQL before stronger release claims. |
 | KI-002 | High | Coding runtime | Current engine is a restricted Python subset, not general Python/JavaScript execution. | Design isolated execution architecture before adding general-purpose runtimes. |
-| KI-003 | Medium | Learning intelligence | Current `demonstrated` state is practice evidence, not validated mastery. | Define assessment model, versioned rubric and learning-efficacy validation. |
+| KI-003 | High if misused | Learning intelligence | Current `demonstrated` state is server-checked practice, not assistance-free mastery; the same practice flow can expose graduated hints. | Keep it out of verified Skill Passport/mastery claims; add separate assistance-free assessment, evidence provenance and versioned rubric. |
 | KI-004 | Medium | Curriculum | Only four current Python missions exist in the enhanced preview. | Expand only through verified vertical slices; next concept should include real visual state and project application. |
 | KI-005 | High | Virtual Company | Flagship stateful professional simulation is not implemented. | Design scenario/state engine and one software-engineering vertical slice after shared foundations. |
 | KI-006 | High | Skill Passport | Lab evidence is private practice evidence; full public, revocable, privacy-controlled Skill Passport is not implemented. | Build evidence provenance/credential layer with explicit evidence classes. |
