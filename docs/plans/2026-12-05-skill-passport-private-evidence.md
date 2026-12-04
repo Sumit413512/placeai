@@ -1,7 +1,7 @@
 # PlaceAI Skill Passport — private evidence foundation
 
 **Designed:** 2026-12-05  
-**Status:** designed; implementation starting  
+**Status:** implemented and preview-verified at functional SHA `65d0aaeef9c0225330e4ed281ec55dac914424d3`; not production-promoted  
 **Parent reviewed baseline:** `9600f00912c5d35883e389c323adca4a389a10f3`
 
 ## Purpose
@@ -170,3 +170,20 @@ Required tests:
 ## Definition of success
 
 A student can open one simple private page and see a truthful, provenance-backed distinction between what they claim, what they practised, what they independently passed, what they applied in simulation and what they contributed to a project—without PlaceAI overstating any of those records.
+
+
+## Verification result — 2026-12-05
+The private evidence foundation meets this slice's definition of success at functional SHA `65d0aaee...`.
+
+Verified behavior:
+- private student-only evidence page,
+- no public sharing or QR,
+- no universal score,
+- supportable current evidence counts separated from total historical record counts,
+- degraded historical lesson/assessment/simulation provenance remains visible but cannot inflate supportable counts or unlock stronger recommendations,
+- deterministic evidence-path recommendations,
+- responsive browser journey,
+- exact preview/runtime/security verification,
+- full PlaceAI CI/security/release/capacity gates passed.
+
+Remaining work belongs to later slices and must not be implied as live.
