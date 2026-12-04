@@ -92,7 +92,10 @@ def test_virtual_company_state_machine_is_owner_scoped_idempotent_and_recoverabl
     session = start_session(company)
     session_id = session["id"]
     assert session["state"] == "onboarding"
-    assert session["draft_source"].endswith("print(price)")
+    assert "draft_source" not in session
+    assert "bug_report" not in session["scenario"]
+    assert "buggy_source" not in session["scenario"]
+    assert "root_cause_options" not in session["scenario"]
     assert session["evidence"]["evidence_mode"] == "simulated_professional_experience"
     assert "not employment" in session["evidence"]["claim_limit"].lower()
     assert c.get(f"/virtual-company/sessions/{session_id}", headers=company.other).status_code == 404
@@ -121,6 +124,10 @@ def test_virtual_company_state_machine_is_owner_scoped_idempotent_and_recoverabl
     assert reproduction.json()["session"]["state"] == "implementing"
     assert reproduction.json()["reproduction"]["actual"] == 130
     assert reproduction.json()["reproduction"]["expected"] == 110
+    implementation = c.get(f"/virtual-company/sessions/{session_id}", headers=h).json()
+    assert implementation["draft_source"].endswith("print(price)")
+    assert implementation["scenario"]["bug_report"]["reported_expected"] == 110
+    assert "root_cause_options" not in implementation["scenario"]
 
     correct_source = (
         "def checkout(total):\n"
@@ -175,7 +182,13 @@ def test_virtual_company_state_machine_is_owner_scoped_idempotent_and_recoverabl
     assert submitted_payload["evaluation"]["hidden_tests"] == {"total": 2, "passed": 2}
     assert "source_digest" not in submitted_payload["evaluation"]
     assert submitted_payload["session"]["state"] == "review"
+    assert "draft_source" not in submitted_payload["session"]
     assert submitted_payload["session"]["evidence"]["tests_passed"]
+    review_detail = c.get(f"/virtual-company/sessions/{session_id}", headers=h).json()
+    assert review_detail["draft_source"] == correct_source
+    assert {item["id"] for item in review_detail["scenario"]["root_cause_options"]} == {
+        "added_discount", "wrong_parameter", "missing_output"
+    }
 
     replay = c.post(
         f"/virtual-company/sessions/{session_id}/submit",
