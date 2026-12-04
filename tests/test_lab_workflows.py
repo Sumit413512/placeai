@@ -80,7 +80,7 @@ def test_prediction_challenge_idempotency_and_privacy(lab):
     assert c.get("/coding-lab/progress", headers=lab.other).json()["concepts"][key]["predictions"] == 0
 
 
-def test_independent_assessment_is_practice_gated_private_versioned_and_idempotent(lab):
+def test_independent_assessment_is_practice_gated_private_versioned_and_idempotent(lab, monkeypatch):
     c, h = lab.client, lab.owner
     key = "python.variables.v1"
 
@@ -131,7 +131,12 @@ def test_independent_assessment_is_practice_gated_private_versioned_and_idempote
     assert payload["result"]["passed"]
     assert "checks" not in payload["result"]
     assert "not broad Python mastery" in payload["result"]["scope"]
-    assert c.post(path+"/submit", headers=h, json={"source":source}).json()["result"]["passed"]
+    monkeypatch.setattr(
+        coding_lab.coding_assessment, "evaluate",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("finalized evidence must not re-evaluate")),
+    )
+    replay = c.post(path+"/submit", headers=h, json={"source":source})
+    assert replay.status_code == 200 and replay.json()["result"]["passed"]
     assert c.post(path+"/submit", headers=h, json={"source":source+"\nprint(0)"}).status_code == 409
     assert c.get(f"/coding-lab/assessments/active/{key}", headers=h).json()["attempt"] is None
 
