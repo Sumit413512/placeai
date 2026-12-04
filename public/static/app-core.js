@@ -1351,10 +1351,12 @@
     add('Submitted',source.submitted_at?fmtDate(source.submitted_at):null);
     add('Completed',source.completed_at?fmtDate(source.completed_at):null);
     add('Observed',source.last_observed_at?fmtDate(source.last_observed_at):null);
+    add('Task created',source.task_created_at?fmtDate(source.task_created_at):null);
     if(source.submission_digest)add('Submission fingerprint',source.submission_digest.slice(0,12)+'…');
     if(source.initial_patch_digest)add('Initial patch fingerprint',source.initial_patch_digest.slice(0,12)+'…');
     if(source.final_patch_digest)add('Final patch fingerprint',source.final_patch_digest.slice(0,12)+'…');
     if(source.source_status==='unavailable')add('Historical source','Definition unavailable');
+    if(source.source_status==='provenance_mismatch')add('Historical source','Provenance mismatch');
     return rows.length?'<dl class="passport-provenance">'+rows.join('')+'</dl>':'<p class="lab-note">No additional system provenance is recorded for this evidence class.</p>';
   }
 
@@ -1412,10 +1414,18 @@
       }else{
         for(const item of items){
           const article=document.createElement('article');article.className='passport-evidence-item';
+          const sourceStatus=item.source?.source_status;
+          if(sourceStatus&&sourceStatus!=='available')article.classList.add('is-source-warning');
           const head=document.createElement('div');head.className='passport-evidence-head';
           const body=document.createElement('div');body.innerHTML='<strong></strong><p></p>';
           body.querySelector('strong').textContent=item.title;body.querySelector('p').textContent=item.claim;
-          head.append(body);article.append(head);
+          head.append(body);
+          if(sourceStatus==='unavailable'||sourceStatus==='provenance_mismatch'){
+            const warning=document.createElement('span');warning.className='passport-source-warning';
+            warning.textContent=sourceStatus==='unavailable'?'Historical source unavailable':'Historical provenance mismatch';
+            head.append(warning);
+          }
+          article.append(head);
           const details=document.createElement('details');details.className='passport-details';
           details.innerHTML='<summary>Evidence provenance</summary>'+passportSourceRows(item)+'<ul class="passport-item-limits"></ul>';
           const limits=details.querySelector('.passport-item-limits');
