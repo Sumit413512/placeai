@@ -138,9 +138,9 @@ def public_result(passed: bool) -> dict:
             "Review the task before starting another attempt."
         ),
         "scope": (
-            "This evidence verifies this specific PlaceAI task under the assistance-free "
-            "PlaceAI assessment interface. It is not broad Python mastery and does not "
-            "prove that external tools were unavailable."
+            "This evidence verifies this specific PlaceAI task without PlaceAI hints or "
+            "reference solutions. Code execution and debugging remained available. It is "
+            "not broad Python mastery and does not prove that external tools were unavailable."
         ),
     }
 
