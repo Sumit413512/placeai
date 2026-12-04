@@ -10,6 +10,10 @@ SCENARIO_ID = "northstar.cart-service.cart-214"
 SCENARIO_VERSION = "1"
 TICKET_ID = "CART-214"
 MAX_WORKSPACE_SOURCE = 1100
+REVIEW_REQUEST = (
+    "Reviewer change request: negative quantities must never create a negative subtotal. "
+    "Clamp quantity to zero before calculating the subtotal, then resubmit."
+)
 
 BROKEN_SOURCE = """unit_price = 25
 
@@ -157,11 +161,7 @@ def evaluate_initial_patch(source: str) -> dict:
             if passed else
             "The patch does not yet satisfy the function contract, required calculation, and hidden behavior checks."
         ),
-        "review_request": (
-            "Reviewer change request: negative quantities must never create a negative subtotal. "
-            "Clamp quantity to zero before calculating the subtotal, then resubmit."
-            if passed else None
-        ),
+        "review_request": REVIEW_REQUEST if passed else None,
     }
 
 
@@ -196,10 +196,7 @@ def replay_result(outcome: str) -> dict:
         return {
             "passed": True,
             "feedback": "Functional patch passed the ticket checks and is ready for code review.",
-            "review_request": (
-                "Reviewer change request: negative quantities must never create a negative subtotal. "
-                "Clamp quantity to zero before calculating the subtotal, then resubmit."
-            ),
+            "review_request": REVIEW_REQUEST,
         }
     if outcome == "initial_failed":
         return {
