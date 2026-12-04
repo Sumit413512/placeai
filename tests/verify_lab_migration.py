@@ -81,7 +81,7 @@ with engine.connect() as conn:
     for table in ("coding_lab_evidence", "builder_lab_projects", "builder_lab_tasks"):
         assert inspector.has_table(table)
         enabled = conn.execute(text(
-            "SELECT relrowsecurity FROM pg_class WHERE oid=:table::regclass"
+            "SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass(:table)"
         ), {"table": f"public.{table}"}).scalar_one()
         assert enabled is True, table
 
