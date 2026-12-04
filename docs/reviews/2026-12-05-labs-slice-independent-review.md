@@ -25,7 +25,7 @@ At commit `a4f6c0417f1d9de50b05495738c27a6033c8004b`:
 
 **Action:** replaced prefix matching with an explicit allowlist of reviewed preview branches. Added a regression test proving `feat/placeai-labs-unreviewed` is rejected.
 
-**Status:** Implemented; exact-head CI/preview verification required.
+**Status:** Verified at `0ade74d...` by exact-head CI and preview checks.
 
 ### RV-002 — prerequisite evidence depended on lesson insertion order
 **Severity:** Medium, future curriculum correctness  
@@ -33,7 +33,7 @@ At commit `a4f6c0417f1d9de50b05495738c27a6033c8004b`:
 
 **Action:** prerequisite state now uses a fixed-point derivation. Eligible concepts are repeatedly unlocked until no additional prerequisite-satisfied concept remains. Added an explicit reversed-order regression test.
 
-**Status:** Implemented; exact-head CI required.
+**Status:** Verified at `0ade74d...`; full CI passed the order-independence regression.
 
 ### RV-003 — Coding Lab editor exposed too many unrelated actions at once
 **Severity:** Medium, student UX  
@@ -46,7 +46,7 @@ At commit `a4f6c0417f1d9de50b05495738c27a6033c8004b`:
 
 Prediction controls are hidden outside Learn. Challenge checking is hidden outside Challenge. Focus remains a secondary workspace action. Browser tests now lock these visibility contracts.
 
-**Status:** Implemented; exact-head browser verification required.
+**Status:** Verified at `0ade74d...`; Lab browser regression passed with progressive mode contracts.
 
 ### RV-004 — Lab CSS used several one-off blues rather than canonical brand tokens
 **Severity:** Low/Medium, design consistency  
@@ -54,7 +54,17 @@ Prediction controls are hidden outside Learn. Challenge checking is hidden outsi
 
 **Action:** Lab surfaces now resolve through the canonical PlaceAI logo palette variables with safe fallback values. The approved soft-blue workspace shell is preserved. Interface-contract tests assert the palette binding.
 
-**Status:** Implemented; exact-head browser/regression verification required.
+**Status:** Verified at `0ade74d...`; served CSS contains canonical PlaceAI palette bindings and full CI passed.
+
+### RV-007 — production bootstrap was accidentally overwritten during runtime mirroring
+**Severity:** High regression; caught before production  
+**Finding:** the first corrected functional head `d993c570...` passed the focused Lab/static checks and produced a healthy preview, but full CI failed six broader shell regressions. The cause was not the Lab engine: `public/static/app.js`, which is a protected production bootstrap loader, had been overwritten with the application core during mirroring.
+
+**Action:** restored the loader from the last verified bootstrap contract, retained the modified runtime only in `public/static/app-core.js`, kept `app/static/app.js == public/static/app-core.js`, and bumped only the relevant Lab/Core cache versions.
+
+**Verification:** exact repaired head `0ade74d...` passed PlaceAI CI, Release Integrity, Security Audit and Assessment Capacity Guard; the exact Vercel preview is READY and serves the bootstrap sentinel plus the new progressive Lab core.
+
+**Status:** Resolved and verified before production. This finding is now a permanent regression rule: never mirror `app/static/app.js` into `public/static/app.js`.
 
 ### RV-005 — practice evidence is not independent mastery
 **Severity:** High if reused incorrectly; acceptable within current practice scope  
@@ -118,16 +128,18 @@ Not yet sufficient for:
 ## Release decision
 **Do not promote this review result to production merely because the changes are implemented.**
 
-The slice remains in **Testing** until the exact final head has:
-1. Release Integrity success.
-2. Security Audit success.
-3. Assessment Capacity Guard success.
-4. Full PlaceAI CI success.
-5. READY Vercel preview for the exact SHA.
-6. Preview health release SHA match.
-7. Auth/privacy smoke.
-8. Browser learner/Builder journey.
-9. Runtime error review.
-10. Regression evidence recorded.
+The reviewed functional slice is **preview verified at `0ade74d08f355e6ed95dcfc0048d320699557208`**:
+1. Release Integrity — success.
+2. Security Audit — success.
+3. Assessment Capacity Guard — success.
+4. Full PlaceAI CI — success.
+5. Exact Vercel preview — READY.
+6. Preview health release SHA — exact match.
+7. Unauthenticated Lab status — HTTP 401.
+8. Lab browser journey — passed in full CI.
+9. Runtime error/fatal scan — no errors in the verification window.
+10. Regression evidence — recorded, including the failed intermediate head and bootstrap repair.
 
-No quality score is assigned until those exact-head gates complete; the score must be evidence-backed rather than self-congratulatory.
+This does **not** authorise production promotion. RV-005 (practice is not independent mastery) and RV-006 (migration/tenant verification) remain explicit limitations. The next product slice should close RV-005 with a bounded independent-assessment evidence path before adding broad curriculum surface area.
+
+No aggregate quality number is used to hide these remaining limitations.

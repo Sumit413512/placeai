@@ -20,6 +20,7 @@ Severity meanings: Critical blocks release; High blocks the affected feature; Me
 | KI-013 | Medium | Performance/cost | Lab/AI cost per learner and capacity are not yet measured as a production learning business metric. | Add observable usage/cost metrics before broad rollout. |
 | KI-014 | Medium | Repository governance | Repository README states public `main` is unprotected and relies on compensating controls. | Configure GitHub ruleset/branch protection through repository administration when appropriate. |
 | KI-015 | Medium | Product positioning | Existing public homepage copy still primarily positions PlaceAI as campus placement operations, while the global education-to-employment vision is broader. | Change public positioning only after corresponding capabilities are genuinely available; do not market future features as live. |
+| KI-016 | Medium | Serverless efficiency | Exact preview build reported an approximately 269.7 MB Python function bundle before Vercel optimization. The preview still builds and runs, but this is larger than desirable for a long-term serverless application path. | Profile dependency contribution (especially worker/media-only packages), split runtime-only vs worker-only dependencies where safe, and measure cold-start/bundle impact before changing production requirements. |
 
 ## Current release blocker rule
 No issue may be hidden by a high aggregate quality score. Critical or High issues block any release that depends on the affected capability.

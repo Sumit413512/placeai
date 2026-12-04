@@ -16,14 +16,20 @@
 ### Active preview / PR #350
 - PR: #350 — *Advance PlaceAI labs evidence learning experience*
 - Branch: `feat/placeai-labs-evidence-slice-20261204`
-- Verified pre-governance head: `a4f6c0417f1d9de50b05495738c27a6033c8004b`
-- Vercel deployment at that head: `dpl_4W91XCQzNxpNBaJCSfeQX2q3rYeJ`
+- Verified functional head: `0ade74d08f355e6ed95dcfc0048d320699557208`
+- Exact-head Vercel preview: `dpl_HNdbdLRGjEStSZ8cwxtcVyNHERAo`
 - Deployment state: READY
-- Preview health: HTTP 200, release SHA matches `a4f6c041...`, database/configuration OK, preview database driver SQLite, preview student ready.
+- Preview health: HTTP 200; release SHA exactly matches `0ade74d...`; database/configuration OK; preview database driver SQLite; preview student ready.
 - Unauthenticated `/coding-lab/status`: HTTP 401.
-- GitHub checks at `a4f6c041...`: PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed.
+- Served bootstrap retains the production bootstrap sentinel and loads the versioned application core, workspace experience, roadmap and Lab CSS.
+- Served application core contains the new Learn / Debug / Challenge progressive interaction.
+- Served Lab CSS resolves through canonical PlaceAI logo-palette tokens.
+- Runtime error/fatal scan for the exact preview returned no errors.
+- GitHub checks at `0ade74d...`: PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed.
+- Full CI includes browser regression and isolated PostgreSQL-backed tests. The Lab browser journey passed on this exact head.
+- Production remains unchanged at `d61baa79...`; this preview verification is not a production promotion.
 
-## Implemented and preview-verified at a4f6c041
+## Implemented and preview-verified at 0ade74d
 
 ### Coding Lab
 - Restricted deterministic Python-subset interpreter; no Python bytecode execution.
@@ -42,6 +48,10 @@
 - Unique-evidence counting to prevent duplicate inflation.
 - Prerequisite-aware practice state/recommendation.
 - Responsive workspace and reduced-motion support.
+- Progressive Learn / Debug / Challenge editor modes so only context-relevant actions are shown.
+- Canonical PlaceAI navy/blue/white Lab palette bindings.
+- Exact reviewed preview-branch allowlist rather than prefix-based preview access.
+- Prerequisite evidence derivation that is independent of lesson dictionary order.
 - Owner-private evidence.
 
 ### Builder Lab
@@ -74,7 +84,7 @@ The following remain target capabilities and must not be represented as producti
 ## Current priority sequence
 
 ### CHUNK 0 — permanent governance/control layer
-**Status:** Implemented; exact-head verification pending  
+**Status:** Verified against functional head `0ade74d...`  
 Acceptance:
 - Canonical master requirements committed.
 - Architecture baseline/target committed.
@@ -88,7 +98,7 @@ Acceptance:
 - Exact-commit CI/preview rerun after documentation changes.
 
 ### CHUNK 1 — independently review current lab slice
-**Status:** Testing  
+**Status:** Verified preview slice; not production-promoted  
 Goal: validate that the existing four-mission Coding Lab and Builder evidence workflow meets its stated limited expectations.
 Review:
 - correctness and edge cases in interpreter,
@@ -102,13 +112,13 @@ Review:
 - design consistency with official palette,
 - no regressions to existing approved features.
 
-Material findings RV-001 through RV-004 have been corrected in the branch and regression coverage added. RV-005/RV-006 remain explicit scope/release limitations. See `docs/reviews/2026-12-05-labs-slice-independent-review.md`.
+Material findings RV-001 through RV-004 have been corrected and verified. Full CI also exposed RV-007, where the production bootstrap had accidentally been overwritten by the application core during mirroring; that regression was fixed and the complete suite passed on `0ade74d...`. RV-005/RV-006 remain explicit scope/release limitations. See `docs/reviews/2026-12-05-labs-slice-independent-review.md`.
 
-Do not add a new major feature until the exact corrected head passes all required verification gates.
+### CHUNK 2 — independent assessment evidence foundation
+**Status:** Designed; implementation not started  
+Priority changed after review: before expanding lesson breadth, separate assisted practice from independently assessed evidence. The first slice will implement one bounded, versioned, assistance-free PlaceAI assessment workflow for an existing Python concept, with owner-scoped attempt evidence and no claim that external AI use is prevented. See `docs/plans/2026-12-05-independent-assessment-slice.md`.
 
-### CHUNK 2 — next learning vertical slice
-**Status:** Not started  
-Candidate only after Chunk 1: arrays/lists with real state visualisation and a project-linked application task. Final scope must be selected from evidence, not from a desire to increase feature count.
+Arrays/lists remain a later curriculum slice. They must not receive an interactive visualiser until the interpreter itself supports bounded list values and real list trace state.
 
 ### CHUNK 3 — durable isolated PostgreSQL lab verification
 **Status:** Blocked/pending infrastructure validation  

@@ -57,3 +57,42 @@ In addition to the above record:
 - monitoring gaps.
 
 Never write "production verified" without exact-deployment post-release checks.
+
+
+## 2026-12-05 PR #350 independent-review verification
+
+### Intermediate head that correctly failed CI
+- SHA: `d993c5708d991a935664254e8cc220a3a2f1b829`
+- Vercel preview: `dpl_DA5nhSmGuLTytZE3gR431FQqN8Uh` — READY and healthy.
+- Release Integrity: success.
+- Security Audit: success.
+- Assessment Capacity Guard: success.
+- PlaceAI CI: **failure**.
+- Root cause: a mirroring change accidentally replaced `public/static/app.js` (the production bootstrap loader) with the application runtime. Broad regression tests correctly detected missing bootstrap sentinel, deduplication behavior and preserved workspace/roadmap assets.
+- Action: restored the verified bootstrap contract; kept the updated runtime only in `public/static/app-core.js`; bumped Lab/Core cache versions.
+- Production impact: none.
+
+### Repaired exact functional head
+- SHA: `0ade74d08f355e6ed95dcfc0048d320699557208`
+- Branch: `feat/placeai-labs-evidence-slice-20261204`
+- Deployment ID: `dpl_HNdbdLRGjEStSZ8cwxtcVyNHERAo`
+- Deployment: READY.
+- Health: HTTP 200.
+- Health release SHA: exact match to `0ade74d...`.
+- Database/configuration: OK.
+- Preview DB driver: SQLite.
+- Preview student ready: true.
+- Unauthenticated `/coding-lab/status`: HTTP 401.
+- Served production bootstrap sentinel: present.
+- Versioned `app-core.js`: present.
+- Versioned Lab CSS: present.
+- Workspace experience and career-roadmap bootstrap assets: present.
+- Progressive Learn / Debug / Challenge runtime markers: present.
+- Canonical PlaceAI Lab palette tokens: present.
+- Runtime error/fatal scan: no errors in the verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- CI evidence includes `tests/test_labs_browser.py: OK`, critical Python static analysis success and release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
