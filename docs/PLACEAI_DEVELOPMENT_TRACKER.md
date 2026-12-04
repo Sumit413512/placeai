@@ -157,5 +157,29 @@ Verified first scenario:
 
 This is one software-engineering vertical slice, not a complete multi-department Virtual Company. See `docs/reviews/2026-12-05-virtual-company-first-slice-review.md`.
 
+### CHUNK 5 — private evidence-driven Skill Passport foundation
+**Status:** Verified preview slice at functional SHA `65d0aaeef9c0225330e4ed281ec55dac914424d3`; not production-promoted  
+Verified:
+- owner-private student-only `/skill-passport` evidence index,
+- explicit evidence classes for self-reported, observed practice, independent assessment, simulated workplace application and Builder contribution,
+- no mastery, employability, hiring or ranking score,
+- exact assessment/scenario/evaluator provenance and digests where the source supports them,
+- unresolved or mismatched historical provenance remains visible but is excluded from supportable summary counts and stronger-path recommendations,
+- separate `record_counts` preserve historical record visibility while `counts` include only currently supportable source provenance,
+- Builder timestamps are labelled as task creation time; no fabricated completion timestamp,
+- deterministic next-evidence recommendations only for implemented mappings,
+- private/no-store/noindex behavior,
+- responsive Skill Passport workspace using canonical PlaceAI palette tokens,
+- protected production bootstrap preserved,
+- exact preview/runtime/error-log verification,
+- isolated PostgreSQL/Alembic `0036 → 0039` regression gate remains green,
+- full browser/API/static-analysis/security/release gates passed through verification mirror PR #355.
+
+This is a private evidence foundation, not a public credential. Public sharing, QR verification, revocation, employer validation, government recognition and interoperable credentials remain future slices. See `docs/reviews/2026-12-05-skill-passport-private-evidence-review.md`.
+
+### CHUNK 6 — existing feature evidence integration
+**Status:** Designed next phase; implementation not started  
+Goal: make existing PlaceAI features consume verified evidence rather than remain disconnected tools. Start with one small end-to-end integration chosen after code audit—preferably role-targeted mock interview or resume/ATS evidence consumption—while preserving Study Tracker and current UX contracts. No feature may translate a Skill Passport record into an unsupported mastery, employability or placement score.
+
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
