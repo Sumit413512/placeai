@@ -156,6 +156,31 @@ def save_evidence(db, user, key, kind, request_id, payload, correct):
     db.commit()
 
 
+def derive_practice_states(result, lessons):
+    """Derive prerequisite-aware practice state without relying on lesson insertion order."""
+    for item in result.values():
+        if item["predictions"] or item["challenges"] or item["hints_used"]:
+            item["practice_status"] = "practicing"
+
+    candidates = {
+        key for key, item in result.items()
+        if key in lessons and item["correct_predictions"] >= 1 and item["passed_challenges"] >= 1
+    }
+    demonstrated = set()
+    while True:
+        unlocked = {
+            key for key in candidates - demonstrated
+            if set(lessons[key].get("prerequisites", [])).issubset(demonstrated)
+        }
+        if not unlocked:
+            break
+        demonstrated.update(unlocked)
+
+    for key in demonstrated:
+        result[key]["practice_status"] = "demonstrated"
+    return demonstrated
+
+
 @router.get("/progress", dependencies=[Depends(require_labs)])
 def progress(user: User = Depends(require_student), db: Session = Depends(get_db)):
     rows = db.query(CodingEvidence).filter_by(user_id=user.id).order_by(CodingEvidence.created_at).all()
@@ -177,15 +202,7 @@ def progress(user: User = Depends(require_student), db: Session = Depends(get_db
             result[key]["passed_challenges"] += 1 if row.correct else 0
         elif row.kind == "hint":
             result[key]["hints_used"] += 1
-    demonstrated = set()
-    for key, item in result.items():
-        if item["predictions"] or item["challenges"] or item["hints_used"]:
-            item["practice_status"] = "practicing"
-        prerequisites = set(lab.LESSONS[key]["prerequisites"])
-        if (item["correct_predictions"] >= 1 and item["passed_challenges"] >= 1
-                and prerequisites.issubset(demonstrated)):
-            item["practice_status"] = "demonstrated"
-            demonstrated.add(key)
+    demonstrated = derive_practice_states(result, lab.LESSONS)
     recommendation = next((key for key in lab.LESSONS
                            if result[key]["practice_status"] != "demonstrated"
                            and set(lab.LESSONS[key]["prerequisites"]).issubset(demonstrated)), None)
