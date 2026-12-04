@@ -674,6 +674,9 @@ def _blueprint_questions_for_evidence_injection():
 def test_evidence_defence_replaces_one_resume_item_without_changing_blueprint(evidence, required_text):
     questions = _blueprint_questions_for_evidence_injection()
     before_ids = [item["question_id"] for item in questions]
+    expected_resume_slot = [item for item in questions if item["section"] == "resume"][-1]
+    expected_resume_id = expected_resume_slot["question_id"]
+    expected_resume_difficulty = expected_resume_slot["difficulty"]
     before_counts = {
         section: sum(item["section"] == section for item in questions)
         for section, _, _ in mock_interview_v2.ASSESSMENT_BLUEPRINT
@@ -697,7 +700,8 @@ def test_evidence_defence_replaces_one_resume_item_without_changing_blueprint(ev
     assert len(grounded) == 1
     assert grounded[0]["answer_type"] == "audio"
     assert grounded[0]["section"] == "resume"
-    assert grounded[0]["difficulty"] == "hard"
+    assert grounded[0]["question_id"] == expected_resume_id
+    assert grounded[0]["difficulty"] == expected_resume_difficulty
     assert required_text.lower() in grounded[0]["question"].lower()
     assert "score" not in grounded[0]
     assert set(grounded[0]["evidence_grounding"]) == {
@@ -735,6 +739,7 @@ def test_question_generation_prompt_receives_only_bounded_evidence_context():
     assert "Variables and expressions" in prompt
     assert "does not grant" in prompt
     assert "not broad skill mastery" in prompt
+    assert "Do NOT cite, paraphrase or build a question around PLACEAI_EVIDENCE" in prompt
     for forbidden in ("submission_digest", "source_id", "workspace_source", "initial_patch_digest"):
         assert forbidden not in prompt
 
