@@ -295,11 +295,10 @@ def submit_assessment(attempt_id: str, body: AssessmentSubmission, request: Requ
     if row.state == "submitted":
         if row.submission_digest != digest:
             raise HTTPException(409, "This assessment attempt has already been submitted.")
-        try:
-            evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source, row.assessment_version)
-        except lab.LabError as error:
-            raise HTTPException(422, str(error)) from None
-        return {"attempt": assessment_data(row), "result": public_evaluation(evaluation)}
+        return {
+            "attempt": assessment_data(row),
+            "result": coding_assessment.public_result(row.passed is True),
+        }
     try:
         evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source, row.assessment_version)
     except lab.LabError as error:
