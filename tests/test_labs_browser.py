@@ -73,6 +73,15 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator('[data-lab-action="submit"]')).to_be_hidden()
     expect(page.locator('[data-lab-action="assessment-submit"]')).to_be_visible()
 
+    page.locator('[data-lab-action="verify-exit"]').click()
+    expect(page.locator("[data-lab-assessment]")).to_be_hidden()
+    expect(page.locator('[data-lab-action="verify-start"]')).to_have_text("Resume verification")
+    page.locator('[data-lab-mode="debug"]').click()
+    expect(page.locator('[data-lab-action="hint"]')).to_be_hidden()
+    page.locator('[data-lab-action="verify-start"]').click()
+    expect(page.locator("[data-lab-assessment]")).to_be_visible()
+    expect(page.locator('[data-lab-action="assessment-submit"]')).to_be_visible()
+
     starter = page.locator("[data-lab-code]").input_value()
     if "unit_price" in starter:
         assessment_source, expected_total = (
