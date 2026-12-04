@@ -1206,7 +1206,7 @@ def start_mock_interview_v2(
     previous = _previous_questions(profile, job, db)
     evidence_context = (
         []
-        if is_zensar_practice(job)
+        if body.mode != "assessment" or is_zensar_practice(job)
         else skill_passport.interview_evidence_context(db, current_user, limit=3)
     )
     questions, generation = _generate_unique_questions(
