@@ -1,7 +1,7 @@
 # PlaceAI independent assessment evidence slice
 
 **Designed:** 2026-12-05  
-**Status:** designed; implementation not started  
+**Status:** implemented and preview-verified at `8ed15fa3623c4f56bab66f3910f9f8b1c0334672`  
 **Parent functional baseline:** `0ade74d08f355e6ed95dcfc0048d320699557208`
 
 ## Why this is the next slice
@@ -117,3 +117,21 @@ On completion, show:
 
 ## Definition of success
 A student can practise with assistance, then enter a visibly separate assessment mode and produce a versioned, owner-scoped, server-evaluated evidence record whose meaning is precise and auditable.
+
+
+## Verification result
+The implemented slice passed the exact-head verification gates:
+- PlaceAI CI — success.
+- PlaceAI Security Audit — success.
+- PlaceAI Release Integrity — success.
+- PlaceAI Assessment Capacity Guard — success.
+- Browser learner journey — success.
+- Exact Vercel preview — READY.
+- Runtime error/fatal scan — clean in verification window.
+
+The slice deliberately remains narrower than "mastery":
+- only `python.variables.v1` has an independent assessment,
+- code execution/debugging remains available,
+- PlaceAI hints/reference solutions are blocked for the assessed concept while an attempt is active,
+- external tool use is not claimed to be prevented,
+- public Skill Passport verification is not yet implemented.

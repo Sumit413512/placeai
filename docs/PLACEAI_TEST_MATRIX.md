@@ -151,3 +151,19 @@ For each slice record:
 - residual unverified areas.
 
 Never reuse test evidence from a different commit as proof for the current head.
+
+
+## Independent assessment evidence slice
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| RQ-ASSESS-001 separate assisted vs independent evidence | API + browser + progress contract | Practice evidence and `independent_platform_assessment` are distinct |
+| RQ-ASSESS-002/003 bounded practical assessment | deterministic evaluator tests | server-owned task requires actual calculation/state/output |
+| Evidence provenance | model/API tests | assessment ID, assessment version, evaluator version, digest, started/submitted timestamps |
+| Owner privacy | API tests | other student cannot read or submit attempt |
+| One active attempt | API/concurrency contract | PostgreSQL owner row lock + active attempt resume |
+| Hint isolation | API + browser tests | PlaceAI hints blocked server-side for active assessed concept |
+| Replay stability | API regression test | finalized evidence returns stored outcome and is not re-evaluated |
+| Historical version stability | unit regression test | stored version remains resolvable even if current pointer changes |
+| Responsive UX | browser widths 768/390/320 | independent assessment workspace has no supported-width overflow |
+| Bootstrap preservation | interface + broad CI | `public/static/app.js` remains bootstrap; app runtime remains `app-core.js` |

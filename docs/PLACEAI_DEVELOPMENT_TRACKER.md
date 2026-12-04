@@ -115,13 +115,13 @@ Review:
 Material findings RV-001 through RV-004 have been corrected and verified. Full CI also exposed RV-007, where the production bootstrap had accidentally been overwritten by the application core during mirroring; that regression was fixed and the complete suite passed on `0ade74d...`. RV-005/RV-006 remain explicit scope/release limitations. See `docs/reviews/2026-12-05-labs-slice-independent-review.md`.
 
 ### CHUNK 2 — independent assessment evidence foundation
-**Status:** Designed; implementation not started  
-Priority changed after review: before expanding lesson breadth, separate assisted practice from independently assessed evidence. The first slice will implement one bounded, versioned, assistance-free PlaceAI assessment workflow for an existing Python concept, with owner-scoped attempt evidence and no claim that external AI use is prevented. See `docs/plans/2026-12-05-independent-assessment-slice.md`.
+**Status:** Verified preview slice at `8ed15fa3623c4f56bab66f3910f9f8b1c0334672`  
+Assisted practice is now separated from one bounded, versioned independent PlaceAI assessment workflow for `python.variables.v1`. The assessment has no PlaceAI hint/reference-solution access, remains owner-private, stores version/evaluator provenance and submission digest, is replay-stable after final submission, and explicitly does not claim broad Python mastery or prevention of external tools. Full exact-head CI/security/release gates passed. See `docs/plans/2026-12-05-independent-assessment-slice.md`.
 
 Arrays/lists remain a later curriculum slice. They must not receive an interactive visualiser until the interpreter itself supports bounded list values and real list trace state.
 
-### CHUNK 3 — durable isolated PostgreSQL lab verification
-**Status:** Blocked/pending infrastructure validation  
+### CHUNK 3 — durable isolated PostgreSQL/Alembic verification
+**Status:** In development  
 Required before any stronger production evidence claim:
 - validate migration on isolated PostgreSQL,
 - verify constraints/indexes/ownership,

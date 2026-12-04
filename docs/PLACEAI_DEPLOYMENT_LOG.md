@@ -96,3 +96,24 @@ Never write "production verified" without exact-deployment post-release checks.
 - PlaceAI CI: success.
 - CI evidence includes `tests/test_labs_browser.py: OK`, critical Python static analysis success and release hygiene: `RELEASE CHECK PASSED`.
 - Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-05 PR #350 independent-assessment verified preview
+- Functional SHA: `8ed15fa3623c4f56bab66f3910f9f8b1c0334672`
+- Exact Vercel preview: `dpl_2VpzzNHrmgRrFbsaiw5JAoq443GY`
+- Preview state: READY.
+- Health release SHA: exact match to `8ed15fa...`.
+- Preview database: isolated SQLite by design.
+- Anonymous `/coding-lab/status`: HTTP 401.
+- Production bootstrap sentinel: present.
+- Runtime assets: `app-core.js?v=20261205-independent-assessment4` and matching Lab CSS served.
+- Progressive Learn / Debug / Challenge practice remains present.
+- Independent verification workspace served with pause/resume, concept-scoped hint lock and narrow evidence wording.
+- Runtime error/fatal scan: no errors in verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- CI evidence: `tests/test_labs_browser.py: OK`; critical Python static analysis: `All checks passed!`; release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains unchanged.
+- Remaining persistence limitation: preview success does not verify the Alembic migration chain or durable production PostgreSQL behavior.
