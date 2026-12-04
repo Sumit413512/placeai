@@ -973,18 +973,18 @@
     root.innerHTML = '<div class="panel-head lab-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · deterministic restricted runtime</span></div>'+
       '<p data-lab-storage class="lab-note"></p><p data-lab-recommendation class="lab-recommendation"></p><nav data-lab-path class="lab-path" aria-label="Coding Lab learning missions"></nav><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
       '<div class="lab-grid"><aside class="panel lab-sidebar"><h3>Learning path</h3><label>Concept <select data-lab-lesson></select></label><label>Explanation <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label><p data-lab-progress aria-live="polite"></p></aside>'+
-      '<section class="panel lab-editor"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
+      '<section class="panel lab-editor"><div class="lab-editor-head"><div><h3 data-lab-title></h3><p data-lab-mode-copy class="lab-note"></p></div><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div><p data-lab-explanation></p><p data-lab-challenge hidden></p>'+
+      '<div class="lab-mode-switcher" role="group" aria-label="Learning mode"><button type="button" data-lab-mode="example" aria-pressed="true">Learn</button><button type="button" data-lab-mode="debug" aria-pressed="false">Debug</button><button type="button" data-lab-mode="practice" aria-pressed="false">Challenge</button></div>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="example">Example</button><button type="button" class="button button-secondary" data-lab-action="debug">Break &amp; fix</button><button type="button" class="button button-secondary" data-lab-action="practice">Challenge</button></div>'+
-      '<label>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div>'+
+      '<label data-lab-predict-block>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
+      '<div class="row-actions lab-context-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit" hidden>Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint" hidden>Get hint</button></div>'+
       '<p data-lab-status role="status" aria-live="polite"></p></section>'+
       '<section class="panel lab-trace"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button><button type="button" class="button button-secondary" data-lab-action="play" disabled>Play trace</button></div>'+
       '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Call stack</h4><pre data-lab-stack style="white-space:pre-wrap">Global scope</pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
-    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false, hintLevel = 0, playTimer = null;
+    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false, hintLevel = 0, playTimer = null, mode = 'example';
     let evidence = progress.concepts;
     q('[data-lab-storage]').textContent = (state.labStorageMode==='temporary' ? 'Temporary preview storage; records may disappear. ' : '')+'Practice evidence only. Trace values are interpreter state, not physical memory.';
     const back=q('[data-lab-return]');back.hidden=!state.builderProjectId;back.onclick=()=>navigate('builder-lab');
@@ -1018,15 +1018,40 @@
     }
     function reset() {clearInterval(playTimer);trace=[];position=0;executed='';q('[data-lab-action="play"]').disabled=true;q('[data-lab-final]').textContent='';step();}
     function explain(){q('[data-lab-explanation]').textContent=lesson[q('[data-lab-language]').value];}
+    function setMode(nextMode, loadCode=true) {
+      mode=nextMode;
+      hintLevel=0;
+      for(const item of root.querySelectorAll('[data-lab-mode]')) item.setAttribute('aria-pressed',String(item.dataset.labMode===mode));
+      q('[data-lab-predict-block]').hidden=mode!=='example';
+      q('[data-lab-action="predict"]').hidden=mode!=='example';
+      q('[data-lab-action="submit"]').hidden=mode!=='practice';
+      q('[data-lab-action="hint"]').hidden=mode==='example';
+      q('[data-lab-challenge]').hidden=mode!=='practice';
+      q('[data-lab-mode-copy]').textContent=mode==='example'
+        ? 'Predict first, run the example, then inspect how each step changes state.'
+        : mode==='debug'
+          ? 'Repair the deliberate mistake. Run often and use graduated hints only when needed.'
+          : 'Solve the task yourself, run your code, then use the server check when you are ready.';
+      if(loadCode){
+        code.value=lesson[mode==='practice'?'starter':mode];
+        status.textContent='';
+        reset();
+      }
+    }
     function load() {
       lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
       q('[data-lab-title]').textContent=lesson.title;
       q('[data-lab-challenge]').textContent=lesson.challenge;
-      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; hintLevel=0; explain(); reset(); showProgress();
+      q('[data-lab-prediction]').value=''; status.textContent=''; explain(); setMode('example'); showProgress();
     }
     selector.onchange=load; q('[data-lab-language]').onchange=explain;
     code.oninput=reset; load();
     root.onclick=async event=>{
+      const modeButton=event.target.closest('[data-lab-mode]');
+      if(modeButton){
+        if(!busy)setMode(modeButton.dataset.labMode);
+        return;
+      }
       const button=event.target.closest('[data-lab-action]');
       if(!button||busy)return;
       const action=button.dataset.labAction;
@@ -1039,7 +1064,6 @@
         playTimer=setInterval(()=>{if(position>=trace.length-1){clearInterval(playTimer);button.disabled=false;return;}position+=1;step();},650);
         return;
       }
-      if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
       const submitted=code.value;
       let body={source:submitted,request_id:crypto.randomUUID()}, path='/coding-lab/run';
       if(action==='hint'){
