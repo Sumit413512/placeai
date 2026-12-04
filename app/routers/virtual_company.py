@@ -177,6 +177,19 @@ def require_state(row: VirtualCompanySession, expected: str) -> None:
         )
 
 
+@router.get("/status")
+def status(
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    try:
+        require_labs(user, db)
+    except HTTPException:
+        return {"enabled": False, "persistence": False}
+    ready = storage_ready(db)
+    return {"enabled": ready, "persistence": ready and db.get_bind().dialect.name == "postgresql"}
+
+
 @router.get("/scenario")
 def scenario(user: User = Depends(require_virtual_company)):
     return simulation.public_scenario()
