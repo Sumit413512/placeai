@@ -34,7 +34,7 @@ def enabled():
 
 def storage_ready(db):
     # No schema changes or credentials at request time. In production, require
-    # actual PostgreSQL and readable columns on all three migrated tables.
+    # actual PostgreSQL and readable columns on all migrated Lab tables.
     if not get_settings().is_production:
         return True
     try:
