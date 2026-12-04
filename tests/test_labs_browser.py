@@ -207,7 +207,7 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator(".passport-limitations")).to_contain_text("not a mastery, employability or hiring score")
     count_values = page.locator(".passport-class-card strong").all_text_contents()
     assert all("%" not in value for value in count_values)
-    page.locator('[data-passport-class="independently_assessed"] details').first.click()
+    page.locator('[data-passport-class="independently_assessed"] details summary').first.click()
     expect(page.locator('[data-passport-class="independently_assessed"] .passport-provenance')).to_contain_text("variables-product-v1")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
