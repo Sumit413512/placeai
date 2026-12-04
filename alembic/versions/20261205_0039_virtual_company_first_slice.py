@@ -25,11 +25,24 @@ def upgrade():
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.Column("completed_at", sa.DateTime()),
         sa.UniqueConstraint("user_id", "request_id", name="uq_virtual_company_session_request"),
+        sa.CheckConstraint(
+            "state IN ('onboarding','investigating','fixing','review','completed')",
+            name="ck_virtual_company_session_state",
+        ),
+        sa.CheckConstraint("attempt_count >= 0", name="ck_virtual_company_attempt_count"),
     )
     op.create_index(
         "ix_virtual_company_owner_scenario",
         "virtual_company_sessions",
         ["user_id", "scenario_id", "state", "updated_at"],
+    )
+    op.create_index(
+        "uq_virtual_company_active_scenario",
+        "virtual_company_sessions",
+        ["user_id", "scenario_id"],
+        unique=True,
+        postgresql_where=sa.text("state <> 'completed'"),
+        sqlite_where=sa.text("state <> 'completed'"),
     )
 
     op.create_table(
