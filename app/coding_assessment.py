@@ -93,7 +93,6 @@ def public_task(concept_id: str, variant_id: str) -> dict:
         "assessment_version": spec["version"],
         "evaluator_version": spec["evaluator_version"],
         "title": spec["title"],
-        "variant_id": item["id"],
         "prompt": item["prompt"],
         "starter": item["starter"],
         "evidence_mode": "independent_platform_assessment",
