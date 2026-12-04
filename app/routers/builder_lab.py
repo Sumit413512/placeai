@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import require_student
 from app.models import User
-from app.lab_models import BuilderProject, BuilderTask, CodingEvidence
+from app.lab_models import BuilderProject, BuilderTask, CodingAssessmentAttempt, CodingEvidence
 from app.routers.coding_lab import require_labs, lesson_key, limit
 from app.study_service import lock_owner
 from app.coding_lab_engine import public_lesson
@@ -83,12 +83,21 @@ def detail(project_id: str, user: User = Depends(require_student), db: Session =
     passed = {concept for (concept,) in db.query(CodingEvidence.lesson_id).filter(
         CodingEvidence.user_id == user.id, CodingEvidence.kind == "challenge",
         CodingEvidence.correct.is_(True), CodingEvidence.lesson_id.in_(linked or [""])).distinct().all()}
+    independently_assessed = {concept for (concept,) in db.query(CodingAssessmentAttempt.concept_id).filter(
+        CodingAssessmentAttempt.user_id == user.id,
+        CodingAssessmentAttempt.state == "submitted",
+        CodingAssessmentAttempt.passed.is_(True),
+        CodingAssessmentAttempt.concept_id.in_(linked or [""])).distinct().all()}
     return {**project_data(row), "tasks": [task_data(task) for task in tasks],
             "evidence": {"tasks_total": len(tasks),
                          "tasks_completed": sum(1 for task in tasks if task.completed),
                          "linked_concepts": linked,
                          "practiced_concepts": sorted(passed),
-                         "basis": "Owner task records and server-checked Coding Lab challenge evidence."}}
+                         "independently_assessed_concepts": sorted(independently_assessed),
+                         "basis": (
+                             "Owner task records, server-checked Coding Lab practice, and "
+                             "versioned independent assessment evidence."
+                         )}}
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
