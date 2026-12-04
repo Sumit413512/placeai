@@ -6,6 +6,7 @@ APPROVED_PREVIEW_BRANCHES = frozenset({
     "feat/coding-lab-foundation-20261204",
     "feat/placeai-labs-evidence-slice-20261204",
     "feat/virtual-company-first-slice-20261205",
+    "feat/skill-passport-evidence-20261205",
 })
 
 
