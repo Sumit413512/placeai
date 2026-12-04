@@ -107,21 +107,39 @@ def _practice(db: Session, user: User) -> list[dict]:
         })
         entry["count"] += 1
         entry["last"] = row.created_at
-    return [{
-        "evidence_class": "practice_observed",
-        "title": concept_title(concept_id),
-        "claim": f"Completed server-checked PlaceAI practice for {concept_title(concept_id)}.",
-        "source": {
+    items = []
+    for concept_id, data in sorted(grouped.items()):
+        available = concept_id in lab.LESSONS
+        source = {
             "type": "coding_lab_challenge",
             "concept_id": concept_id,
             "unique_successful_submissions": data["count"],
             "first_observed_at": iso(data["first"]),
             "last_observed_at": iso(data["last"]),
-        },
-        "limitations": [
-            "This is assisted practice evidence, not an independent assessment or broad skill mastery."
-        ],
-    } for concept_id, data in sorted(grouped.items())]
+            "source_status": "available" if available else "unavailable",
+        }
+        if available:
+            claim = f"Completed server-checked PlaceAI practice for {concept_title(concept_id)}."
+            limitations = [
+                "This is assisted practice evidence, not an independent assessment or broad skill mastery."
+            ]
+        else:
+            claim = (
+                "A historical successful PlaceAI practice record exists, but its "
+                "lesson definition is unavailable."
+            )
+            limitations = [
+                "PlaceAI cannot safely reconstruct the unavailable historical practice context.",
+                "This record must not be treated as current practice evidence or broad skill mastery.",
+            ]
+        items.append({
+            "evidence_class": "practice_observed",
+            "title": concept_title(concept_id),
+            "claim": claim,
+            "source": source,
+            "limitations": limitations,
+        })
+    return items
 
 
 def _assessments(db: Session, user: User) -> list[dict]:
@@ -288,6 +306,7 @@ def _recommendations(items: list[dict]) -> list[dict]:
         item["source"]["concept_id"]
         for item in items
         if item["evidence_class"] == "practice_observed"
+        and item["source"].get("source_status", "available") == "available"
     }
     assessed = {
         item["source"]["concept_id"]
@@ -362,8 +381,12 @@ def build_passport(db: Session, user: User) -> dict:
     ]
     items.sort(key=lambda item: (CLASS_ORDER[item["evidence_class"]], item["title"].casefold()))
     counts = {item["id"]: 0 for item in EVIDENCE_CLASSES}
+    record_counts = {item["id"]: 0 for item in EVIDENCE_CLASSES}
     for item in items:
-        counts[item["evidence_class"]] += 1
+        evidence_class = item["evidence_class"]
+        record_counts[evidence_class] += 1
+        if item["source"].get("source_status", "available") == "available":
+            counts[evidence_class] += 1
     return {
         "version": VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -374,10 +397,12 @@ def build_passport(db: Session, user: User) -> dict:
         },
         "evidence_classes": EVIDENCE_CLASSES,
         "counts": counts,
+        "record_counts": record_counts,
         "items": items,
         "recommendations": _recommendations(items),
         "limitations": [
             "This private passport is an evidence index, not a mastery, employability or hiring score.",
+            "Summary counts include only records whose current source provenance can be supported; historical source warnings remain visible separately.",
             "Self-reported skills and Builder task completion are not verified competencies.",
             "Simulated workplace records are not employment history.",
             "Public sharing, QR credentials and employer/government recognition are not enabled in this slice.",
