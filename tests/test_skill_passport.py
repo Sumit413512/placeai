@@ -174,6 +174,7 @@ def test_private_passport_preserves_evidence_classes_and_provenance(passport):
         "project_contribution": 1,
         "self_reported": 2,
     }
+    assert data["record_counts"] == data["counts"]
 
     by_class = {}
     for item in data["items"]:
@@ -269,6 +270,8 @@ def test_historical_unresolvable_simulation_fails_narrowly(passport):
     assert item["source"]["source_status"] == "unavailable"
     assert "definition is unavailable" in item["claim"]
     assert "not employment history" in item["limitations"][1]
+    assert response.json()["counts"]["simulated_workplace"] == 0
+    assert response.json()["record_counts"]["simulated_workplace"] == 1
 
 
 def test_historical_assessment_definition_and_provenance_fail_narrowly(passport):
@@ -307,10 +310,38 @@ def test_historical_assessment_definition_and_provenance_fail_narrowly(passport)
     items = [item for item in data["items"] if item["evidence_class"] == "independently_assessed"]
     statuses = {item["source"]["source_status"] for item in items}
     assert statuses == {"unavailable", "provenance_mismatch"}
+    assert data["counts"]["independently_assessed"] == 0
+    assert data["record_counts"]["independently_assessed"] == 2
     assert any("definition is unavailable" in item["claim"] for item in items)
     assert any("does not match" in item["claim"] for item in items)
     # Neither degraded historical record may unlock a stronger simulated-application recommendation.
     assert all(item["type"] != "simulated_application" for item in data["recommendations"])
+
+
+def test_historical_practice_definition_does_not_inflate_supported_count(passport):
+    with passport.sessions() as db:
+        db.add(CodingEvidence(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            lesson_id="python.retired.v0",
+            kind="challenge",
+            correct=True,
+            payload_digest="9" * 64,
+        ))
+        db.commit()
+
+    data = passport.client.get("/skill-passport", headers=passport.owner).json()
+    item = next(
+        item for item in data["items"]
+        if item["evidence_class"] == "practice_observed"
+    )
+    assert item["source"]["source_status"] == "unavailable"
+    assert data["counts"]["practice_observed"] == 0
+    assert data["record_counts"]["practice_observed"] == 1
+    assert all(
+        recommendation.get("concept_id") != "python.retired.v0"
+        for recommendation in data["recommendations"]
+    )
 
 
 def test_null_profile_skills_do_not_break_private_passport(passport):
