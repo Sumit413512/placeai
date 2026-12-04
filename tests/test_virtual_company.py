@@ -223,6 +223,7 @@ print(line_total(3))"""
 
     recovered = c.get(f"/virtual-company/sessions/{session_id}", headers=h).json()
     assert recovered["state"] == "review"
+    assert "negative quantities" in recovered["review_request"]
     assert recovered["workspace_source"] == fixed
     assert recovered["attempt_count"] == 2
 
@@ -277,6 +278,9 @@ print(line_total(3))"""
     ).status_code == 409
 
     assert c.get("/virtual-company/active", headers=h).json()["session"] is None
+    latest = c.get("/virtual-company/latest", headers=h).json()["session"]
+    assert latest["id"] == session_id and latest["state"] == "completed"
+    assert "not employment history" in latest["evidence"]["claim"].lower()
     new_session = _start(c, h)
     assert new_session["id"] != session_id
     assert new_session["state"] == "onboarding"
