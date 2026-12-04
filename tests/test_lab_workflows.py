@@ -143,8 +143,26 @@ def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
     monkeypatch.setenv("VERCEL_ENV", "preview")
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-evidence-slice-20261204")
     assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-unreviewed")
+    assert not coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "unreviewed-feature")
     assert not coding_lab.enabled()
+
+
+def test_practice_state_derivation_does_not_depend_on_lesson_order():
+    lessons = {
+        "advanced": {"prerequisites": ["foundation"]},
+        "foundation": {"prerequisites": []},
+    }
+    result = {
+        key: {"predictions": 1, "correct_predictions": 1, "challenges": 1,
+              "passed_challenges": 1, "hints_used": 0, "practice_status": "not_started"}
+        for key in lessons
+    }
+    demonstrated = coding_lab.derive_practice_states(result, lessons)
+    assert demonstrated == {"foundation", "advanced"}
+    assert result["foundation"]["practice_status"] == "demonstrated"
+    assert result["advanced"]["practice_status"] == "demonstrated"
 
 
 def test_unready_production_schema_is_fail_closed(lab, monkeypatch):
