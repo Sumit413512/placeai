@@ -32,3 +32,7 @@ This follow-up extends the same restricted Python interpreter with one-parameter
 - Interface: the existing execution visualizer now shows global scope or active function frames and local parameter values. The panel remains keyboard-readable and uses the PlaceAI blue palette.
 - Data and release impact: no migration, new service, external runtime or production setting. Existing private evidence tables are reused; raw source is not retained. Production remains unchanged and the feature remains preview-gated.
 - Verification at edit time: deterministic engine, authenticated workflow, interface-contract, JavaScript syntax, mirrored-asset and static-analysis checks passed locally. Full browser regression, exact-commit GitHub checks and corrected preview verification remain required before handoff.
+
+
+## Canonical PlaceAI governance — 2026-12-05
+This feature tracker is subordinate to the repository-wide control files: `AGENTS.md`, `docs/PLACEAI_MASTER_REQUIREMENTS.md`, `docs/PLACEAI_ARCHITECTURE.md`, `docs/PLACEAI_DESIGN_SYSTEM.md`, `docs/PLACEAI_DEVELOPMENT_TRACKER.md`, `docs/PLACEAI_TEST_MATRIX.md`, `docs/PLACEAI_REGRESSION_CHECKLIST.md`, `docs/PLACEAI_KNOWN_ISSUES.md` and `docs/PLACEAI_DEPLOYMENT_LOG.md`. Future lab work must update the canonical tracker and must distinguish implemented, verified, deployed and production-verified states.
