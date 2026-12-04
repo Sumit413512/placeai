@@ -62,15 +62,15 @@ def test_virtual_company_end_to_end(browser, local_server):
     expect(page.locator("[data-vc-detail]")).not_to_contain_text("The discount was added")
 
     page.get_by_role("button", name="Begin ticket").click()
-    expect(page.locator(".vc-state-pill")).to_have_text("reproducing")
+    expect(page.locator(".vc-state-pill")).to_have_text("Reproduce")
     expect(page.locator("[data-vc-detail]")).to_contain_text("Reproduce the reported defect")
     expect(page.locator("[data-vc-detail]")).to_contain_text("130")
     expect(page.locator("[data-vc-detail]")).to_contain_text("110")
 
     page.get_by_role("button", name="Reproduce bug").click()
-    expect(page.locator(".vc-state-pill")).to_have_text("implementing")
+    expect(page.locator(".vc-state-pill")).to_have_text("Fix")
     editor = page.get_by_label("Simulation code editor")
-    expect(editor).to_contain_text("final = total + discount")
+    assert "final = total + discount" in editor.input_value()
 
     correct_source = (
         "def checkout(total):\n"
@@ -95,7 +95,7 @@ def test_virtual_company_end_to_end(browser, local_server):
     expect(page.get_by_label("Simulation code editor")).to_have_value(correct_source)
 
     page.get_by_role("button", name="Submit fix").click()
-    expect(page.locator(".vc-state-pill")).to_have_text("review")
+    expect(page.locator(".vc-state-pill")).to_have_text("Review")
     expect(page.locator("[data-vc-status]")).to_contain_text(
         "Visible and hidden checkout tests passed"
     )
@@ -113,7 +113,7 @@ def test_virtual_company_end_to_end(browser, local_server):
 
     page.get_by_label("The discount was added instead of subtracted.").check()
     page.get_by_role("button", name="Complete code review").click()
-    expect(page.locator(".vc-state-pill")).to_have_text("completed")
+    expect(page.locator(".vc-state-pill")).to_have_text("Completed")
     expect(page.locator("[data-vc-detail]")).to_contain_text("Ticket completed")
     expect(page.locator("[data-vc-detail]")).to_contain_text(
         "not employment history"
