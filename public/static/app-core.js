@@ -63,6 +63,7 @@
   navIcons['learning-hub'] = navIcons.documents;
   navIcons['study-tracker'] = navIcons.roadmap;
   navIcons['coding-lab'] = navIcons.documents;
+  navIcons['virtual-company'] = navIcons.opportunities;
   navIcons['builder-lab'] = navIcons.roadmap;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
@@ -314,7 +315,7 @@
       items = [...items, ['Account','billing','Plan & billing']];
     }
     if (state.me.role === 'student' && state.codingLabEnabled) {
-      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
+      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'virtual-company', 'Virtual Company'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -1184,6 +1185,130 @@
   }
 
 
+  // Clearly simulated professional experience. Server state drives every transition.
+  async function renderVirtualCompany() {
+    setPage('Virtual Company','Professional simulation');setContextAction();
+    const [scenario,activeResponse,latestResponse]=await Promise.all([
+      api('/virtual-company/scenario'),
+      api('/virtual-company/active'),
+      api('/virtual-company/latest')
+    ]);
+    if(state.view!=='virtual-company')return;
+    const root=document.createElement('section');root.className='lab-workspace virtual-company-workspace';
+    root.innerHTML='<div class="panel-head"><div><span class="vc-simulated-badge">Simulated workplace</span><h2>Ship a real engineering ticket</h2><p>Join a guided software team, reproduce a bug, patch it, respond to review and prove the final behavior.</p></div></div>'+
+      '<p data-vc-storage role="note"></p><div data-vc-stages class="vc-stage-strip" aria-label="Simulation progress"></div>'+
+      '<p data-vc-status role="status" aria-live="polite"></p><div data-vc-main></div>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q=s=>root.querySelector(s),main=q('[data-vc-main]'),status=q('[data-vc-status]'),stageStrip=q('[data-vc-stages]');
+    q('[data-vc-storage]').textContent=state.labStorageMode==='temporary'
+      ? 'Preview storage is temporary. This environment is for product verification, not durable student records.'
+      : 'Private PlaceAI simulation workspace. This is not employment or an employer-issued experience record.';
+    const stageOrder=['onboarding','investigating','fixing','review','completed'];
+    const stageLabels={onboarding:'Onboard',investigating:'Reproduce',fixing:'Fix',review:'Review',completed:'Complete'};
+    let busy=false,startRequestId=crypto.randomUUID();
+
+    function paintStages(session){
+      const current=session?stageOrder.indexOf(session.state):-1;
+      stageStrip.replaceChildren(...stageOrder.map((stage,index)=>{
+        const item=document.createElement('span');item.className='vc-stage'+(index<=current?' is-done':'')+(index===current?' is-current':'');
+        item.textContent=stageLabels[stage];return item;
+      }));
+    }
+    function roleSummary(s){
+      return '<div class="vc-summary-grid"><div><small>Company</small><strong>'+esc(s.company)+'</strong></div><div><small>Role</small><strong>'+esc(s.role)+'</strong></div><div><small>Project</small><strong>'+esc(s.project)+'</strong></div><div><small>Ticket</small><strong>'+esc(s.ticket_id)+'</strong></div></div>';
+    }
+    async function work(fn){
+      if(busy)return;busy=true;
+      for(const button of root.querySelectorAll('[data-vc-action]'))button.disabled=true;
+      try{await fn();}
+      catch(error){if(root.isConnected)status.textContent=error.message||'Unable to complete this simulation action.';}
+      finally{
+        busy=false;
+        if(root.isConnected)for(const button of root.querySelectorAll('[data-vc-action]'))button.disabled=false;
+      }
+    }
+    function renderEmpty(){
+      paintStages(null);
+      main.innerHTML='<article class="panel vc-start-card">'+roleSummary(scenario)+
+        '<h3>'+esc(scenario.title)+'</h3><p>'+esc(scenario.onboarding)+'</p><p class="lab-note">'+esc(scenario.architecture)+'</p>'+
+        '<button type="button" class="button button-primary" data-vc-action="start">Start simulated role</button></article>';
+      q('[data-vc-action="start"]').onclick=()=>work(async()=>{
+        status.textContent='Creating your private simulation workspace…';
+        const session=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:startRequestId,scenario_id:scenario.id})});
+        startRequestId=crypto.randomUUID();status.textContent='Workspace ready.';renderSession(session);
+      });
+    }
+    function historyMarkup(session){
+      const items=(session.history||[]).slice(-6).map(item=>'<li><strong>'+esc(item.event_type.replaceAll('_',' '))+'</strong><span>'+esc(item.outcome.replaceAll('_',' '))+'</span></li>').join('');
+      return items?'<ol class="vc-history">'+items+'</ol>':'';
+    }
+    function renderSession(session){
+      paintStages(session);
+      const common='<div class="panel vc-context"><span class="vc-simulated-badge">Simulation · '+esc(session.scenario.company)+'</span>'+roleSummary(session.scenario)+'</div>';
+      if(session.state==='onboarding'){
+        main.innerHTML=common+'<article class="panel"><h3>1. Team onboarding</h3><p>'+esc(session.scenario.onboarding)+'</p><h4>Architecture note</h4><p>'+esc(session.scenario.architecture)+'</p><p class="lab-note">Read the context before joining the sprint. The next action is server-recorded.</p><button type="button" class="button button-primary" data-vc-action="onboard">Join sprint</button></article>';
+        let requestId=crypto.randomUUID();
+        q('[data-vc-action="onboard"]').onclick=()=>work(async()=>{
+          status.textContent='Joining the simulated sprint…';
+          const updated=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/onboarding',{method:'POST',body:JSON.stringify({request_id:requestId})});
+          status.textContent='Onboarding complete. Reproduce the ticket defect next.';renderSession(updated);
+        });return;
+      }
+      if(session.state==='investigating'){
+        main.innerHTML=common+'<article class="panel"><h3>2. Reproduce '+esc(session.scenario.ticket_id)+'</h3><p>'+esc(session.scenario.ticket)+'</p><pre class="vc-code-preview"><code></code></pre><div class="vc-output" data-vc-output>Expected requirement: 25 × 3 = 75. Reproduce the existing code before changing it.</div><button type="button" class="button button-primary" data-vc-action="reproduce">Reproduce bug</button></article>';
+        q('.vc-code-preview code').textContent=session.workspace_source;
+        let requestId=crypto.randomUUID();
+        q('[data-vc-action="reproduce"]').onclick=()=>work(async()=>{
+          status.textContent='Running the existing implementation…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/reproduce',{method:'POST',body:JSON.stringify({request_id:requestId})});
+          status.textContent='Bug reproduced: actual '+response.result.actual+', required '+response.result.required+'.';
+          renderSession(response.session);
+        });return;
+      }
+      if(session.state==='fixing'||session.state==='review'){
+        const reviewing=session.state==='review';
+        main.innerHTML=common+'<article class="panel vc-ticket-panel"><div class="vc-ticket-head"><div><span class="lab-assessment-badge">'+(reviewing?'Code review':'Engineering task')+'</span><h3>'+(reviewing?'Respond to review':'3. Fix '+esc(session.scenario.ticket_id))+'</h3></div><span class="vc-attempts">Patch attempts: '+session.attempt_count+'</span></div>'+
+          (reviewing?'<div class="vc-review"><strong>Senior review request</strong><p data-vc-review></p></div>':'<p>'+esc(session.scenario.ticket)+'</p>')+
+          '<label>Project code <textarea data-vc-code rows="12" maxlength="1100" spellcheck="false"></textarea></label>'+
+          '<div class="row-actions"><button type="button" class="button button-secondary" data-vc-action="run">Run workspace</button><button type="button" class="button button-primary" data-vc-action="submit">'+(reviewing?'Submit review patch':'Submit patch')+'</button></div>'+
+          '<div class="vc-output" data-vc-output>Run the workspace to inspect behavior. Hidden checks are evaluated only when you submit.</div></article>';
+        const editor=q('[data-vc-code]'),output=q('[data-vc-output]');editor.value=session.workspace_source;
+        if(reviewing)q('[data-vc-review]').textContent=session.review_request;
+        let runId=crypto.randomUUID(),submitId=crypto.randomUUID();
+        editor.oninput=()=>{runId=crypto.randomUUID();submitId=crypto.randomUUID();};
+        q('[data-vc-action="run"]').onclick=()=>work(async()=>{
+          status.textContent='Executing your workspace…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/run',{method:'POST',body:JSON.stringify({request_id:runId,source:editor.value})});
+          const values=response.result.output||[];
+          output.textContent=values.length?'Execution output: '+values.join(', '):'Execution completed with no printed output.';
+          status.textContent='Workspace saved and executed.';runId=crypto.randomUUID();renderSession({...response.session,workspace_source:editor.value});
+        });
+        q('[data-vc-action="submit"]').onclick=()=>work(async()=>{
+          status.textContent=reviewing?'Running final review checks…':'Running ticket checks…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/submit',{method:'POST',body:JSON.stringify({request_id:submitId,source:editor.value})});
+          submitId=crypto.randomUUID();
+          status.textContent=response.result.feedback||'Patch evaluated.';
+          renderSession(response.session);
+        });return;
+      }
+      if(session.state==='completed'){
+        const evidence=session.evidence||{};
+        main.innerHTML=common+'<article class="panel vc-complete"><span class="lab-assessment-badge">Ticket complete</span><h3>'+esc(session.scenario.ticket_id)+' shipped in simulation</h3><p>'+esc(evidence.claim||'Simulated workplace practice complete.')+'</p>'+
+          '<div class="vc-summary-grid"><div><small>Scenario version</small><strong>'+esc(evidence.scenario_version||'—')+'</strong></div><div><small>Patch attempts</small><strong>'+session.attempt_count+'</strong></div><div><small>Completed</small><strong>'+esc(fmtDate(evidence.completed_at))+'</strong></div><div><small>Evidence type</small><strong>Simulated workplace</strong></div></div>'+
+          '<h4>Recorded activity</h4>'+historyMarkup(session)+'<button type="button" class="button button-primary" data-vc-action="restart">Start another simulation run</button></article>';
+        q('[data-vc-action="restart"]').onclick=()=>work(async()=>{
+          status.textContent='Creating a new simulation run…';
+          const next=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),scenario_id:scenario.id})});
+          status.textContent='New simulation run ready.';renderSession(next);
+        });return;
+      }
+      main.innerHTML='<article class="panel"><h3>Simulation state unavailable</h3><p>Refresh this workspace. No state has been fabricated.</p></article>';
+    }
+    const session=activeResponse.session||latestResponse.session;
+    if(session)renderSession(session);else renderEmpty();
+  }
+
+
   // Preview project workspace. Student-owned tasks; no public sharing or fabricated collaborators.
   async function renderBuilderLab() {
     setPage('Builder Lab','Project workspace');setContextAction();
@@ -1260,6 +1385,7 @@
 
   async function renderStudent(view) {
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
+    if(view==='virtual-company'&&state.codingLabEnabled)return renderVirtualCompany();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {
