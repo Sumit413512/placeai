@@ -209,6 +209,8 @@ def test_labs_learning_to_project(browser, local_server):
     assert all("%" not in value for value in count_values)
     page.locator('[data-passport-class="independently_assessed"] details summary').first.click()
     expect(page.locator('[data-passport-class="independently_assessed"] .passport-provenance')).to_contain_text("variables-product-v1")
+    page.locator('[data-passport-class="project_contribution"] details summary').first.click()
+    expect(page.locator('[data-passport-class="project_contribution"] .passport-provenance')).to_contain_text("Task created")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
