@@ -210,7 +210,6 @@ def assessment_data(row):
         "assessment_id": row.assessment_id,
         "assessment_version": row.assessment_version,
         "evaluator_version": row.evaluator_version,
-        "variant_id": row.variant_id,
         "state": row.state,
         "passed": row.passed,
         "evidence_mode": "independent_platform_assessment",
@@ -218,6 +217,10 @@ def assessment_data(row):
         "submitted_at": row.submitted_at.isoformat() + "Z" if row.submitted_at else None,
         "task": coding_assessment.public_task(row.concept_id, row.variant_id),
     }
+
+
+def public_evaluation(result):
+    return {key: value for key, value in result.items() if key != "checks"}
 
 
 def owned_assessment(db, user, attempt_id):
@@ -296,7 +299,7 @@ def submit_assessment(attempt_id: str, body: AssessmentSubmission, request: Requ
             evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source)
         except lab.LabError as error:
             raise HTTPException(422, str(error)) from None
-        return {"attempt": assessment_data(row), "result": evaluation}
+        return {"attempt": assessment_data(row), "result": public_evaluation(evaluation)}
     try:
         evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source)
     except lab.LabError as error:
@@ -307,7 +310,7 @@ def submit_assessment(attempt_id: str, body: AssessmentSubmission, request: Requ
     row.submitted_at = utcnow()
     db.commit()
     db.refresh(row)
-    return {"attempt": assessment_data(row), "result": evaluation}
+    return {"attempt": assessment_data(row), "result": public_evaluation(evaluation)}
 
 
 def derive_practice_states(result, lessons):
