@@ -1222,9 +1222,11 @@
     let busy=false,startRequestId=crypto.randomUUID();
 
     function paintStages(session){
-      const current=session?stageOrder.indexOf(session.state):-1;
+      const current=session?stageOrder.indexOf(session.state):0;
+      const completed=session?.state==='completed';
       stageStrip.replaceChildren(...stageOrder.map((stage,index)=>{
-        const item=document.createElement('span');item.className='vc-stage'+(index<=current?' is-done':'')+(index===current?' is-current':'');
+        const done=Boolean(session)&&(index<current||(completed&&index===current));
+        const item=document.createElement('span');item.className='vc-stage'+(done?' is-done':'')+(index===current?' is-current':'');
         item.textContent=stageLabels[stage];item.setAttribute('aria-label',(index+1)+' of '+stageOrder.length+': '+stageLabels[stage]);if(index===current)item.setAttribute('aria-current','step');return item;
       }));
     }
