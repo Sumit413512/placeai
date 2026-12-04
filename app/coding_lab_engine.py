@@ -168,12 +168,47 @@ LESSONS = {
         "expected": [15], "required": {"total": 15},
         "prerequisites": ["python.variables.v1"],
     },
+    "python.conditions.v1": {
+        "title": "Conditions and decisions",
+        "explanation": "A condition evaluates to true or false. Only the matching branch runs, so the trace shows the decision before its statements.",
+        "hinglish": "Condition true ya false evaluate hoti hai. Sirf matching branch run hoti hai, isliye trace pehle decision aur phir statements dikhata hai.",
+        "example": "score = 72\nif score >= 60:\n    result = 1\nelse:\n    result = 0\nprint(result)",
+        "debug": "score = 72\nif score < 60:\n    result = 1\nelse:\n    result = 0\nprint(result)",
+        "challenge": "Set temperature to 32. If it is greater than 30, set warning to 1; otherwise set warning to 0. Print warning.",
+        "starter": "temperature = 32\nif temperature < 30:\n    warning = 1\nelse:\n    warning = 0\nprint(warning)",
+        "hint": "Compare temperature with 30 using > so the hot-weather branch runs.",
+        "expected": [1], "required": {"temperature": 32, "warning": 1},
+        "required_events": {"condition true": 1},
+        "prerequisites": ["python.variables.v1"],
+    },
 }
 
 
 def public_lesson(key):
     return {"id": key, **{k: v for k, v in LESSONS[key].items()
-                         if k not in {"expected", "required"}}}
+                         if k not in {"expected", "required", "required_events"}}}
+
+
+def hint(key, level):
+    lesson = LESSONS[key]
+    levels = {
+        1: "What value should change after the important expression or decision runs? Inspect that trace step.",
+        2: lesson["explanation"],
+        3: lesson["hint"],
+        4: "Compare your code with this intentionally incomplete direction: " + lesson["starter"].splitlines()[0],
+        5: "Verified reference approach:\n" + _reference_solution(key),
+    }
+    return levels[level]
+
+
+def _reference_solution(key):
+    if key == "python.variables.v1":
+        return "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)"
+    if key == "python.loops.v1":
+        return "total = 0\nfor i in range(6):\n    total = total + i\nprint(total)"
+    if key == "python.conditions.v1":
+        return "temperature = 32\nif temperature > 30:\n    warning = 1\nelse:\n    warning = 0\nprint(warning)"
+    raise LabError("Lesson not found.")
 
 
 def assess(key, source):
@@ -182,9 +217,12 @@ def assess(key, source):
     last = result["trace"][-1]["variables"] if result["trace"] else {}
     correct = result["output"] == lesson["expected"] and all(
         last.get(name) == value for name, value in lesson["required"].items())
+    required_events = lesson.get("required_events", {})
+    correct = correct and all(sum(x["event"] == event for x in result["trace"]) == count
+                              for event, count in required_events.items())
     if key == "python.loops.v1":
         correct = correct and sum(x["event"] == "iteration" for x in result["trace"]) == 6
-    else:
+    if key == "python.variables.v1":
         correct = correct and any(x["event"] == "assignment" and x["variables"].get("total") == 28
                                   for x in result["trace"])
     return {**result, "passed": correct,

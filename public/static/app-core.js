@@ -969,31 +969,45 @@
     const [data, progress] = await Promise.all([api('/coding-lab/lessons'), api('/coding-lab/progress')]);
     if (state.view !== 'coding-lab') return;
     const root = document.createElement('section');
-    root.className = 'panel';
-    root.style.minWidth='0';
-    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · restricted Python</span></div>'+
-      '<p data-lab-storage></p><p data-lab-progress aria-live="polite"></p><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
-      '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
-      '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
+    root.className = 'lab-workspace';
+    root.innerHTML = '<div class="panel-head lab-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · deterministic restricted runtime</span></div>'+
+      '<p data-lab-storage class="lab-note"></p><p data-lab-recommendation class="lab-recommendation"></p><nav data-lab-path class="lab-path" aria-label="Coding Lab learning missions"></nav><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
+      '<div class="lab-grid"><aside class="panel lab-sidebar"><h3>Learning path</h3><label>Concept <select data-lab-lesson></select></label><label>Explanation <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label><p data-lab-progress aria-live="polite"></p></aside>'+
+      '<section class="panel lab-editor"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
       '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="example">Example</button><button type="button" class="button button-secondary" data-lab-action="debug">Break &amp; fix</button><button type="button" class="button button-secondary" data-lab-action="practice">Challenge</button></div>'+
       '<label>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button></div>'+
+      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div>'+
       '<p data-lab-status role="status" aria-live="polite"></p></section>'+
-      '<section class="panel"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button></div>'+
+      '<section class="panel lab-trace"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button><button type="button" class="button button-secondary" data-lab-action="play" disabled>Play trace</button></div>'+
       '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
-    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false;
+    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false, hintLevel = 0, playTimer = null;
     let evidence = progress.concepts;
     q('[data-lab-storage]').textContent = (state.labStorageMode==='temporary' ? 'Temporary preview storage; records may disappear. ' : '')+'Practice evidence only. Trace values are interpreter state, not physical memory.';
     const back=q('[data-lab-return]');back.hidden=!state.builderProjectId;back.onclick=()=>navigate('builder-lab');
-    function showProgress(){const p=evidence[lesson.id];q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' challenges passed' : '';}
+    function showProgress(){
+      const p=evidence[lesson.id];
+      q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' unique challenges passed · '+p.hints_used+' hint levels used · '+p.practice_status.replaceAll('_',' ') : '';
+      const next=data.lessons.find(item=>item.id===progress.recommended_lesson_id);
+      q('[data-lab-recommendation]').textContent=next?'Recommended next: '+next.title+'. '+progress.recommendation_reason:progress.recommendation_reason;
+      const path=q('[data-lab-path]');path.replaceChildren(...data.lessons.map((item,index)=>{
+        const button=document.createElement('button'), itemProgress=evidence[item.id];
+        button.type='button';button.className='lab-mission '+(item.id===lesson.id?'is-current ':'')+'is-'+(itemProgress?.practice_status||'not_started');
+        button.dataset.labLessonButton=item.id;button.setAttribute('aria-current',item.id===lesson.id?'step':'false');
+        button.innerHTML='<span class="lab-mission-number">'+String(index+1).padStart(2,'0')+'</span><span><strong></strong><small></small></span>';
+        button.querySelector('strong').textContent=item.title;button.querySelector('small').textContent=(itemProgress?.practice_status||'not_started').replaceAll('_',' ');
+        button.onclick=()=>{selector.value=item.id;load();};return button;
+      }));
+    }
     for (const item of data.lessons) selector.add(new Option(item.title,item.id));
     if(state.labLessonId&&data.lessons.some(l=>l.id===state.labLessonId)){selector.value=state.labLessonId;state.labLessonId=null;}
     function step() {
       const current = trace[position];
+      const tracePanel=q('.lab-trace');tracePanel.classList.remove('is-stepping');
+      if(current)requestAnimationFrame(()=>tracePanel.classList.add('is-stepping'));
       q('[data-lab-action="prev"]').disabled = !current || position === 0;
       q('[data-lab-action="next"]').disabled = !current || position >= trace.length - 1;
       q('[data-lab-step]').textContent = current ? 'Step '+(position+1)+' of '+trace.length+' · line '+current.line+' · '+current.event : 'Run code to inspect the trace.';
@@ -1001,13 +1015,13 @@
       q('[data-lab-vars]').textContent = current ? Object.keys({...current.before,...current.variables}).map(k=>k+': '+(current.before[k] ?? '—')+' → '+(current.variables[k] ?? '—')).join('\n') : '';
       q('[data-lab-output]').textContent = current ? current.output.join('\n') : '';
     }
-    function reset() {trace=[];position=0;executed='';q('[data-lab-final]').textContent='';step();}
+    function reset() {clearInterval(playTimer);trace=[];position=0;executed='';q('[data-lab-action="play"]').disabled=true;q('[data-lab-final]').textContent='';step();}
     function explain(){q('[data-lab-explanation]').textContent=lesson[q('[data-lab-language]').value];}
     function load() {
       lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
       q('[data-lab-title]').textContent=lesson.title;
       q('[data-lab-challenge]').textContent=lesson.challenge;
-      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset(); showProgress();
+      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; hintLevel=0; explain(); reset(); showProgress();
     }
     selector.onchange=load; q('[data-lab-language]').onchange=explain;
     code.oninput=reset; load();
@@ -1016,10 +1030,20 @@
       if(!button||busy)return;
       const action=button.dataset.labAction;
       if(action==='prev'||action==='next'){position+=action==='prev'?-1:1;step();return;}
+      if(action==='focus'){
+        const focused=root.classList.toggle('lab-focus');button.setAttribute('aria-pressed',String(focused));button.textContent=focused?'Show learning panels':'Focus editor';return;
+      }
+      if(action==='play'){
+        clearInterval(playTimer);position=0;step();button.disabled=true;
+        playTimer=setInterval(()=>{if(position>=trace.length-1){clearInterval(playTimer);button.disabled=false;return;}position+=1;step();},650);
+        return;
+      }
       if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
-      if(action==='hint'){status.textContent=lesson.hint;return;}
       const submitted=code.value;
       let body={source:submitted,request_id:crypto.randomUUID()}, path='/coding-lab/run';
+      if(action==='hint'){
+        hintLevel=Math.min(5,hintLevel+1);path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/hint';body={level:hintLevel,request_id:crypto.randomUUID()};
+      }
       if(action==='predict'){
         const input=q('[data-lab-prediction]');
         if(input.value.trim()===''||!input.checkValidity()){status.textContent='Enter a whole-number prediction.';return;}
@@ -1030,9 +1054,10 @@
       try{
         const result=await api(path,{method:'POST',body:JSON.stringify(body)});
         if(!root.isConnected||state.view!=='coding-lab')return;
-        if(action==='predict'||action==='submit'){try{evidence=(await api('/coding-lab/progress')).concepts;showProgress();}catch{/* original assessment succeeded; refresh history on next visit */}}
+        if(action==='predict'||action==='submit'||action==='hint'){try{const updated=await api('/coding-lab/progress');evidence=updated.concepts;progress.recommended_lesson_id=updated.recommended_lesson_id;progress.recommendation_reason=updated.recommendation_reason;showProgress();}catch{/* original action succeeded; refresh history on next visit */}}
+        if(action==='hint'){status.textContent='Hint '+result.level+'/5: '+result.guidance;return;}
         if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
-        trace=result.trace;executed=submitted;position=0;step();
+        trace=result.trace;executed=submitted;position=0;step();q('[data-lab-action="play"]').disabled=trace.length<2;
         q('[data-lab-final]').textContent=result.output.join('\n')||'(no output)';
         status.textContent=result.feedback||'Execution completed.';
       }catch(error){if(root.isConnected)status.textContent=error.message||'Unable to run. Try again.';}
@@ -1047,9 +1072,9 @@
     const data=await api('/builder-lab/projects');
     const lessons=(await api('/coding-lab/lessons')).lessons;
     if(state.view!=='builder-lab')return;
-    const root=document.createElement('section');root.className='panel';
+    const root=document.createElement('section');root.className='lab-workspace builder-workspace';
     root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
-      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p>'+
+      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p><div class="lab-builder-loop" aria-label="Builder Lab working loop"><span>Define</span><span>Plan</span><span>Learn</span><span>Build</span><span>Prove</span></div>'+
       '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
       '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
     document.querySelector('#app-content').replaceChildren(root);
@@ -1074,9 +1099,12 @@
       const project=await api('/builder-lab/projects/'+encodeURIComponent(id));
       if(!root.isConnected||state.view!=='builder-lab')return;
       selected=id;state.builderProjectId=id;
-      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><h4>Tasks</h4><div data-task-list></div>'+
+      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div><h4>Tasks</h4><div data-task-list></div>'+
         '<form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
+      const evidence=project.evidence;q('[data-project-evidence]').textContent='Verified project evidence: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts have passed server checks. This is contribution evidence, not employment experience.';
+      const stages=[['Idea captured',true],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
       const form=q('[data-builder-task]');
       for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
       const taskList=q('[data-task-list]');

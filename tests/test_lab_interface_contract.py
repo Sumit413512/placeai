@@ -1,0 +1,31 @@
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_lab_runtime_assets_remain_mirrored_and_functional():
+    source = (ROOT / "app/static/app.js").read_text()
+    assert source == (ROOT / "public/static/app-core.js").read_text()
+    for marker in (
+        'data-lab-path',
+        'data-lab-action="focus"',
+        'data-lab-action="play"',
+        'data-builder-journey',
+        'Verified project evidence:',
+    ):
+        assert marker in source
+
+
+def test_lab_design_is_responsive_and_respects_reduced_motion():
+    css = (ROOT / "app/static/labs.css").read_text()
+    assert css == (ROOT / "public/static/labs.css").read_text()
+    assert "@media (max-width: 720px)" in css
+    assert "prefers-reduced-motion: reduce" in css
+    assert ".lab-focus .lab-grid" in css
+    assert "#0878da" in css
+
+
+def test_every_served_workspace_shell_loads_lab_styles():
+    for path in ("app/templates/index.html", "app/embedded_pages.py", "public/index.html"):
+        assert "/static/labs.css" in (ROOT / path).read_text()

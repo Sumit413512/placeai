@@ -1,5 +1,5 @@
 import pytest
-from app.coding_lab_engine import LabError, execute, assess, LESSONS, public_lesson
+from app.coding_lab_engine import LabError, execute, assess, hint, LESSONS, public_lesson
 
 
 def test_reference_examples():
@@ -10,6 +10,9 @@ def test_reference_examples():
     changes = [x for x in result["trace"] if x["line"] == 3]
     assert changes[-1]["before"]["total"] == 3
     assert changes[-1]["variables"]["total"] == 6
+    condition = execute(LESSONS["python.conditions.v1"]["example"])
+    assert condition["output"] == [1]
+    assert any(step["event"] == "condition true" for step in condition["trace"])
 
 
 @pytest.mark.parametrize("source", [
@@ -35,4 +38,14 @@ def test_challenge():
     assert assess("python.variables.v1", "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)")["passed"]
     assert not assess("python.loops.v1", "print(15)")["passed"]
     assert assess("python.loops.v1", "total = 0\nfor i in range(6):\n    total = total + i\nprint(total)")["passed"]
+    condition = "temperature = 32\nif temperature > 30:\n    warning = 1\nelse:\n    warning = 0\nprint(warning)"
+    assert assess("python.conditions.v1", condition)["passed"]
+    assert not assess("python.conditions.v1", "warning = 1\nprint(warning)")["passed"]
     assert "expected" not in public_lesson("python.variables.v1")
+    assert "required_events" not in public_lesson("python.conditions.v1")
+
+
+def test_progressive_hints_are_deterministic_and_levelled():
+    assert "What value" in hint("python.variables.v1", 1)
+    assert hint("python.variables.v1", 3) == LESSONS["python.variables.v1"]["hint"]
+    assert "price = 7" in hint("python.variables.v1", 5)

@@ -1,4 +1,5 @@
 """Real local browser and backend; no provider or production account."""
+# ruff: noqa: F811
 import sqlite3
 from uuid import uuid4
 import pytest
@@ -35,6 +36,8 @@ def test_labs_learning_to_project(browser, local_server):
     # A newly registered student's guide can be dismissed via its own controls.
     page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-title]")).to_have_text("Variables and expressions")
+    page.locator('[data-lab-action="hint"]').click()
+    expect(page.locator("[data-lab-status]")).to_contain_text("Hint 1/5")
     page.locator("[data-lab-prediction]").fill("15")
     page.locator('[data-lab-action="predict"]').click()
     expect(page.locator("[data-lab-status]")).to_contain_text("Correct.")
@@ -72,5 +75,5 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator('#app-nav [data-view="coding-lab"]').click()
-    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed")
+    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 unique challenges passed")
     context.close()

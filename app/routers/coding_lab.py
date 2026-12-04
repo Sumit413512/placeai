@@ -2,7 +2,7 @@
 import os
 import hashlib
 from uuid import UUID, uuid4
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from app.lab_models import CodingEvidence, BuilderProject, BuilderTask
 from app.config import get_settings
@@ -15,6 +15,7 @@ from app.dependencies import require_student
 from app.models import User
 from app.rate_limit import enforce_rate_limit
 from app import coding_lab_engine as lab
+from app.lab_access import approved_preview_branch
 
 router = APIRouter(prefix="/coding-lab", tags=["Coding Lab"])
 
@@ -26,7 +27,7 @@ def enabled():
                 and os.getenv("VERCEL_ENV") in {None, "production"}
                 and settings.database_url.startswith("postgresql"))
     if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
-        return os.getenv("VERCEL_ENV") == "preview" and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
+        return os.getenv("VERCEL_ENV") == "preview" and approved_preview_branch()
     return settings.environment in {"development", "test"} and os.getenv("PLACEAI_LABS_LOCAL_TEST") == "1"
 
 
@@ -62,6 +63,12 @@ class CodeInput(BaseModel):
 class Prediction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     value: int = Field(strict=True, ge=-1000000, le=1000000)
+    request_id: UUID = Field(default_factory=uuid4)
+
+
+class HintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: int = Field(strict=True, ge=1, le=5)
     request_id: UUID = Field(default_factory=uuid4)
 
 
@@ -122,6 +129,16 @@ def submit(key: str, body: CodeInput, request: Request, user: User = Depends(req
         raise HTTPException(422, str(error)) from None
 
 
+@router.post("/lessons/{key}/hint", dependencies=[Depends(require_labs)])
+def hint(key: str, body: HintRequest, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    lesson_key(key)
+    limit(request, db, user)
+    guidance = lab.hint(key, body.level)
+    save_evidence(db, user, key, "hint", body.request_id, f"level:{body.level}", False)
+    return {"level": body.level, "guidance": guidance,
+            "complete_solution": body.level == 5}
+
+
 
 def save_evidence(db, user, key, kind, request_id, payload, correct):
     # No student source code is retained. This is practice evidence, not mastery.
@@ -141,18 +158,38 @@ def save_evidence(db, user, key, kind, request_id, payload, correct):
 
 @router.get("/progress", dependencies=[Depends(require_labs)])
 def progress(user: User = Depends(require_student), db: Session = Depends(get_db)):
-    rows = db.query(CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct,
-                    func.count(CodingEvidence.id)).filter_by(user_id=user.id).group_by(
-                    CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct).all()
+    rows = db.query(CodingEvidence).filter_by(user_id=user.id).order_by(CodingEvidence.created_at).all()
     result = {key: {"predictions": 0, "correct_predictions": 0, "challenges": 0,
-                    "passed_challenges": 0} for key in lab.LESSONS}
-    for key, kind, correct, count in rows:
-        if key not in result:
+                    "passed_challenges": 0, "hints_used": 0, "practice_status": "not_started"}
+              for key in lab.LESSONS}
+    unique = set()
+    for row in rows:
+        key = row.lesson_id
+        signature = (key, row.kind, row.payload_digest, row.correct)
+        if key not in result or signature in unique:
             continue
-        if kind == "prediction":
-            result[key]["predictions"] += count
-            result[key]["correct_predictions"] += count if correct else 0
-        elif kind == "challenge":
-            result[key]["challenges"] += count
-            result[key]["passed_challenges"] += count if correct else 0
-    return {"concepts": result, "basis": "server-checked practice; not mastery"}
+        unique.add(signature)
+        if row.kind == "prediction":
+            result[key]["predictions"] += 1
+            result[key]["correct_predictions"] += 1 if row.correct else 0
+        elif row.kind == "challenge":
+            result[key]["challenges"] += 1
+            result[key]["passed_challenges"] += 1 if row.correct else 0
+        elif row.kind == "hint":
+            result[key]["hints_used"] += 1
+    demonstrated = set()
+    for key, item in result.items():
+        if item["predictions"] or item["challenges"] or item["hints_used"]:
+            item["practice_status"] = "practicing"
+        prerequisites = set(lab.LESSONS[key]["prerequisites"])
+        if (item["correct_predictions"] >= 1 and item["passed_challenges"] >= 1
+                and prerequisites.issubset(demonstrated)):
+            item["practice_status"] = "demonstrated"
+            demonstrated.add(key)
+    recommendation = next((key for key in lab.LESSONS
+                           if result[key]["practice_status"] != "demonstrated"
+                           and set(lab.LESSONS[key]["prerequisites"]).issubset(demonstrated)), None)
+    return {"concepts": result, "basis": "unique server-checked practice; not full skill mastery",
+            "recommended_lesson_id": recommendation,
+            "recommendation_reason": "Next unmet concept whose prerequisites have demonstrated practice."
+            if recommendation else "All available practice concepts have demonstrated evidence."}

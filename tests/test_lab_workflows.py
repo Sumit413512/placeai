@@ -22,10 +22,12 @@ def lab(monkeypatch):
         accounts = [User(username=f"test-lab-{i}", email=f"lab-{i}@example.invalid", hashed_password="local-test",
                          role=role, is_active=True, email_verified=True)
                     for i, role in enumerate([UserRole.student, UserRole.student, UserRole.recruiter])]
-        db.add_all(accounts); db.commit()
+        db.add_all(accounts)
+        db.commit()
         headers = [{"Authorization": "Bearer " + create_access_token(u.email, u.auth_version or 1)} for u in accounts]
     app = FastAPI()
-    app.include_router(coding_lab.router); app.include_router(builder_lab.router)
+    app.include_router(coding_lab.router)
+    app.include_router(builder_lab.router)
     def database():
         with sessions() as session:
             yield session
@@ -54,12 +56,22 @@ def test_prediction_challenge_idempotency_and_privacy(lab):
         r = c.post(url+"/predict", headers=h, json=payload)
         assert r.status_code == 200 and r.json()["correct"]
     assert c.post(url+"/predict", headers=h, json={**payload, "value": 5}).status_code == 409
+    hint_request = str(uuid4())
+    hint = c.post(url+"/hint", headers=h, json={"request_id":hint_request,"level":1})
+    assert hint.status_code == 200 and hint.json()["level"] == 1
+    assert not hint.json()["complete_solution"]
+    assert c.post(url+"/hint", headers=h, json={"request_id":hint_request,"level":2}).status_code == 409
     source = "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)"
+    assert c.post(url+"/submit", headers=h, json={"source": source}).json()["passed"]
+    # A duplicate correct payload with a new request ID is still one unique challenge.
     assert c.post(url+"/submit", headers=h, json={"source": source}).json()["passed"]
     assert c.post("/coding-lab/run", headers=h, json={"source":"import os"}).status_code == 422
     assert c.post("/coding-lab/run", headers=h, json={"source":"for i in (1).bad(4):\n    print(i)"}).status_code == 422
     p = c.get("/coding-lab/progress", headers=h).json()["concepts"][key]
-    assert p == {"predictions": 1, "correct_predictions": 1, "challenges": 1, "passed_challenges": 1}
+    assert p == {"predictions": 1, "correct_predictions": 1, "challenges": 1, "passed_challenges": 1,
+                 "hints_used": 1, "practice_status": "demonstrated"}
+    progress = c.get("/coding-lab/progress", headers=h).json()
+    assert progress["recommended_lesson_id"] == "python.loops.v1"
     assert c.get("/coding-lab/progress", headers=lab.other).json()["concepts"][key]["predictions"] == 0
 
 
@@ -84,7 +96,11 @@ def test_builder_project_task_and_owner_isolation(lab):
     assert c.patch(update_path, headers=lab.other, json={"completed":True}).status_code == 404
     assert c.patch(update_path, headers=h, json={"completed":"true"}).status_code == 422
     assert c.patch(update_path, headers=h, json={"completed":True}).json()["completed"]
-    assert c.get(path, headers=h).json()["tasks"][0]["completed"]
+    detail = c.get(path, headers=h).json()
+    assert detail["tasks"][0]["completed"]
+    assert detail["evidence"] == {"tasks_total":1, "tasks_completed":1,
+                                  "linked_concepts":["python.loops.v1"], "practiced_concepts":[],
+                                  "basis":"Owner task records and server-checked Coding Lab challenge evidence."}
 
 
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
@@ -99,6 +115,18 @@ def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
     assert not coding_lab.enabled()
     settings.database_url = "postgresql+psycopg://unused"
     monkeypatch.setenv("VERCEL_ENV", "preview")
+    assert not coding_lab.enabled()
+
+
+def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
+    settings = SimpleNamespace(is_production=False, environment="production", running_on_vercel=True,
+                               database_url="sqlite://")
+    monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-evidence-slice-20261204")
+    assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "unreviewed-feature")
     assert not coding_lab.enabled()
 
 
