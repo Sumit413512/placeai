@@ -1,0 +1,119 @@
+# PlaceAI architecture
+
+**Last verified:** 2026-12-05  
+**Repository:** `Sumit413512/placeai`
+
+## Verified current production topology
+- Canonical public application: `https://www.placeai.in`.
+- Primary deployment platform: Vercel.
+- Application: FastAPI backend serving the complete web UI.
+- Production database: Supabase PostgreSQL (documented in repository README).
+- Vercel auto-promotion is intentionally controlled/frozen; source green status does not itself prove production promotion.
+- Production at the start of this continuation: commit `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+- Labs production release is an early-access foundation. The deeper evidence/function slice remains on PR #350 and must not be conflated with production.
+
+## Verified preview architecture for PR #350
+- Branch: `feat/placeai-labs-evidence-slice-20261204`.
+- Preview uses Vercel and a deliberately isolated SQLite test database.
+- Preview health exposes its exact release SHA and reports `preview_student_ready=true`.
+- Labs remain auth protected.
+- Preview SQLite is ephemeral and must not be represented as durable production learning evidence.
+
+## Existing application pattern
+The repository is currently a FastAPI application with server-side routes, SQLAlchemy persistence, static JS/CSS UI, Alembic migrations and GitHub Actions release/security gates.
+
+This is a valid modular-monolith base. Do not introduce distributed services solely to appear "enterprise".
+
+## Target logical domains
+As the platform grows, keep clear boundaries for:
+1. Identity and access
+2. Institutions and tenancy
+3. Student profile
+4. Learning content
+5. Learning intelligence
+6. Competency taxonomy/graph
+7. Assessment and evaluation
+8. Coding/runtime execution
+9. Simulation/Virtual Company
+10. Builder projects
+11. Evidence and credentials
+12. Career and opportunity matching
+13. Employer/project marketplace
+14. Notifications
+15. Billing/usage
+16. Analytics
+17. Administration
+18. AI orchestration
+
+A domain boundary does not require a separate deployment.
+
+## Reusable engines
+
+### Learning Intelligence Engine — target
+Inputs: diagnostics, attempts, prerequisite graph, recency and learner goals.  
+Outputs: documented practice state, next activity and misconception/remediation guidance.
+
+Current status: **partial foundation**. Coding Lab has prerequisite-aware deterministic practice states and recommendations. It does not yet constitute a complete mastery model, spaced-repetition engine or knowledge graph.
+
+### Competency Graph Engine — target
+Canonical relationship among concepts, skills, roles, projects, assessments, responsibilities and evidence.
+
+Current status: **not yet a complete engine**. Existing Coding Lab concept IDs and evidence are a seed, not a global skill graph.
+
+### Assessment Engine — target
+Objective automated checks, rubric-based evaluation, independent challenges, technical defence, human review/reassessment.
+
+Current status: **partial foundation**. Coding Lab deterministic challenge checks exist. Do not label them full competency certification.
+
+### Interactive Simulation Engine — target
+Versioned scenario definitions, state, valid actions, event triggers, consequences, objectives, checkpoints and recovery.
+
+Current status: **not implemented as Virtual Company**.
+
+### Secure Execution Engine — target
+Isolated execution jobs with language runtimes, input/output, traces, tests, resource limits, timeouts, persistent workspace and cleanup.
+
+Current status: **bounded educational Python-subset interpreter only**. It does not execute arbitrary Python bytecode and is intentionally not a general-purpose code runner.
+
+### Evidence and Credential Engine — target
+Evidence provenance, assessment version, verification state, public credential verification and revocation.
+
+Current status: **partial private practice evidence** plus existing certificate features elsewhere in PlaceAI. The lab evidence is not public verification/mastery.
+
+### AI Orchestration Engine — target
+Model routing, versioned prompts, structured validation, retrieval/context, tool permissions, cost/latency, fallbacks, evals and privacy.
+
+Current status: provider-backed AI exists in the broader product, but the new global orchestration layer described by the master requirements is **not yet implemented**.
+
+### Institutional Intelligence Engine — target
+Tenant-safe aggregated evidence with documented formulas.
+
+Current status: broader institutional platform exists, but global learning/competency intelligence described in the master requirements is **not yet complete**.
+
+## Data principles
+- Server-side authorization is the authority.
+- Multi-tenant boundaries must not depend on hidden UI.
+- Production evidence requires durable PostgreSQL persistence.
+- Idempotency is required for retry-prone learner/project mutations.
+- Raw learner source is not stored in current lab evidence; this is an intentional privacy property.
+- New tables require reviewed Alembic migrations and isolated PostgreSQL validation before production.
+
+## Execution security
+Untrusted student code must never receive:
+- application process access,
+- production database credentials,
+- secrets/environment credentials,
+- filesystem/network access outside an explicitly isolated policy,
+- cloud control-plane permissions.
+
+The current restricted interpreter is safe precisely because it implements a small AST subset rather than executing Python bytecode. General-purpose languages will require a different isolation architecture.
+
+## Reliability principles
+- Separate development, preview and production.
+- Long-running work should move to durable jobs only when needed.
+- Jobs must expose retry/timeout/idempotency/failure state.
+- Failed student work must remain visible/recoverable.
+- Release evidence always identifies exact commit and exact deployment.
+
+## Scaling rule
+Do not claim "millions of users" readiness without load tests and capacity evidence. Scale the modular monolith until measured bottlenecks justify extraction.
