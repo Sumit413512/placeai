@@ -246,7 +246,10 @@ def start(
     db: Session = Depends(get_db),
 ):
     limit(request, db, user)
-    spec = _scenario(body.scenario_id)
+    try:
+        spec = simulation.scenario(body.scenario_id)
+    except KeyError:
+        raise HTTPException(404, "Simulation scenario not found.") from None
     lock_owner(db, user)
     existing = db.query(VirtualCompanySession).filter_by(
         user_id=user.id, request_id=str(body.request_id)
