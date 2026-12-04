@@ -1377,6 +1377,8 @@
     async function open(id){
       const session=await api('/virtual-company/sessions/'+encodeURIComponent(id));
       if(!root.isConnected||state.view!=='virtual-company')return;
+      const existingIndex=sessions.findIndex(item=>item.id===id);
+      if(existingIndex>=0)sessions[existingIndex]=session;else sessions.unshift(session);
       state.virtualCompanySessionId=id;renderSessions();empty.hidden=true;detail.hidden=false;detail.replaceChildren();addHeader(session,detail);
       const body=document.createElement('section');body.className='vc-stage-panel';detail.append(body);
       const stageTitle=document.createElement('h4'), stageCopy=document.createElement('p');body.append(stageTitle,stageCopy);
