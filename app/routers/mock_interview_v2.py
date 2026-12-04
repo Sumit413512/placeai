@@ -1166,30 +1166,34 @@ def _inject_evidence_defence_question(
     else:
         return 0
 
-    for item in questions:
-        if str(item.get("section", "")).strip().lower() != "resume":
-            continue
-        question_id = item.get("question_id")
-        item.clear()
-        item.update({
-            "question_id": question_id,
-            "question": question[:2000],
-            "section": "resume",
-            "category": "resume",
-            "difficulty": "hard",
-            "answer_type": "audio",
-            "expected_answer_size": "long",
-            "options": [],
-            "correct_answer": "",
-            "evidence_grounding": {
-                "evidence_class": evidence_class,
-                "title": evidence.get("title"),
-                "verification": evidence.get("verification"),
-                "limitation": evidence.get("limitation"),
-            },
-        })
-        return 1
-    return 0
+    resume_items = [
+        item for item in questions
+        if str(item.get("section", "")).strip().lower() == "resume"
+    ]
+    if not resume_items:
+        return 0
+    item = resume_items[-1]
+    question_id = item.get("question_id")
+    difficulty = str(item.get("difficulty", "hard")).strip().lower() or "hard"
+    item.clear()
+    item.update({
+        "question_id": question_id,
+        "question": question[:2000],
+        "section": "resume",
+        "category": "resume",
+        "difficulty": difficulty,
+        "answer_type": "audio",
+        "expected_answer_size": "long",
+        "options": [],
+        "correct_answer": "",
+        "evidence_grounding": {
+            "evidence_class": evidence_class,
+            "title": evidence.get("title"),
+            "verification": evidence.get("verification"),
+            "limitation": evidence.get("limitation"),
+        },
+    })
+    return 1
 
 
 @router.post("/start", dependencies=[Depends(student_ai_guard)])
