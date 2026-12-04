@@ -377,6 +377,17 @@
 
 /* Private Skill Passport — evidence classes stay visually distinct without scoring. */
 .passport-workspace {
+  --lab-navy-deep: var(--pa-lock-navy-950, #00112e);
+  --lab-navy: var(--pa-lock-navy-900, #001c49);
+  --lab-ink: var(--pa-lock-ink, #0b2340);
+  --lab-blue-deep: var(--pa-lock-blue-700, #0052b8);
+  --lab-blue: var(--pa-lock-blue-600, #0068e6);
+  --lab-blue-mid: var(--pa-lock-blue-400, #2d8cff);
+  --lab-blue-300: var(--pa-lock-blue-300, #67adff);
+  --lab-blue-200: var(--pa-lock-blue-200, #a9ceff);
+  --lab-blue-soft: var(--pa-lock-blue-100, #dfedff);
+  --lab-blue-faint: var(--pa-lock-blue-050, #f6faff);
+  --lab-line: var(--pa-lock-line, #d9e7f6);
   display: grid;
   gap: 18px;
 }
@@ -414,7 +425,7 @@
 .passport-class-card {
   min-width: 0;
   padding: 14px;
-  border: 1px solid var(--lab-border);
+  border: 1px solid var(--lab-line);
   border-radius: 14px;
   background: #fff;
 }
@@ -491,7 +502,7 @@
   justify-content: space-between;
   gap: 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--lab-border);
+  border-bottom: 1px solid var(--lab-line);
 }
 .passport-section-head h3 {
   margin: 0 0 4px;
@@ -521,21 +532,44 @@
 }
 .passport-evidence-item {
   padding: 13px 14px;
-  border: 1px solid var(--lab-border);
+  border: 1px solid var(--lab-line);
   border-radius: 12px;
   background: #fff;
 }
 .passport-evidence-head strong {
   color: var(--lab-ink);
 }
+.passport-evidence-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.passport-evidence-head > div { min-width: 0; }
 .passport-evidence-head p {
   margin: 5px 0 0;
   color: #526c82;
   line-height: 1.5;
 }
+.passport-evidence-item.is-source-warning {
+  border-color: var(--lab-blue-200);
+  background: var(--lab-blue-faint);
+}
+.passport-source-warning {
+  flex: 0 0 auto;
+  max-width: 210px;
+  padding: 5px 9px;
+  border: 1px solid var(--lab-blue-200);
+  border-radius: 999px;
+  background: #fff;
+  color: #5c6f82;
+  font-size: .74rem;
+  font-weight: 800;
+  text-align: center;
+}
 .passport-details {
   margin-top: 10px;
-  border-top: 1px solid var(--lab-border);
+  border-top: 1px solid var(--lab-line);
   padding-top: 9px;
 }
 .passport-details summary {
@@ -589,7 +623,8 @@
     grid-template-columns: 1fr;
   }
   .passport-section-head,
-  .passport-recommendation {
+  .passport-recommendation,
+  .passport-evidence-head {
     align-items: stretch;
     flex-direction: column;
   }
