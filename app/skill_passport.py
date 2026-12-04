@@ -71,7 +71,7 @@ def _self_reported(profile: StudentProfile | None) -> list[dict]:
     if not profile:
         return []
     seen, items = set(), []
-    for raw in profile.skills:
+    for raw in (profile.skills or []):
         label = " ".join(str(raw or "").split())
         key = label.casefold()
         if not label or key in seen:
@@ -136,23 +136,63 @@ def _assessments(db: Session, user: User) -> list[dict]:
         latest[key] = row
     items = []
     for key, row in sorted(latest.items(), key=lambda pair: pair[0]):
+        title = concept_title(row.concept_id)
+        source = {
+            "type": "coding_lab_assessment",
+            "source_id": row.id,
+            "concept_id": row.concept_id,
+            "assessment_id": row.assessment_id,
+            "assessment_version": row.assessment_version,
+            "evaluator_version": row.evaluator_version,
+            "submission_digest": row.submission_digest,
+            "submitted_at": iso(row.submitted_at),
+        }
+        try:
+            spec = coding_assessment.definition(row.concept_id, row.assessment_version)
+        except KeyError:
+            source["source_status"] = "unavailable"
+            items.append({
+                "evidence_class": "independently_assessed",
+                "title": title,
+                "claim": (
+                    "A historical passed PlaceAI assessment record exists, but its "
+                    "versioned assessment definition is unavailable."
+                ),
+                "source": source,
+                "limitations": [
+                    "PlaceAI cannot safely reconstruct the unavailable historical assessment context.",
+                    "This record must not be treated as current independent competency evidence or broad skill mastery.",
+                ],
+            })
+            continue
+        if (
+            spec["assessment_id"] != row.assessment_id
+            or spec["evaluator_version"] != row.evaluator_version
+        ):
+            source["source_status"] = "provenance_mismatch"
+            items.append({
+                "evidence_class": "independently_assessed",
+                "title": title,
+                "claim": (
+                    "A historical passed PlaceAI assessment record exists, but its "
+                    "stored provenance does not match the registered assessment definition."
+                ),
+                "source": source,
+                "limitations": [
+                    "PlaceAI detected an assessment provenance mismatch and will not upgrade this record into current verified evidence.",
+                    "This record must not be treated as broad skill mastery.",
+                ],
+            })
+            continue
+        source["source_status"] = "available"
         items.append({
             "evidence_class": "independently_assessed",
-            "title": concept_title(row.concept_id),
+            "title": title,
             "claim": (
                 f"Passed PlaceAI assessment {row.assessment_id} version {row.assessment_version} "
-                f"for {concept_title(row.concept_id)}."
+                f"for {title}."
             ),
-            "source": {
-                "type": "coding_lab_assessment",
-                "source_id": row.id,
-                "concept_id": row.concept_id,
-                "assessment_id": row.assessment_id,
-                "assessment_version": row.assessment_version,
-                "evaluator_version": row.evaluator_version,
-                "submission_digest": row.submission_digest,
-                "submitted_at": iso(row.submitted_at),
-            },
+            "source": source,
             "limitations": [
                 "This verifies this specific PlaceAI assessment, not broad Python mastery.",
                 "The PlaceAI assessment interface disabled PlaceAI hints/reference solutions; external tool use is not claimed to be prevented.",
@@ -234,10 +274,11 @@ def _builder(db: Session, user: User) -> list[dict]:
             "project_title": project.title,
             "concept_id": task.concept_id,
             "concept_title": concept_title(task.concept_id) if task.concept_id else None,
-            "recorded_at": iso(task.created_at),
+            "task_created_at": iso(task.created_at),
         },
         "limitations": [
-            "This is a student-owned project contribution record, not independent skill verification or employment."
+            "This is a student-owned project contribution record, not independent skill verification or employment.",
+            "The current Builder schema records task creation time, not a distinct completion timestamp."
         ],
     } for task, project in rows]
 
@@ -252,6 +293,7 @@ def _recommendations(items: list[dict]) -> list[dict]:
         item["source"]["concept_id"]
         for item in items
         if item["evidence_class"] == "independently_assessed"
+        and item["source"].get("source_status") == "available"
     }
     simulations = {
         item["source"]["scenario_id"]
