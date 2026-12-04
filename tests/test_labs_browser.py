@@ -24,6 +24,9 @@ def test_labs_learning_to_project(browser, local_server):
     with sqlite3.connect(local_server) as db:
         db.execute("UPDATE users SET email_verified=1, workspace_guide_pending=0 WHERE id=?", (result.json()["id"],))
         db.commit()
+    anonymous_company = context.request.get(BASE_URL+"/virtual-company/status")
+    assert anonymous_company.status == 401
+    assert "no-store" in anonymous_company.headers.get("cache-control", "").lower()
     page = context.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
     page.goto(BASE_URL+"/sign-in?role=student", wait_until="domcontentloaded")
