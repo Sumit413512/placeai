@@ -215,7 +215,7 @@ def assessment_data(row):
         "evidence_mode": "independent_platform_assessment",
         "started_at": row.started_at.isoformat() + "Z" if row.started_at else None,
         "submitted_at": row.submitted_at.isoformat() + "Z" if row.submitted_at else None,
-        "task": coding_assessment.public_task(row.concept_id, row.variant_id),
+        "task": coding_assessment.public_task(row.concept_id, row.variant_id, row.assessment_version),
     }
 
 
@@ -296,12 +296,12 @@ def submit_assessment(attempt_id: str, body: AssessmentSubmission, request: Requ
         if row.submission_digest != digest:
             raise HTTPException(409, "This assessment attempt has already been submitted.")
         try:
-            evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source)
+            evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source, row.assessment_version)
         except lab.LabError as error:
             raise HTTPException(422, str(error)) from None
         return {"attempt": assessment_data(row), "result": public_evaluation(evaluation)}
     try:
-        evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source)
+        evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source, row.assessment_version)
     except lab.LabError as error:
         raise HTTPException(422, str(error)) from None
     row.state = "submitted"
