@@ -26,7 +26,7 @@ def test_virtual_company_interface_contract_and_bootstrap_preservation():
         "vc-simulation-badge",
         "Simulation",
         "simulated professional evidence only",
-        "not employment experience or broad mastery",
+        "They are never employment history.",
     ):
         assert marker in source
 
