@@ -48,3 +48,14 @@ def test_independent_assessment_keeps_the_existing_bounded_interpreter_contract(
             "cart-total",
             "import os\nunit_price = 9\nunits = 6\namount = unit_price * units\nprint(amount)",
         )
+
+
+def test_historical_assessment_version_is_explicit_and_not_implicitly_replaced(monkeypatch):
+    current = coding_assessment.public_task("python.variables.v1", "cart-total", "1")
+    assert current["assessment_version"] == "1"
+    monkeypatch.setitem(coding_assessment.CURRENT_ASSESSMENT_VERSIONS, "python.variables.v1", "future")
+    with pytest.raises(KeyError):
+        coding_assessment.public_task("python.variables.v1", "cart-total")
+    # Stored version-1 evidence remains resolvable even if the current pointer changes.
+    historical = coding_assessment.public_task("python.variables.v1", "cart-total", "1")
+    assert historical["assessment_version"] == "1"
