@@ -8,12 +8,11 @@ from app import coding_lab_engine as lab
 
 SCENARIO_ID = "northstar.cart-service.cart-214"
 SCENARIO_VERSION = "1"
+EVALUATOR_VERSION = "cart-214-v1"
 TICKET_ID = "CART-214"
 MAX_WORKSPACE_SOURCE = 1100
-REVIEW_REQUEST = (
-    "Reviewer change request: negative quantities must never create a negative subtotal. "
-    "Clamp quantity to zero before calculating the subtotal, then resubmit."
-)
+
+CURRENT_SCENARIO_VERSIONS = {SCENARIO_ID: SCENARIO_VERSION}
 
 BROKEN_SOURCE = """unit_price = 25
 
@@ -22,28 +21,45 @@ def line_total(quantity):
 
 print(line_total(3))"""
 
-SCENARIO = {
-    "id": SCENARIO_ID,
-    "version": SCENARIO_VERSION,
-    "simulated": True,
-    "company": "Northstar Commerce",
-    "role": "Junior Backend Developer",
-    "department": "Software Engineering",
-    "project": "Cart Service",
-    "ticket_id": TICKET_ID,
-    "title": "Fix incorrect cart line totals",
-    "onboarding": (
-        "You are joining a simulated backend team. Cart Service owns deterministic line-total "
-        "calculation for checkout. This environment is educational and is not employment."
-    ),
-    "architecture": (
-        "The training replica exposes one bounded Python function, line_total(quantity). "
-        "The unit price is supplied by service state and the function returns one integer subtotal."
-    ),
-    "ticket": (
-        "A line priced at 25 with quantity 3 should total 75. The current implementation is wrong. "
-        "Reproduce the defect, repair the calculation, run your patch, and submit it for review."
-    ),
+REVIEW_REQUEST = (
+    "Reviewer change request: negative quantities must never create a negative subtotal. "
+    "Clamp quantity to zero before calculating the subtotal, then resubmit."
+)
+
+SCENARIOS = {
+    SCENARIO_ID: {
+        SCENARIO_VERSION: {
+            "id": SCENARIO_ID,
+            "version": SCENARIO_VERSION,
+            "evaluator_version": EVALUATOR_VERSION,
+            "simulated": True,
+            "company": "Northstar Commerce",
+            "role": "Junior Backend Developer",
+            "department": "Software Engineering",
+            "project": "Cart Service",
+            "ticket_id": TICKET_ID,
+            "title": "Fix incorrect cart line totals",
+            "onboarding": (
+                "You are joining a simulated backend team. Cart Service owns deterministic line-total "
+                "calculation for checkout. This environment is educational and is not employment."
+            ),
+            "architecture": (
+                "The training replica exposes one bounded Python function, line_total(quantity). "
+                "The unit price is supplied by service state and the function returns one integer subtotal."
+            ),
+            "ticket": (
+                "A line priced at 25 with quantity 3 should total 75. The current implementation is wrong. "
+                "Reproduce the defect, repair the calculation, run your patch, and submit it for review."
+            ),
+            "broken_source": BROKEN_SOURCE,
+            "review_request": REVIEW_REQUEST,
+        },
+    },
+}
+
+PUBLIC_FIELDS = {
+    "id", "version", "simulated", "company", "role", "department",
+    "project", "ticket_id", "title", "onboarding", "architecture", "ticket",
 }
 
 
@@ -51,12 +67,22 @@ class ScenarioError(ValueError):
     pass
 
 
-def public_scenario() -> dict:
-    return dict(SCENARIO)
+def definition(scenario_id: str = SCENARIO_ID, version: str | None = None) -> dict:
+    try:
+        chosen_version = version or CURRENT_SCENARIO_VERSIONS[scenario_id]
+        return SCENARIOS[scenario_id][chosen_version]
+    except KeyError as exc:
+        raise ScenarioError("Simulation scenario version not found.") from exc
 
 
-def reproduce() -> dict:
-    result = lab.execute(BROKEN_SOURCE)
+def public_scenario(scenario_id: str = SCENARIO_ID, version: str | None = None) -> dict:
+    spec = definition(scenario_id, version)
+    return {key: spec[key] for key in PUBLIC_FIELDS}
+
+
+def reproduce(scenario_id: str = SCENARIO_ID, version: str | None = None) -> dict:
+    spec = definition(scenario_id, version)
+    result = lab.execute(spec["broken_source"])
     actual = result["output"][-1]
     return {
         "actual": actual,
@@ -120,7 +146,6 @@ def _has_negative_guard(tree: ast.AST) -> bool:
             continue
         if not isinstance(test.ops[0], (ast.Lt, ast.LtE)):
             continue
-        # The review asks for clamping, not a second return path.
         if any(
             isinstance(item, ast.Assign)
             and len(item.targets) == 1
@@ -144,7 +169,12 @@ def _hidden_outputs(source: str, calls: list[tuple[int, int]]) -> list[int]:
     return result["output"][-len(calls):]
 
 
-def evaluate_initial_patch(source: str) -> dict:
+def evaluate_initial_patch(
+    source: str,
+    scenario_id: str = SCENARIO_ID,
+    version: str | None = None,
+) -> dict:
+    definition(scenario_id, version)
     tree = lab.parse(source)
     behavior = _hidden_outputs(source, [(7, 4), (11, 5)]) == [28, 55]
     checks = {
@@ -161,11 +191,16 @@ def evaluate_initial_patch(source: str) -> dict:
             if passed else
             "The patch does not yet satisfy the function contract, required calculation, and hidden behavior checks."
         ),
-        "review_request": REVIEW_REQUEST if passed else None,
+        "review_request": definition(scenario_id, version)["review_request"] if passed else None,
     }
 
 
-def evaluate_review_patch(source: str) -> dict:
+def evaluate_review_patch(
+    source: str,
+    scenario_id: str = SCENARIO_ID,
+    version: str | None = None,
+) -> dict:
+    definition(scenario_id, version)
     tree = lab.parse(source)
     behavior = _hidden_outputs(source, [(7, 4), (7, 0), (7, -3), (11, 5)]) == [28, 0, 0, 55]
     checks = {
@@ -190,13 +225,18 @@ def public_result(result: dict) -> dict:
     return {key: value for key, value in result.items() if key != "checks"}
 
 
-def replay_result(outcome: str) -> dict:
+def replay_result(
+    outcome: str,
+    scenario_id: str = SCENARIO_ID,
+    version: str | None = None,
+) -> dict:
     """Return a stored outcome without re-running historical hidden evaluators."""
+    spec = definition(scenario_id, version)
     if outcome == "initial_passed":
         return {
             "passed": True,
             "feedback": "Functional patch passed the ticket checks and is ready for code review.",
-            "review_request": REVIEW_REQUEST,
+            "review_request": spec["review_request"],
         }
     if outcome == "initial_failed":
         return {
