@@ -243,6 +243,11 @@ def start_assessment(key: str, body: AssessmentStart, request: Request,
         if existing.concept_id != key:
             raise HTTPException(409, "This assessment request belongs to a different concept.")
         return assessment_data(existing)
+    active = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id, concept_id=key, state="started"
+    ).order_by(CodingAssessmentAttempt.started_at.desc(), CodingAssessmentAttempt.id.desc()).first()
+    if active:
+        return assessment_data(active)
     if db.query(CodingAssessmentAttempt).filter_by(user_id=user.id).count() >= 100:
         raise HTTPException(409, "Assessment attempt limit reached.")
     spec = coding_assessment.definition(key)
