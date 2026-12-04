@@ -280,7 +280,7 @@ LESSONS = {
 
 def public_lesson(key):
     return {"id": key, **{k: v for k, v in LESSONS[key].items()
-                         if k not in {"expected", "required", "required_events"}}}
+                         if k not in {"expected", "required", "required_events", "hint"}}}
 
 
 def hint(key, level):
