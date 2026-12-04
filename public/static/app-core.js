@@ -1378,8 +1378,11 @@
       card.dataset.passportCount=item.id;
       card.innerHTML='<small></small><strong></strong><span></span>';
       card.querySelector('small').textContent=item.label;
-      card.querySelector('strong').textContent=String(data.counts[item.id]||0);
-      card.querySelector('span').textContent=item.meaning;
+      const supported=Number(data.counts[item.id]||0), records=Number(data.record_counts?.[item.id]??supported);
+      card.querySelector('strong').textContent=String(supported);
+      card.querySelector('span').textContent=records>supported
+        ? item.meaning+' '+String(records-supported)+' historical record'+(records-supported===1?'':'s')+' need provenance review.'
+        : item.meaning;
       return card;
     }));
     const recommendations=q('[data-passport-recommendations]');
