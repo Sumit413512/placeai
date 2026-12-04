@@ -2,10 +2,12 @@
 import os
 
 
-LEGACY_PREVIEW_BRANCH = "feat/coding-lab-foundation-20261204"
-REVIEW_PREVIEW_PREFIX = "feat/placeai-labs-"
+APPROVED_PREVIEW_BRANCHES = frozenset({
+    "feat/coding-lab-foundation-20261204",
+    "feat/placeai-labs-evidence-slice-20261204",
+})
 
 
 def approved_preview_branch() -> bool:
-    branch = os.getenv("VERCEL_GIT_COMMIT_REF", "")
-    return branch == LEGACY_PREVIEW_BRANCH or branch.startswith(REVIEW_PREVIEW_PREFIX)
+    """Allow only explicitly reviewed preview branches, never a name prefix."""
+    return os.getenv("VERCEL_GIT_COMMIT_REF", "") in APPROVED_PREVIEW_BRANCHES
