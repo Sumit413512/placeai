@@ -1209,7 +1209,7 @@
     ]);
     if(state.view!=='virtual-company')return;
     const root=document.createElement('section');root.className='lab-workspace virtual-company-workspace';
-    root.innerHTML='<div class="panel-head"><div><span class="vc-simulated-badge">Simulated workplace</span><h2>Ship a real engineering ticket</h2><p>Join a guided software team, reproduce a bug, patch it, respond to review and prove the final behavior.</p></div></div>'+
+    root.innerHTML='<div class="panel-head"><div><span class="vc-simulated-badge">Simulated workplace</span><h2>Ship an engineering ticket in simulation</h2><p>Work through a realistic software workflow: reproduce a bug, patch it, respond to review and prove the final behavior.</p></div></div>'+
       '<p data-vc-storage role="note"></p><div data-vc-stages class="vc-stage-strip" aria-label="Simulation progress"></div>'+
       '<p data-vc-status role="status" aria-live="polite"></p><div data-vc-main></div>';
     document.querySelector('#app-content').replaceChildren(root);
@@ -1225,11 +1225,11 @@
       const current=session?stageOrder.indexOf(session.state):-1;
       stageStrip.replaceChildren(...stageOrder.map((stage,index)=>{
         const item=document.createElement('span');item.className='vc-stage'+(index<=current?' is-done':'')+(index===current?' is-current':'');
-        item.textContent=stageLabels[stage];return item;
+        item.textContent=stageLabels[stage];item.setAttribute('aria-label',(index+1)+' of '+stageOrder.length+': '+stageLabels[stage]);if(index===current)item.setAttribute('aria-current','step');return item;
       }));
     }
     function roleSummary(s){
-      return '<div class="vc-summary-grid"><div><small>Company</small><strong>'+esc(s.company)+'</strong></div><div><small>Role</small><strong>'+esc(s.role)+'</strong></div><div><small>Project</small><strong>'+esc(s.project)+'</strong></div><div><small>Ticket</small><strong>'+esc(s.ticket_id)+'</strong></div></div>';
+      return '<div class="vc-summary-grid"><div><small>Simulated company</small><strong>'+esc(s.company)+'</strong></div><div><small>Role</small><strong>'+esc(s.role)+'</strong></div><div><small>Project</small><strong>'+esc(s.project)+'</strong></div><div><small>Ticket</small><strong>'+esc(s.ticket_id)+'</strong></div></div>';
     }
     async function work(fn){
       if(busy)return;busy=true;
