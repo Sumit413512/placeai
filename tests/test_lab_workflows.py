@@ -104,8 +104,12 @@ def test_independent_assessment_is_practice_gated_private_versioned_and_idempote
     assert attempt["evidence_mode"] == "independent_platform_assessment"
     assert "external tools" in attempt["task"]["assistance_policy"].lower()
     assert "expected" not in attempt["task"] and "checks" not in attempt["task"]
+    assert "variant_id" not in attempt and "variant_id" not in attempt["task"]
     assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
                   json={"request_id":start_id}).json()["id"] == attempt["id"]
+    # A different request ID still resumes the one active assessment for this concept.
+    assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                  json={"request_id":str(uuid4())}).json()["id"] == attempt["id"]
 
     path = f"/coding-lab/assessments/attempt/{attempt['id']}"
     assert c.get(path, headers=lab.other).status_code == 404
@@ -113,16 +117,19 @@ def test_independent_assessment_is_practice_gated_private_versioned_and_idempote
     assert c.get(f"/coding-lab/assessments/active/{key}", headers=h).json()["attempt"]["id"] == attempt["id"]
     assert c.get(f"/coding-lab/assessments/active/{key}", headers=lab.other).json()["attempt"] is None
 
-    solutions = {
-        "cart-total": "unit_price = 9\nunits = 6\namount = unit_price * units\nprint(amount)",
-        "ticket-total": "ticket_price = 12\nticket_count = 5\ntotal = ticket_price * ticket_count\nprint(total)",
-        "box-total": "box_cost = 8\nbox_count = 7\norder_total = box_cost * box_count\nprint(order_total)",
-    }
-    source = solutions[attempt["variant_id"]]
+    starter = attempt["task"]["starter"]
+    if "unit_price" in starter:
+        source = "unit_price = 9\nunits = 6\namount = unit_price * units\nprint(amount)"
+    elif "ticket_price" in starter:
+        source = "ticket_price = 12\nticket_count = 5\ntotal = ticket_price * ticket_count\nprint(total)"
+    else:
+        assert "box_cost" in starter
+        source = "box_cost = 8\nbox_count = 7\norder_total = box_cost * box_count\nprint(order_total)"
     submitted = c.post(path+"/submit", headers=h, json={"source":source})
     assert submitted.status_code == 200, submitted.text
     payload = submitted.json()
     assert payload["result"]["passed"]
+    assert "checks" not in payload["result"]
     assert "not broad Python mastery" in payload["result"]["scope"]
     assert c.post(path+"/submit", headers=h, json={"source":source}).json()["result"]["passed"]
     assert c.post(path+"/submit", headers=h, json={"source":source+"\nprint(0)"}).status_code == 409
@@ -150,15 +157,18 @@ def test_failed_independent_assessment_is_final_but_new_attempt_is_allowed(lab):
 
     first = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
                    json={"request_id":str(uuid4())}).json()
-    wrong_sources = {
-        "cart-total": "unit_price = 9\nunits = 6\namount = 54\nprint(amount)",
-        "ticket-total": "ticket_price = 12\nticket_count = 5\ntotal = 60\nprint(total)",
-        "box-total": "box_cost = 8\nbox_count = 7\norder_total = 56\nprint(order_total)",
-    }
+    starter = first["task"]["starter"]
+    if "unit_price" in starter:
+        wrong = "unit_price = 9\nunits = 6\namount = 54\nprint(amount)"
+    elif "ticket_price" in starter:
+        wrong = "ticket_price = 12\nticket_count = 5\ntotal = 60\nprint(total)"
+    else:
+        assert "box_cost" in starter
+        wrong = "box_cost = 8\nbox_count = 7\norder_total = 56\nprint(order_total)"
     failed = c.post(f"/coding-lab/assessments/attempt/{first['id']}/submit", headers=h,
-                    json={"source":wrong_sources[first["variant_id"]]})
+                    json={"source":wrong})
     assert failed.status_code == 200 and not failed.json()["result"]["passed"]
-    assert not failed.json()["result"]["checks"]["uses_required_calculation"]
+    assert "checks" not in failed.json()["result"]
 
     second = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
                     json={"request_id":str(uuid4())})
