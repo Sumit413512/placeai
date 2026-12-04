@@ -53,6 +53,48 @@
 .lab-grid > * { min-width: 0; }
 .lab-sidebar { position: sticky; top: 88px; }
 .lab-sidebar label { display: block; margin-bottom: 16px; }
+.lab-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lab-editor-head > div { min-width: 0; }
+.lab-editor-head .button { flex: 0 0 auto; }
+.lab-mode-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+  padding: 5px;
+  border: 1px solid #c9def1;
+  border-radius: 12px;
+  background: #f6faff;
+}
+.lab-mode-switcher button {
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #315875;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lab-mode-switcher button:hover,
+.lab-mode-switcher button:focus-visible {
+  border-color: #a9ceff;
+  background: #fff;
+  color: #0052b8;
+}
+.lab-mode-switcher button[aria-pressed="true"] {
+  border-color: #67adff;
+  background: #dfedff;
+  color: #003d80;
+  box-shadow: 0 4px 12px rgba(0, 82, 184, .08);
+}
+.lab-editor [hidden] { display: none !important; }
+.lab-context-actions { align-items: center; }
 .lab-editor textarea {
   min-height: 230px;
   resize: vertical;
@@ -109,6 +151,9 @@
 
 @media (max-width: 720px) {
   .lab-workspace { padding: 14px; border-radius: 16px; }
+  .lab-editor-head { align-items: stretch; flex-direction: column; }
+  .lab-editor-head .button { align-self: flex-start; }
+  .lab-mode-switcher { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lab-editor textarea { min-height: 210px; }
   .lab-workspace .row-actions { flex-wrap: wrap; }
   .lab-workspace .button { min-height: 44px; }
