@@ -969,74 +969,217 @@
     const [data, progress] = await Promise.all([api('/coding-lab/lessons'), api('/coding-lab/progress')]);
     if (state.view !== 'coding-lab') return;
     const root = document.createElement('section');
-    root.className = 'panel';
-    root.style.minWidth='0';
-    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · restricted Python</span></div>'+
-      '<p data-lab-storage></p><p data-lab-progress aria-live="polite"></p><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
-      '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
-      '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
+    root.className = 'lab-workspace';
+    root.innerHTML = '<div class="panel-head lab-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · deterministic restricted runtime</span></div>'+
+      '<p data-lab-storage class="lab-note"></p><p data-lab-recommendation class="lab-recommendation"></p><nav data-lab-path class="lab-path" aria-label="Coding Lab learning missions"></nav><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
+      '<div class="lab-grid"><aside class="panel lab-sidebar"><h3>Learning path</h3><label>Concept <select data-lab-lesson></select></label><label>Explanation <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label><p data-lab-progress aria-live="polite"></p><section data-lab-verification class="lab-verification" hidden><strong>Independent verification</strong><p data-lab-verification-copy></p><button type="button" class="button button-secondary" data-lab-action="verify-start">Verify independently</button></section></aside>'+
+      '<section class="panel lab-editor"><div class="lab-editor-head"><div><h3 data-lab-title></h3><p data-lab-mode-copy class="lab-note"></p></div><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div><p data-lab-explanation></p><p data-lab-challenge hidden></p>'+
+      '<section data-lab-assessment class="lab-assessment-panel" hidden><div class="lab-assessment-head"><div><span class="lab-assessment-badge">Independent assessment</span><h4 data-lab-assessment-title></h4></div><button type="button" class="button button-secondary" data-lab-action="verify-exit">Pause verification</button></div><p data-lab-assessment-prompt></p><p data-lab-assessment-policy class="lab-note"></p></section>'+
+      '<div class="lab-mode-switcher" data-lab-mode-switcher role="group" aria-label="Learning mode"><button type="button" data-lab-mode="example" aria-pressed="true">Learn</button><button type="button" data-lab-mode="debug" aria-pressed="false">Debug</button><button type="button" data-lab-mode="practice" aria-pressed="false">Challenge</button></div>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="example">Example</button><button type="button" class="button button-secondary" data-lab-action="debug">Break &amp; fix</button><button type="button" class="button button-secondary" data-lab-action="practice">Challenge</button></div>'+
-      '<label>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button></div>'+
+      '<label data-lab-predict-block>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
+      '<div class="row-actions lab-context-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit" hidden>Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint" hidden>Get hint</button><button type="button" class="button button-primary" data-lab-action="assessment-submit" hidden>Submit verification</button></div>'+
       '<p data-lab-status role="status" aria-live="polite"></p></section>'+
-      '<section class="panel"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button></div>'+
-      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
+      '<section class="panel lab-trace"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button><button type="button" class="button button-secondary" data-lab-action="play" disabled>Play trace</button></div>'+
+      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Call stack</h4><pre data-lab-stack style="white-space:pre-wrap">Global scope</pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
-    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false;
+    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false, hintLevel = 0, playTimer = null, mode = 'example', assessmentMode = false, assessmentAttempt = null;
     let evidence = progress.concepts;
     q('[data-lab-storage]').textContent = (state.labStorageMode==='temporary' ? 'Temporary preview storage; records may disappear. ' : '')+'Practice evidence only. Trace values are interpreter state, not physical memory.';
     const back=q('[data-lab-return]');back.hidden=!state.builderProjectId;back.onclick=()=>navigate('builder-lab');
-    function showProgress(){const p=evidence[lesson.id];q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' challenges passed' : '';}
+    function showProgress(){
+      const p=evidence[lesson.id];
+      q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' unique challenges passed · '+p.hints_used+' hint levels used · '+p.practice_status.replaceAll('_',' ') : '';
+      const next=data.lessons.find(item=>item.id===progress.recommended_lesson_id);
+      q('[data-lab-recommendation]').textContent=next?'Recommended next: '+next.title+'. '+progress.recommendation_reason:progress.recommendation_reason;
+      const path=q('[data-lab-path]');path.replaceChildren(...data.lessons.map((item,index)=>{
+        const button=document.createElement('button'), itemProgress=evidence[item.id];
+        button.type='button';button.className='lab-mission '+(item.id===lesson.id?'is-current ':'')+'is-'+(itemProgress?.practice_status||'not_started');
+        button.dataset.labLessonButton=item.id;button.setAttribute('aria-current',item.id===lesson.id?'step':'false');button.disabled=assessmentMode;
+        button.innerHTML='<span class="lab-mission-number">'+String(index+1).padStart(2,'0')+'</span><span><strong></strong><small></small></span>';
+        button.querySelector('strong').textContent=item.title;button.querySelector('small').textContent=(itemProgress?.practice_status||'not_started').replaceAll('_',' ');
+        button.onclick=()=>{if(assessmentMode)return;selector.value=item.id;load();};return button;
+      }));
+      const verification=p?.independent_assessment, card=q('[data-lab-verification]'), verify=q('[data-lab-action="verify-start"]'), copy=q('[data-lab-verification-copy]');
+      card.hidden=!verification?.available;
+      if(verification?.available){
+        const ready=p.practice_status==='demonstrated';
+        verify.disabled=!ready||assessmentMode;
+        if(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id&&!assessmentMode){
+          copy.textContent='Independent verification is paused. Resume it to continue; PlaceAI hints remain disabled until the attempt is submitted.';
+          verify.textContent='Resume verification';
+        }else if(verification.passed){
+          copy.textContent='Version '+verification.latest_passed_version+' passed. This is concept-specific evidence, not broad Python mastery.';
+          verify.textContent='Try another verification';
+        }else if(ready){
+          copy.textContent='Practice evidence is ready. Verify this concept without PlaceAI hints or reference solutions.';
+          verify.textContent='Verify independently';
+        }else{
+          copy.textContent='Complete the required practice evidence to unlock independent verification.';
+          verify.textContent='Verify independently';
+        }
+      }
+    }
     for (const item of data.lessons) selector.add(new Option(item.title,item.id));
     if(state.labLessonId&&data.lessons.some(l=>l.id===state.labLessonId)){selector.value=state.labLessonId;state.labLessonId=null;}
     function step() {
       const current = trace[position];
+      const tracePanel=q('.lab-trace');tracePanel.classList.remove('is-stepping');
+      if(current)requestAnimationFrame(()=>tracePanel.classList.add('is-stepping'));
       q('[data-lab-action="prev"]').disabled = !current || position === 0;
       q('[data-lab-action="next"]').disabled = !current || position >= trace.length - 1;
       q('[data-lab-step]').textContent = current ? 'Step '+(position+1)+' of '+trace.length+' · line '+current.line+' · '+current.event : 'Run code to inspect the trace.';
       q('[data-lab-line]').textContent = current ? executed.split('\n')[current.line-1] || '' : '';
+      q('[data-lab-stack]').textContent = current && current.stack?.length ? current.stack.map((frame,index)=>String(index+1)+'. '+frame.name+'('+Object.entries(frame.locals).map(([name,value])=>name+'='+value).join(', ')+')').join('\n') : 'Global scope';
       q('[data-lab-vars]').textContent = current ? Object.keys({...current.before,...current.variables}).map(k=>k+': '+(current.before[k] ?? '—')+' → '+(current.variables[k] ?? '—')).join('\n') : '';
       q('[data-lab-output]').textContent = current ? current.output.join('\n') : '';
     }
-    function reset() {trace=[];position=0;executed='';q('[data-lab-final]').textContent='';step();}
+    function reset() {clearInterval(playTimer);trace=[];position=0;executed='';q('[data-lab-action="play"]').disabled=true;q('[data-lab-final]').textContent='';step();}
     function explain(){q('[data-lab-explanation]').textContent=lesson[q('[data-lab-language]').value];}
+    function activateAssessment(attempt,recovered=false){
+      assessmentMode=true;assessmentAttempt=attempt;hintLevel=0;
+      const task=attempt.task;
+      q('[data-lab-assessment]').hidden=false;
+      q('[data-lab-assessment-title]').textContent=task.title+' · version '+attempt.assessment_version;
+      q('[data-lab-assessment-prompt]').textContent=task.prompt;
+      q('[data-lab-assessment-policy]').textContent=task.assistance_policy;
+      q('[data-lab-action="verify-exit"]').textContent=attempt.state==='submitted'?'Return to practice':'Pause verification';
+      q('[data-lab-mode-switcher]').hidden=true;
+      q('[data-lab-explanation]').hidden=true;
+      q('[data-lab-challenge]').hidden=true;
+      q('[data-lab-predict-block]').hidden=true;
+      q('[data-lab-action="predict"]').hidden=true;
+      q('[data-lab-action="submit"]').hidden=true;
+      q('[data-lab-action="hint"]').hidden=true;
+      q('[data-lab-action="assessment-submit"]').hidden=attempt.state==='submitted';
+      q('[data-lab-path]').hidden=true;
+      q('[data-lab-recommendation]').hidden=true;
+      selector.disabled=true;q('[data-lab-language]').disabled=true;
+      q('[data-lab-mode-copy]').textContent='Independent verification · PlaceAI answer assistance is disabled.';
+      code.value=task.starter;status.textContent=recovered?'Active independent assessment resumed. Your previous draft is not stored by PlaceAI.':'Independent assessment started. Run your code as needed, then submit once for verification.';
+      reset();showProgress();
+    }
+    function exitAssessment(){
+      const paused=assessmentAttempt?.state==='started';
+      assessmentMode=false;if(!paused)assessmentAttempt=null;
+      q('[data-lab-assessment]').hidden=true;
+      q('[data-lab-action="assessment-submit"]').hidden=true;
+      q('[data-lab-path]').hidden=false;
+      q('[data-lab-recommendation]').hidden=false;
+      q('[data-lab-mode-switcher]').hidden=false;
+      q('[data-lab-explanation]').hidden=false;
+      selector.disabled=false;q('[data-lab-language]').disabled=false;
+      setMode('example');showProgress();
+      status.textContent=paused?'Independent verification paused. Resume it before using PlaceAI hints for this concept.':'';
+    }
+    async function enterAssessment(){
+      const p=evidence[lesson.id];
+      if(!p?.independent_assessment?.available)throw new Error('Independent verification is not available for this concept yet.');
+      if(p.practice_status!=='demonstrated')throw new Error('Complete the required practice evidence first.');
+      const active=await api('/coding-lab/assessments/active/'+encodeURIComponent(lesson.id));
+      let attempt=active.attempt;
+      if(!attempt)attempt=await api('/coding-lab/assessments/'+encodeURIComponent(lesson.id)+'/start',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID()})});
+      if(!root.isConnected||state.view!=='coding-lab')return;
+      activateAssessment(attempt,Boolean(active.attempt));
+    }
+    async function resumeActiveAssessment(){
+      const current=lesson.id,p=evidence[current];
+      if(assessmentMode||p?.practice_status!=='demonstrated'||!p?.independent_assessment?.available)return;
+      try{
+        const active=await api('/coding-lab/assessments/active/'+encodeURIComponent(current));
+        if(active.attempt&&root.isConnected&&state.view==='coding-lab'&&lesson.id===current&&!assessmentMode)activateAssessment(active.attempt,true);
+      }catch{/* resume is optional; normal practice remains available */}
+    }
+    function setMode(nextMode, loadCode=true) {
+      if(assessmentMode)return;
+      mode=nextMode;
+      hintLevel=0;
+      for(const item of root.querySelectorAll('[data-lab-mode]')) item.setAttribute('aria-pressed',String(item.dataset.labMode===mode));
+      q('[data-lab-predict-block]').hidden=mode!=='example';
+      q('[data-lab-action="predict"]').hidden=mode!=='example';
+      q('[data-lab-action="submit"]').hidden=mode!=='practice';
+      q('[data-lab-action="hint"]').hidden=mode==='example'||(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id);
+      q('[data-lab-challenge]').hidden=mode!=='practice';
+      q('[data-lab-mode-copy]').textContent=mode==='example'
+        ? 'Predict first, run the example, then inspect how each step changes state.'
+        : mode==='debug'
+          ? 'Repair the deliberate mistake. Run often and use graduated hints only when needed.'
+          : 'Solve the task yourself, run your code, then use the server check when you are ready.';
+      if(loadCode){
+        code.value=lesson[mode==='practice'?'starter':mode];
+        status.textContent='';
+        reset();
+      }
+    }
     function load() {
       lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
       q('[data-lab-title]').textContent=lesson.title;
       q('[data-lab-challenge]').textContent=lesson.challenge;
-      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset(); showProgress();
+      q('[data-lab-prediction]').value=''; status.textContent=''; explain(); setMode('example'); showProgress();void resumeActiveAssessment();
     }
     selector.onchange=load; q('[data-lab-language]').onchange=explain;
     code.oninput=reset; load();
     root.onclick=async event=>{
+      const modeButton=event.target.closest('[data-lab-mode]');
+      if(modeButton){
+        if(!busy)setMode(modeButton.dataset.labMode);
+        return;
+      }
       const button=event.target.closest('[data-lab-action]');
       if(!button||busy)return;
       const action=button.dataset.labAction;
+      if(action==='verify-exit'){exitAssessment();return;}
+      if(action==='verify-start'){
+        busy=true;button.disabled=true;status.textContent='Opening independent verification…';
+        try{await enterAssessment();}catch(error){if(root.isConnected)status.textContent=error.message||'Unable to start verification.';}
+        finally{busy=false;if(root.isConnected&&!assessmentMode)button.disabled=false;}
+        return;
+      }
+      if(assessmentMode&&['hint','predict','submit'].includes(action))return;
       if(action==='prev'||action==='next'){position+=action==='prev'?-1:1;step();return;}
-      if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
-      if(action==='hint'){status.textContent=lesson.hint;return;}
+      if(action==='focus'){
+        const focused=root.classList.toggle('lab-focus');button.setAttribute('aria-pressed',String(focused));button.textContent=focused?'Show learning panels':'Focus editor';return;
+      }
+      if(action==='play'){
+        clearInterval(playTimer);position=0;step();button.disabled=true;
+        playTimer=setInterval(()=>{if(position>=trace.length-1){clearInterval(playTimer);button.disabled=false;return;}position+=1;step();},650);
+        return;
+      }
       const submitted=code.value;
       let body={source:submitted,request_id:crypto.randomUUID()}, path='/coding-lab/run';
+      if(action==='hint'){
+        hintLevel=Math.min(5,hintLevel+1);path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/hint';body={level:hintLevel,request_id:crypto.randomUUID()};
+      }
       if(action==='predict'){
         const input=q('[data-lab-prediction]');
         if(input.value.trim()===''||!input.checkValidity()){status.textContent='Enter a whole-number prediction.';return;}
         path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/predict';body={value:Number(input.value),request_id:crypto.randomUUID()};
       }else if(action==='submit'){path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/submit';}
-      busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent='Checking…';
-      if(action!=='predict')reset();
+      else if(action==='assessment-submit'){
+        if(!assessmentMode||!assessmentAttempt)return;
+        path='/coding-lab/assessments/attempt/'+encodeURIComponent(assessmentAttempt.id)+'/submit';body={source:submitted};
+      }
+      busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent=action==='assessment-submit'?'Submitting independent evidence…':'Checking…';
+      if(action!=='predict'&&action!=='assessment-submit')reset();
       try{
         const result=await api(path,{method:'POST',body:JSON.stringify(body)});
         if(!root.isConnected||state.view!=='coding-lab')return;
-        if(action==='predict'||action==='submit'){try{evidence=(await api('/coding-lab/progress')).concepts;showProgress();}catch{/* original assessment succeeded; refresh history on next visit */}}
+        if(action==='predict'||action==='submit'||action==='hint'||action==='assessment-submit'){try{const updated=await api('/coding-lab/progress');evidence=updated.concepts;progress.recommended_lesson_id=updated.recommended_lesson_id;progress.recommendation_reason=updated.recommendation_reason;showProgress();}catch{/* original action succeeded; refresh history on next visit */}}
+        if(action==='hint'){status.textContent='Hint '+result.level+'/5: '+result.guidance;return;}
         if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
-        trace=result.trace;executed=submitted;position=0;step();
+        if(action==='assessment-submit'){
+          assessmentAttempt=result.attempt;q('[data-lab-action="assessment-submit"]').hidden=true;
+          q('[data-lab-action="verify-exit"]').textContent='Return to practice';
+          status.textContent=result.result.feedback+' '+result.result.scope;
+          return;
+        }
+        trace=result.trace;executed=submitted;position=0;step();q('[data-lab-action="play"]').disabled=trace.length<2;
         q('[data-lab-final]').textContent=result.output.join('\n')||'(no output)';
         status.textContent=result.feedback||'Execution completed.';
       }catch(error){if(root.isConnected)status.textContent=error.message||'Unable to run. Try again.';}
-      finally{busy=false;button.disabled=false;selector.disabled=false;code.disabled=false;}
+      finally{busy=false;button.disabled=false;selector.disabled=assessmentMode;code.disabled=false;}
     };
   }
 
@@ -1047,9 +1190,9 @@
     const data=await api('/builder-lab/projects');
     const lessons=(await api('/coding-lab/lessons')).lessons;
     if(state.view!=='builder-lab')return;
-    const root=document.createElement('section');root.className='panel';
+    const root=document.createElement('section');root.className='lab-workspace builder-workspace';
     root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
-      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p>'+
+      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p><div class="lab-builder-loop" aria-label="Builder Lab working loop"><span>Define</span><span>Plan</span><span>Learn</span><span>Build</span><span>Prove</span></div>'+
       '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
       '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
     document.querySelector('#app-content').replaceChildren(root);
@@ -1074,9 +1217,12 @@
       const project=await api('/builder-lab/projects/'+encodeURIComponent(id));
       if(!root.isConnected||state.view!=='builder-lab')return;
       selected=id;state.builderProjectId=id;
-      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><h4>Tasks</h4><div data-task-list></div>'+
+      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div><h4>Tasks</h4><div data-task-list></div>'+
         '<form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
+      const evidence=project.evidence;q('[data-project-evidence]').textContent='Verified project evidence: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. This is contribution and assessment evidence, not employment experience or broad mastery.';
+      const stages=[['Idea captured',true],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
       const form=q('[data-builder-task]');
       for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
       const taskList=q('[data-task-list]');
