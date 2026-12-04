@@ -157,6 +157,7 @@ def session_data(db: Session, row: VirtualCompanySession) -> dict:
         "updated_at": row.updated_at.isoformat() + "Z" if row.updated_at else None,
         "completed_at": row.completed_at.isoformat() + "Z" if row.completed_at else None,
         "evidence": evidence,
+        "review_request": simulation.REVIEW_REQUEST if row.state == "review" else None,
         "history": [
             {
                 "event_type": item.event_type,
@@ -191,6 +192,18 @@ def active(
         VirtualCompanySession.scenario_id == simulation.SCENARIO_ID,
         VirtualCompanySession.state != "completed",
     ).order_by(VirtualCompanySession.updated_at.desc(), VirtualCompanySession.id.desc()).first()
+    return {"session": session_data(db, row) if row else None}
+
+
+@router.get("/latest")
+def latest(
+    user: User = Depends(require_virtual_company),
+    db: Session = Depends(get_db),
+):
+    row = db.query(VirtualCompanySession).filter_by(user_id=user.id).order_by(
+        VirtualCompanySession.updated_at.desc(),
+        VirtualCompanySession.id.desc(),
+    ).first()
     return {"session": session_data(db, row) if row else None}
 
 
