@@ -1315,6 +1315,7 @@
       finally{busy=false;root.removeAttribute('aria-busy');}
     }
     function stageIndex(value){return ({onboarding:0,reproducing:1,implementing:2,review:3,completed:4})[value]??0;}
+    function stageLabel(value){return ({onboarding:'Onboarding',reproducing:'Reproduce',implementing:'Fix',review:'Review',completed:'Completed'})[value]||value.replaceAll('_',' ');}
     function timeline(stateValue){
       const current=stageIndex(stateValue), stages=['Onboarding','Reproduce','Fix','Review'];
       const nav=document.createElement('ol');nav.className='vc-timeline';nav.setAttribute('aria-label','Simulation progress');
@@ -1334,12 +1335,14 @@
       const button=document.createElement('button');button.type='button';button.className='vc-session-button';
       if(item.id===state.virtualCompanySessionId)button.classList.add('is-current');
       const title=document.createElement('strong');title.textContent=item.ticket_id+' · '+item.scenario.title;
-      const meta=document.createElement('span');meta.textContent=item.state.replaceAll('_',' ');
+      const meta=document.createElement('span');meta.textContent=stageLabel(item.state);
       button.append(title,meta);button.onclick=()=>work(()=>open(item.id));return button;
     }
     function renderSessions(){
       list.replaceChildren(...sessions.map(sessionButton));
       if(!sessions.length){const note=document.createElement('p');note.className='lab-note';note.textContent='No simulation sessions yet.';list.append(note);}
+      const active=sessions.find(item=>item.state!=='completed');
+      startNew.textContent=active?'Resume active simulation':'Start new simulation';
     }
     function renderStart(){
       detail.hidden=true;empty.hidden=false;empty.replaceChildren();
@@ -1366,7 +1369,7 @@
       const title=document.createElement('h3');title.textContent=session.ticket_id+' · '+session.scenario.title;
       const meta=document.createElement('p');meta.className='lab-note';meta.textContent=session.role+' · '+session.scenario.company+' · '+session.scenario.product;
       left.append(badge,title,meta);
-      const statePill=document.createElement('span');statePill.className='vc-state-pill';statePill.textContent=session.state.replaceAll('_',' ');
+      const statePill=document.createElement('span');statePill.className='vc-state-pill';statePill.textContent=stageLabel(session.state);
       head.append(left,statePill);target.append(head,timeline(session.state));
     }
     function infoGrid(values){
@@ -1424,7 +1427,7 @@
         again.onclick=()=>work(async()=>{const created=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),scenario_id:session.scenario.scenario_id})});await refreshSessions();await open(created.id);});body.append(again);
       }
     }
-    startNew.onclick=()=>{state.virtualCompanySessionId=null;renderSessions();renderStart();};
+    startNew.onclick=()=>{const active=sessions.find(item=>item.state!=='completed');if(active){work(()=>open(active.id));return;}state.virtualCompanySessionId=null;renderSessions();renderStart();};
     renderSessions();
     const active=sessions.find(item=>item.state!=='completed');
     const selected=sessions.find(item=>item.id===state.virtualCompanySessionId);
