@@ -1007,7 +1007,7 @@
       if(verification?.available){
         const ready=p.practice_status==='demonstrated';
         verify.disabled=!ready||assessmentMode;
-        if(assessmentAttempt?.state==='started'&&!assessmentMode){
+        if(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id&&!assessmentMode){
           copy.textContent='Independent verification is paused. Resume it to continue; PlaceAI hints remain disabled until the attempt is submitted.';
           verify.textContent='Resume verification';
         }else if(verification.passed){
@@ -1100,7 +1100,7 @@
       q('[data-lab-predict-block]').hidden=mode!=='example';
       q('[data-lab-action="predict"]').hidden=mode!=='example';
       q('[data-lab-action="submit"]').hidden=mode!=='practice';
-      q('[data-lab-action="hint"]').hidden=mode==='example'||assessmentAttempt?.state==='started';
+      q('[data-lab-action="hint"]').hidden=mode==='example'||(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id);
       q('[data-lab-challenge]').hidden=mode!=='practice';
       q('[data-lab-mode-copy]').textContent=mode==='example'
         ? 'Predict first, run the example, then inspect how each step changes state.'
