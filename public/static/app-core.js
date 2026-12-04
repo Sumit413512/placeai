@@ -1399,7 +1399,7 @@
 
   async function renderStudent(view) {
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
-    if(view==='virtual-company'&&state.codingLabEnabled)return renderVirtualCompany();
+    if(view==='virtual-company'&&state.virtualCompanyEnabled)return renderVirtualCompany();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {
