@@ -265,7 +265,7 @@ INDEX_HTML = '''<!doctype html>
     </section>
   </div>
 
-  <script src="/static/app.js?v=20261204-labs-release-gate" defer></script>
+  <script src="/static/app.js?v=20261205-independent-assessment1" defer></script>
   <script src="/static/opportunities.js?v=20261127-role-prep1" defer></script>
   <link rel="stylesheet" href="/static/opportunities.css?v=20261127-role-prep1">
   <link rel="stylesheet" href="/static/learning-video.css?v=20261017-full-course4">
@@ -274,7 +274,7 @@ INDEX_HTML = '''<!doctype html>
   <script src="/static/learning-video.js?v=20261123-study-targets1" defer></script>
   <link rel="stylesheet" href="/static/study-tracker.css?v=20261203-study-dialogs">
 <link rel="stylesheet" href="/static/evidence-vault.css?v=20261204-labs-release-gate">
-<link rel="stylesheet" href="/static/labs.css?v=20261204-evidence-slice2">
+<link rel="stylesheet" href="/static/labs.css?v=20261205-independent-assessment1">
 <link rel="stylesheet" href="/static/logo-palette-lock.css?v=20261202-sidebar-art">
   <script src="/static/study-tracker.js?v=20261203-study-dialogs" defer></script>
   <script src="/static/notes-reader.js?v=20261024-zensar1" defer></script>
