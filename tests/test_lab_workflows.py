@@ -75,6 +75,23 @@ def test_prediction_challenge_idempotency_and_privacy(lab):
     assert c.get("/coding-lab/progress", headers=lab.other).json()["concepts"][key]["predictions"] == 0
 
 
+def test_function_lesson_is_served_checked_and_prerequisite_aware(lab):
+    c, h = lab.client, lab.owner
+    lessons = c.get("/coding-lab/lessons", headers=h).json()["lessons"]
+    function = next(item for item in lessons if item["id"] == "python.functions.v1")
+    assert function["title"] == "Functions and parameters"
+    assert "expected" not in function and "required_events" not in function
+    prediction = c.post("/coding-lab/lessons/python.functions.v1/predict", headers=h,
+                        json={"request_id": str(uuid4()), "value": 12})
+    assert prediction.status_code == 200 and prediction.json()["correct"]
+    source = "def increase(score):\n    updated = score + 5\n    return updated\nresult = increase(10)\nprint(result)"
+    checked = c.post("/coding-lab/lessons/python.functions.v1/submit", headers=h,
+                     json={"request_id": str(uuid4()), "source": source})
+    assert checked.status_code == 200 and checked.json()["passed"]
+    progress = c.get("/coding-lab/progress", headers=h).json()["concepts"]["python.functions.v1"]
+    assert progress["practice_status"] == "practicing"
+
+
 def test_builder_project_task_and_owner_isolation(lab):
     c, h = lab.client, lab.owner
     body = {"request_id": str(uuid4()), "title":"Campus tracker", "problem":"Students need to track assignments."}

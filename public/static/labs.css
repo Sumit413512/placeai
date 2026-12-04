@@ -71,6 +71,12 @@
   border-radius: 10px;
   background: #f7fbff;
 }
+.lab-trace [data-lab-stack] {
+  border-left: 4px solid #0878da;
+  background: linear-gradient(135deg, #eef8ff, #fff);
+  color: #0a3d68;
+  font-weight: 700;
+}
 .lab-trace.is-stepping { animation: lab-trace-pulse .36s ease-out; }
 .lab-focus .lab-sidebar, .lab-focus .lab-trace, .lab-focus .lab-path, .lab-focus .lab-recommendation { display: none; }
 .lab-focus .lab-grid { grid-template-columns: minmax(0, 1fr); max-width: 920px; margin: 0 auto; }

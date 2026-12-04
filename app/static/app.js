@@ -980,7 +980,7 @@
       '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div>'+
       '<p data-lab-status role="status" aria-live="polite"></p></section>'+
       '<section class="panel lab-trace"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button><button type="button" class="button button-secondary" data-lab-action="play" disabled>Play trace</button></div>'+
-      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
+      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Call stack</h4><pre data-lab-stack style="white-space:pre-wrap">Global scope</pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
@@ -1012,6 +1012,7 @@
       q('[data-lab-action="next"]').disabled = !current || position >= trace.length - 1;
       q('[data-lab-step]').textContent = current ? 'Step '+(position+1)+' of '+trace.length+' · line '+current.line+' · '+current.event : 'Run code to inspect the trace.';
       q('[data-lab-line]').textContent = current ? executed.split('\n')[current.line-1] || '' : '';
+      q('[data-lab-stack]').textContent = current && current.stack?.length ? current.stack.map((frame,index)=>String(index+1)+'. '+frame.name+'('+Object.entries(frame.locals).map(([name,value])=>name+'='+value).join(', ')+')').join('\n') : 'Global scope';
       q('[data-lab-vars]').textContent = current ? Object.keys({...current.before,...current.variables}).map(k=>k+': '+(current.before[k] ?? '—')+' → '+(current.variables[k] ?? '—')).join('\n') : '';
       q('[data-lab-output]').textContent = current ? current.output.join('\n') : '';
     }
