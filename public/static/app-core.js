@@ -315,7 +315,13 @@
       items = [...items, ['Account','billing','Plan & billing']];
     }
     if (state.me.role === 'student' && state.codingLabEnabled) {
-      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'virtual-company', 'Virtual Company'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
+      items = items.flatMap(item => {
+        if(item[1] !== 'learning-hub')return [item];
+        const labs=[['Learning','learning-hub',item[2]],['Learning','coding-lab','Coding Lab']];
+        if(state.virtualCompanyEnabled)labs.push(['Learning','virtual-company','Virtual Company']);
+        labs.push(['Learning','builder-lab','Builder Lab']);
+        return labs;
+      });
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -617,11 +623,19 @@
       try { state.studentAccess = await api('/billing/status'); } catch { state.studentAccess = null; }
     }
     state.codingLabEnabled = false;
+    state.virtualCompanyEnabled = false;
     state.labStorageMode = null;
     state.labLessonId = null;
     state.builderProjectId = null;
     if (state.me.role === 'student') {
-      try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
+      try {
+        const labs = await api('/coding-lab/status');
+        state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode;
+        if(state.codingLabEnabled){
+          try{const company=await api('/virtual-company/status');state.virtualCompanyEnabled=company.enabled===true;}
+          catch{state.virtualCompanyEnabled=false;}
+        }
+      } catch { /* existing workspace remains available */ }
     }
     mountNav();
     await updateNotificationBadge();
@@ -1281,7 +1295,7 @@
           const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/run',{method:'POST',body:JSON.stringify({request_id:runId,source:editor.value})});
           const values=response.result.output||[];
           output.textContent=values.length?'Execution output: '+values.join(', '):'Execution completed with no printed output.';
-          status.textContent='Workspace saved and executed.';runId=crypto.randomUUID();renderSession({...response.session,workspace_source:editor.value});
+          status.textContent='Workspace saved and executed.';runId=crypto.randomUUID();
         });
         q('[data-vc-action="submit"]').onclick=()=>work(async()=>{
           status.textContent=reviewing?'Running final review checks…':'Running ticket checks…';
