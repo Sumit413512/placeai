@@ -181,3 +181,25 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Regression after migration | full PlaceAI CI | Lab browser journey, static analysis and release hygiene remain green |
 
 **Boundary note:** this proves the currently relevant `0036 → 0038` transition. It does not claim that historical revision 0001 is a reproducible empty-database bootstrap.
+
+
+## Virtual Company first software-engineering slice
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| RQ-VC-001 clearly simulated workplace | API + interface/browser contracts | company/role/work evidence is explicitly simulated and not employment history |
+| RQ-VC-002 persisted state machine | API integration + browser refresh | onboarding → investigating → fixing → review → completed is server-owned and recoverable |
+| RQ-VC-003 deterministic bug reproduction | engine/API/browser | CART-214 reproduces actual 28 vs required 75 from bounded execution |
+| RQ-VC-004 objective patch evaluation | engine/API tests | hardcoded displayed output fails; hidden positive behavior and required calculation are checked |
+| RQ-VC-005 connected code review | API/browser | passed first patch produces server-owned negative-quantity change request; final guarded patch is separately evaluated |
+| RQ-VC-006 evidence provenance | API tests | scenario version, evaluator version, ticket, initial/final patch digests and completion timestamp are retained |
+| RQ-VC-007 replay stability | API regression | finalized submission result is replayed from stored outcome rather than re-running historical evaluator |
+| RQ-VC-008 owner privacy/idempotency | API + DB constraints | cross-student access denied; request IDs are idempotent; one active scenario per user is DB-constrained |
+| RQ-VC-009 production storage boundary | PostgreSQL migration gate | revision 0039 checks state/attempt constraints, indexes/FKs, RLS, runtime policy and least privilege |
+| RQ-VC-010 rollback | PostgreSQL migration gate | 0039 downgrades to 0038 and re-upgrades successfully |
+| RQ-VC-011 responsive/progressive UX | browser widths 768/390/320 | only current professional step is exposed; no supported-width horizontal overflow |
+| RQ-VC-012 recovery | browser journey | review source/review request and completed evidence survive refresh |
+| RQ-VC-013 private cache policy | preview + browser assertion | anonymous Virtual Company is 401 + private/no-store + noindex/nofollow |
+| RQ-VC-014 bootstrap preservation | interface/runtime verification | public bootstrap remains distinct from app-core and serves versioned Virtual Company assets |
+
+**Scope note:** this verifies one deterministic software-engineering simulation. It does not verify a general workplace simulator, real employment, AI personas, repository integration or multiple departments.

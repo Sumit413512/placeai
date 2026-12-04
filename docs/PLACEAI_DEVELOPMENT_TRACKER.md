@@ -69,8 +69,8 @@ The following remain target capabilities and must not be represented as producti
 - Complete competency/knowledge graph.
 - Spaced repetition/retention engine.
 - AI mentor orchestration for labs.
-- Saved source/workspaces.
-- Virtual Company.
+- General saved source/workspaces outside the bounded Virtual Company simulation.
+- Broader Virtual Company beyond the first verified software-engineering scenario.
 - Broad/formal competency certification beyond the one verified independent assessment slice.
 - Skill Passport public verification.
 - Team/cross-college collaboration.
@@ -139,8 +139,23 @@ Not claimed:
 - a production database restart/failover exercise.
 
 ### CHUNK 4 — first Virtual Company vertical slice
-**Status:** Ready to start on a separate branch  
-Shared practice, independent assessment and PostgreSQL migration foundations are now verified. The first slice must use a persisted deterministic state machine, a clearly simulated software-engineering workplace and objective task evaluation; it must not be a role-play chatbot.
+**Status:** Verified preview slice at `23abe4ed1ee98a5a867a880f4932e1da024b075f`; not production-promoted  
+Verified first scenario:
+- clearly simulated company/role/project/ticket,
+- persisted owner-private state machine: onboarding → investigating → fixing → review → completed,
+- real deterministic bug reproduction and bounded code execution,
+- hidden objective patch evaluation that rejects hardcoded displayed-output spoofing,
+- connected review request and second patch,
+- versioned scenario/evaluator provenance and patch digests,
+- replay-stable completion evidence explicitly labelled as simulated workplace practice, not employment,
+- one-active-session database invariant,
+- PostgreSQL revision `0039` with checks/indexes/FKs/RLS/least-privilege verification and rollback/re-upgrade,
+- refresh recovery in review and after completion,
+- responsive browser journey at 768/390/320,
+- private/no-store/noindex response policy,
+- exact preview health/runtime/log verification.
+
+This is one software-engineering vertical slice, not a complete multi-department Virtual Company. See `docs/reviews/2026-12-05-virtual-company-first-slice-review.md`.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

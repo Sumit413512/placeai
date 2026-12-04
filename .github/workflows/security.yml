@@ -2,7 +2,7 @@ name: PlaceAI Security Audit
 
 on:
   push:
-    branches: [main, feat/virtual-company-first-slice-20261205]
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:

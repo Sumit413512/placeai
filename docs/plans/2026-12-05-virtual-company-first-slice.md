@@ -1,7 +1,7 @@
 # PlaceAI Virtual Company — first software-engineering vertical slice
 
 **Designed:** 2026-12-05  
-**Status:** designed; implementation starting  
+**Status:** implemented and preview-verified at `23abe4ed1ee98a5a867a880f4932e1da024b075f`; not production-promoted  
 **Parent verified baseline:** `ea42eaacd6d1c43831192faf304712be3856b869`
 
 ## Purpose
@@ -151,3 +151,18 @@ Use the canonical PlaceAI navy/blue/white palette and existing interaction patte
 
 ## Definition of success
 A real student can enter a clearly simulated workplace, reproduce a real deterministic bug, modify persisted code, pass objective automated checks, respond to a connected code-review request, complete the ticket, refresh/recover the session, and receive narrowly worded simulation evidence.
+
+
+## Verification result
+The first vertical slice passed exact functional-head verification:
+- PlaceAI CI — success.
+- PlaceAI Security Audit — success.
+- PlaceAI Release Integrity — success.
+- PlaceAI Assessment Capacity Guard — success.
+- Isolated PostgreSQL revision 0039 migration/downgrade/re-upgrade — success.
+- Browser end-to-end journey — success.
+- Exact Vercel preview — READY and health release SHA matched.
+- Anonymous Virtual Company boundary — 401 + private/no-store + noindex/nofollow.
+- Runtime error/fatal scan — clean in the verification window.
+
+The slice remains intentionally narrow: one deterministic simulated company/project/ticket, restricted Python execution, no real employer, no team/repository integration, no AI manager/personas and no employment-history claim.
