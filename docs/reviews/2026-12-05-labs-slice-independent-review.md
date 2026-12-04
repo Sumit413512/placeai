@@ -74,7 +74,7 @@ Prediction controls are hidden outside Learn. Challenge checking is hidden outsi
 
 **Required future work:** introduce a separately controlled independent assessment mode with no embedded answer assistance, versioned rubrics and appropriate evidence provenance before independent-competency claims.
 
-**Status:** Open limitation by design.
+**Status:** Partially resolved. Assisted practice remains non-mastery, but a separate versioned independent assessment for `python.variables.v1` now produces distinct evidence with no PlaceAI hints/reference solution during the active assessed concept. Broad competency/mastery remains intentionally unclaimed.
 
 ### RV-006 — PostgreSQL test does not replace migration/tenant verification
 **Severity:** High for stronger production-evidence claims  
@@ -82,7 +82,7 @@ Prediction controls are hidden outside Learn. Challenge checking is hidden outsi
 
 **Action:** keep durable PostgreSQL/migration verification as a separate release gate. Do not treat preview SQLite or model-table testing as production persistence proof.
 
-**Status:** Open release dependency.
+**Status:** Resolved for the current `0036 → 0038` Lab migration boundary at CI head `464e092d...`. The isolated PostgreSQL gate verifies upgrade, schema constraints/indexes, RLS/policy/privileges, downgrade and re-upgrade. Production Supabase execution remains a separate release action.
 
 ## Interface review result
 The Coding Lab now better matches the intended PlaceAI interaction model:
@@ -143,3 +143,18 @@ The reviewed functional slice is **preview verified at `0ade74d08f355e6ed95dcfc0
 This does **not** authorise production promotion. RV-005 (practice is not independent mastery) and RV-006 (migration/tenant verification) remain explicit limitations. The next product slice should close RV-005 with a bounded independent-assessment evidence path before adding broad curriculum surface area.
 
 No aggregate quality number is used to hide these remaining limitations.
+
+
+### RV-008 — historical empty-database migration replay is not a stable baseline
+**Severity:** High for disaster recovery/new-environment bootstrap, not a blocker for the verified 0036 → 0038 production boundary  
+**Finding:** revision `20260904_0001` calls current `Base.metadata.create_all()`. As models evolve, replaying that historical revision can create modern tables before later revisions expect to add them.
+
+**Action:** the new CI gate does not make a false full-chain claim. It prepares the minimum pre-Lab schema, stamps `0036`, and exercises the exact deployed upgrade boundary through `0038`.
+
+**Required future work:** introduce a reviewed fresh-environment/squashed baseline strategy without mutating deployed migration semantics, then test full bootstrap independently.
+
+### RV-009 — media dependency is pinned to a yanked PyAV build
+**Severity:** High dependency remediation  
+**Finding:** CI reports `av==19.0.1` as yanked for a memory-corruption/double-free issue and recommends 19.0.2 or later.
+
+**Action:** do not silently update a native media dependency without regression. Track a dedicated upgrade slice covering HR video, learning video, thumbnails/media-frame isolation and serverless bundle impact.

@@ -117,3 +117,27 @@ Never write "production verified" without exact-deployment post-release checks.
 - CI evidence: `tests/test_labs_browser.py: OK`; critical Python static analysis: `All checks passed!`; release hygiene: `RELEASE CHECK PASSED`.
 - Production impact: none. Production remains unchanged.
 - Remaining persistence limitation: preview success does not verify the Alembic migration chain or durable production PostgreSQL behavior.
+
+
+## 2026-12-05 PR #350 PostgreSQL migration boundary verification
+- CI SHA: `464e092d0e4e113ab02f6886bfe9cdf0aeac54a4`
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Isolated PostgreSQL migration evidence:
+  - prepared minimum schema for revision `20261203_0036`,
+  - Alembic stamped `20261203_0036`,
+  - upgraded `20261203_0036 → 20261204_0037`,
+  - upgraded `20261204_0037 → 20261205_0038`,
+  - verifier reported `PlaceAI migration verification: head 0038 OK`,
+  - downgraded `20261205_0038 → 20261204_0037`,
+  - verifier reported `downgrade to 0037 OK`,
+  - re-upgraded `0037 → 0038`,
+  - verifier again reported `head 0038 OK`.
+- Migration verifier checks assessment columns, unique constraint, owner indexes, foreign key, RLS, runtime policy and role privileges.
+- Full regression evidence after migration gate:
+  - `tests/test_labs_browser.py: OK`,
+  - critical Python static analysis: `All checks passed!`,
+  - release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none.

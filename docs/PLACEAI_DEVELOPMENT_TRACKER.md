@@ -71,7 +71,7 @@ The following remain target capabilities and must not be represented as producti
 - AI mentor orchestration for labs.
 - Saved source/workspaces.
 - Virtual Company.
-- Independent formal competency certification.
+- Broad/formal competency certification beyond the one verified independent assessment slice.
 - Skill Passport public verification.
 - Team/cross-college collaboration.
 - Repository integrations/code review workflow.
@@ -121,17 +121,26 @@ Assisted practice is now separated from one bounded, versioned independent Place
 Arrays/lists remain a later curriculum slice. They must not receive an interactive visualiser until the interpreter itself supports bounded list values and real list trace state.
 
 ### CHUNK 3 — durable isolated PostgreSQL/Alembic verification
-**Status:** In development  
-Required before any stronger production evidence claim:
-- validate migration on isolated PostgreSQL,
-- verify constraints/indexes/ownership,
-- test durability/restart,
-- test cross-user and cross-tenant denial,
-- verify rollback/flag behaviour.
+**Status:** Verified at CI head `464e092d0e4e113ab02f6886bfe9cdf0aeac54a4`  
+Verified:
+- isolated PostgreSQL schema prepared at the production-relevant `0036` boundary,
+- real Alembic `0036 → 0037 → 0038` upgrade executed,
+- assessment table columns, unique constraint, owner indexes and user foreign key verified,
+- RLS and `placeai_backend_runtime` policy verified,
+- runtime/service-role privileges and browser-role denial verified,
+- `0038 → 0037` downgrade verified,
+- re-upgrade to `0038` verified,
+- app-level cross-student ownership denial remains covered by API tests,
+- full CI/browser regression passed after the migration gate.
+
+Not claimed:
+- full empty-database replay from historical revision 0001,
+- production Supabase migration execution,
+- a production database restart/failover exercise.
 
 ### CHUNK 4 — first Virtual Company vertical slice
-**Status:** Not started  
-Must wait for shared evidence/assessment foundations and a clear state-machine design.
+**Status:** Ready to start on a separate branch  
+Shared practice, independent assessment and PostgreSQL migration foundations are now verified. The first slice must use a persisted deterministic state machine, a clearly simulated software-engineering workplace and objective task evaluation; it must not be a role-play chatbot.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

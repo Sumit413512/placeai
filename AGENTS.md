@@ -23,6 +23,7 @@ Read these files before changing product code:
 - Do not execute untrusted learner code inside the main application process.
 - Do not weaken or delete meaningful tests to obtain a green build.
 - Do not silently revert approved homepage, login, account, navigation, Study Tracker, resume/ATS, mock interview, opportunity, certificate or lab behaviour.
+- Treat `public/static/app.js` as the protected production bootstrap loader; application runtime mirrors belong in `public/static/app-core.js`, never over the bootstrap.
 - Keep simulated professional experience clearly distinct from genuine employment.
 - Preserve student privacy and tenant isolation.
 - Prefer deterministic evaluation for deterministic tasks; use generative AI only where it adds justified value.
@@ -49,9 +50,10 @@ For every product slice:
 6. Run focused tests first.
 7. Run full CI/security/regression gates.
 8. Verify the exact preview commit.
-9. Record failures and fixes.
-10. Update trackers and deployment evidence.
-11. Do not promote to production unless explicitly authorized and all production gates are satisfied.
+9. For schema changes, run the isolated PostgreSQL migration boundary gate including rollback/re-upgrade before production consideration.
+10. Record failures and fixes.
+11. Update trackers and deployment evidence.
+12. Do not promote to production unless explicitly authorized and all production gates are satisfied.
 
 ## Product principle
 PlaceAI must be an interactive education-to-employment and entrepreneurship system, not a collection of prompt boxes. Major learning flows should use an appropriate subset of:

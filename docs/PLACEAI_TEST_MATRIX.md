@@ -167,3 +167,17 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Historical version stability | unit regression test | stored version remains resolvable even if current pointer changes |
 | Responsive UX | browser widths 768/390/320 | independent assessment workspace has no supported-width overflow |
 | Bootstrap preservation | interface + broad CI | `public/static/app.js` remains bootstrap; app runtime remains `app-core.js` |
+
+
+## PostgreSQL/Alembic migration boundary
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| RQ-DATA-001 migration versioning | isolated PostgreSQL CI | stamp `0036`, upgrade `0037` and `0038` |
+| RQ-DATA-001 constraints/indexes | `tests/verify_lab_migration.py` | assessment columns, unique request constraint, owner indexes and user FK exist |
+| RQ-SEC-001 server-side storage boundary | PostgreSQL catalog checks | RLS enabled and runtime policy exists |
+| RQ-SEC-001 least privilege | PostgreSQL privilege checks | runtime/service roles have CRUD; anon/authenticated lack table SELECT |
+| RQ-REL-004 rollback | Alembic CI | `0038 → 0037` removes assessment table, then re-upgrade succeeds |
+| Regression after migration | full PlaceAI CI | Lab browser journey, static analysis and release hygiene remain green |
+
+**Boundary note:** this proves the currently relevant `0036 → 0038` transition. It does not claim that historical revision 0001 is a reproducible empty-database bootstrap.
