@@ -105,9 +105,9 @@ class ReviewInput(ActionInput):
     root_cause_id: str = Field(min_length=2, max_length=80)
 
 
-def _scenario(key: str) -> dict:
+def _scenario(key: str, state: str = "onboarding") -> dict:
     try:
-        return simulation.public_scenario(key)
+        return simulation.public_scenario(key, state)
     except KeyError:
         raise HTTPException(404, "Simulation scenario not found.") from None
 
@@ -133,19 +133,21 @@ def _session_evidence(row: VirtualCompanySession) -> dict:
     }
 
 
-def session_data(row: VirtualCompanySession) -> dict:
-    return {
+def session_data(row: VirtualCompanySession, *, include_draft: bool = True) -> dict:
+    data = {
         "id": row.id,
-        "scenario": _scenario(row.scenario_id),
+        "scenario": _scenario(row.scenario_id, row.state),
         "role": row.role,
         "ticket_id": row.ticket_id,
         "state": row.state,
-        "draft_source": row.draft_source,
         "started_at": row.started_at.isoformat() + "Z" if row.started_at else None,
         "updated_at": row.updated_at.isoformat() + "Z" if row.updated_at else None,
         "completed_at": row.completed_at.isoformat() + "Z" if row.completed_at else None,
         "evidence": _session_evidence(row),
     }
+    if include_draft and row.state in {"implementing", "review", "completed"}:
+        data["draft_source"] = row.draft_source
+    return data
 
 
 def owned(db: Session, user: User, session_id: str) -> VirtualCompanySession:
@@ -201,7 +203,7 @@ def _record_action(
 
 
 def _transition_result(row: VirtualCompanySession, message: str, **extra) -> dict:
-    return {"session": session_data(row), "message": message, **extra}
+    return {"session": session_data(row, include_draft=False), "message": message, **extra}
 
 
 @router.get("/status")
@@ -221,7 +223,7 @@ def status(user: User = Depends(require_student), db: Session = Depends(get_db))
 
 @router.get("/scenarios", dependencies=[Depends(require_virtual_company)])
 def scenarios(user: User = Depends(require_student)):
-    return {"items": [simulation.public_scenario(key) for key in simulation.SCENARIOS]}
+    return {"items": [simulation.catalog_scenario(key) for key in simulation.SCENARIOS]}
 
 
 @router.get("/sessions", dependencies=[Depends(require_virtual_company)])
@@ -233,7 +235,7 @@ def sessions(user: User = Depends(require_student), db: Session = Depends(get_db
         .limit(20)
         .all()
     )
-    return {"items": [session_data(row) for row in rows]}
+    return {"items": [session_data(row, include_draft=False) for row in rows]}
 
 
 @router.post("/sessions", status_code=201, dependencies=[Depends(require_virtual_company)])
