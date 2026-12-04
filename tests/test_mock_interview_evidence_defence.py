@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import json
 
 import pytest
 from fastapi import FastAPI
@@ -130,10 +131,14 @@ def test_full_start_injects_one_evidence_defence_and_keeps_metadata_bounded(evid
 
     with evidence_interview.sessions() as db:
         saved = db.query(MockInterview).filter_by(id=data["interview_id"]).one()
+        raw_questions = json.loads(saved.questions_json)
+        assert sum(bool(item.get("evidence_grounding")) for item in raw_questions) == 1
         issued = mock_interview_v2._issued_questions(saved)
         assert len(issued) == 50
         assert sum(item["section"] == "resume" for item in issued) == 4
-        assert sum(bool(item.get("evidence_grounding")) for item in issued) == 1
+        # Grader-facing normalization intentionally strips evidence grounding so
+        # prior evidence cannot become a scoring signal.
+        assert not any("evidence_grounding" in item for item in issued)
 
 
 def test_full_start_without_supportable_evidence_keeps_existing_question_set(evidence_interview, monkeypatch):
