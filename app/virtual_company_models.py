@@ -1,5 +1,5 @@
 """Owner-private state for clearly simulated Virtual Company workplace sessions."""
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from app.database import Base
 from app.models import generate_uuid, utcnow
 
@@ -8,7 +8,20 @@ class VirtualCompanySession(Base):
     __tablename__ = "virtual_company_sessions"
     __table_args__ = (
         UniqueConstraint("user_id", "request_id", name="uq_virtual_company_session_request"),
+        CheckConstraint(
+            "state IN ('onboarding','investigating','fixing','review','completed')",
+            name="ck_virtual_company_session_state",
+        ),
+        CheckConstraint("attempt_count >= 0", name="ck_virtual_company_attempt_count"),
         Index("ix_virtual_company_owner_scenario", "user_id", "scenario_id", "state", "updated_at"),
+        Index(
+            "uq_virtual_company_active_scenario",
+            "user_id",
+            "scenario_id",
+            unique=True,
+            sqlite_where=text("state <> 'completed'"),
+            postgresql_where=text("state <> 'completed'"),
+        ),
     )
 
     id = Column(String, primary_key=True, default=generate_uuid)
