@@ -203,3 +203,25 @@ Never reuse test evidence from a different commit as proof for the current head.
 | RQ-VC-014 bootstrap preservation | interface/runtime verification | public bootstrap remains distinct from app-core and serves versioned Virtual Company assets |
 
 **Scope note:** this verifies one deterministic software-engineering simulation. It does not verify a general workplace simulator, real employment, AI personas, repository integration or multiple departments.
+
+
+## Private Skill Passport evidence foundation
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| RQ-PASS-001 evidence-backed claims | API/unit/browser | Passport items are derived from StudentProfile, CodingEvidence, CodingAssessmentAttempt, VirtualCompanySession and Builder records; no synthetic competency record is invented |
+| RQ-PASS-005 evidence classes remain distinct | API/browser | self-reported, practice, independent assessment, simulated workplace and project contribution are visibly separate |
+| Historical provenance safety | API regression | missing assessment/lesson/scenario definitions or mismatched evaluator provenance remain visible but fail closed |
+| Supportable summary counts | API/browser | `counts` excludes degraded history; `record_counts` keeps those historical records visible for provenance review |
+| No universal scoring | API/interface tests | no mastery/employability/hiring score or percent is generated |
+| Owner privacy | API + preview smoke | unauthenticated request is 401; recruiter/non-student denied; no cross-student lookup route; preview uses private/no-store/noindex |
+| Assessment provenance | API tests | assessment ID/version/evaluator/digest/timestamp retained only when source record supports them |
+| Simulation provenance | API tests | scenario/version/evaluator/ticket/patch digests/completion time retained; explicit non-employment limitation |
+| Builder timestamp truthfulness | API/interface/browser | task creation timestamp is labelled `Task created`; no fabricated completion timestamp |
+| Recommendation integrity | API tests | only currently supportable evidence unlocks implemented next steps |
+| Historical simulation safety | API regression | unavailable scenario definition is shown as unavailable and excluded from supportable count |
+| Responsive UX | browser 768/390/320 | Passport page has no supported-width horizontal overflow |
+| Design/asset integrity | interface/runtime | canonical PlaceAI palette tokens, mirrored app-core/CSS and protected public bootstrap remain intact |
+| Cross-feature regression | full PlaceAI CI | Coding Lab, independent assessment, Virtual Company, Builder Lab and existing workspace tests remain green |
+
+**Scope note:** this is a private evidence index, not a public credential, hiring score, employer validation or government-recognised passport.
