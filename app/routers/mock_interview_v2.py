@@ -23,7 +23,7 @@ from app.ai_rate_limit import code_execution_guard, student_ai_guard
 from app.database import get_db
 from app.dependencies import require_institution_admin, require_student
 from app.models import AnswerRecording, AssessmentJob, ApprovalStatus, AuditEvent, HRRecording, Job, MockInterview, StudentProfile, User, utcnow
-from app import hr_video, assessment_queue, answer_recording, recording_policy
+from app import hr_video, assessment_queue, answer_recording, recording_policy, skill_passport
 from app.config import get_settings
 from fastapi.responses import JSONResponse
 from app.placement_access import job_is_visible_to_student
@@ -291,7 +291,10 @@ def _previous_questions(profile: StudentProfile, job: Job, db: Session) -> list[
     return questions
 
 
-def _candidate_context(profile: StudentProfile) -> dict[str, Any]:
+def _candidate_context(
+    profile: StudentProfile,
+    evidence_context: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     resume_data = profile.resume.ai_parsed_data if profile.resume and profile.resume.ai_parsed_data else {}
     return {
         "degree": profile.degree,
@@ -301,6 +304,7 @@ def _candidate_context(profile: StudentProfile) -> dict[str, Any]:
         "resume_summary": resume_data.get("summary"),
         "experience": resume_data.get("experience", [])[:8],
         "projects_or_resume_skills": resume_data.get("skills", [])[:80],
+        "placeai_evidence": list(evidence_context or [])[:3],
     }
 
 
@@ -312,6 +316,7 @@ def _question_prompt(
     difficulty: str,
     count: int,
     avoid: list[str],
+    evidence_context: list[dict[str, Any]] | None = None,
 ) -> str:
     focus_instruction = {
         "balanced": "Use a balanced mix of role-specific technical, problem-solving, behavioral, situational and HR questions.",
@@ -329,6 +334,9 @@ Questions must be concise, non-discriminatory and suitable for campus placement 
 Use ONLY facts present in ROLE and CANDIDATE CONTEXT. Do not invent company processes, technologies, projects,
 metrics, responsibilities, achievements or candidate experience. If a fact is not provided, ask a generic
 role-grounded question instead of assuming it.
+PLACEAI_EVIDENCE inside CANDIDATE CONTEXT is private evidence context for questioning only. It does not grant
+assessment points or prove broad mastery, employment, employer validation or hiring readiness. Preserve any
+simulation or student-recorded limitations exactly and never infer details beyond the supplied fields.
 Do NOT repeat, lightly reword, paraphrase or reuse the concept framing of any prior question in AVOID QUESTIONS.
 Do not ask multiple questions that are substantially the same within this new set.
 
@@ -346,7 +354,7 @@ Preferred roles: {json.dumps(job.preferred_roles, ensure_ascii=False)}
 Experience required: {job.experience_required or 'Entry level / not specified'}
 
 CANDIDATE CONTEXT
-{json.dumps(_candidate_context(profile), ensure_ascii=False, indent=2)[:12_000]}
+{json.dumps(_candidate_context(profile, evidence_context), ensure_ascii=False, indent=2)[:12_000]}
 
 AVOID QUESTIONS FROM PREVIOUS PRACTICE
 {avoid_text[:18_000]}
@@ -969,6 +977,7 @@ def _generate_unique_questions(
     difficulty: str,
     count: int,
     previous: list[str],
+    evidence_context: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Generate one fast AI batch, then fill any gap with a grounded local safety net."""
     started = time.perf_counter()
@@ -991,6 +1000,7 @@ def _generate_unique_questions(
             difficulty=difficulty,
             count=prompt_count,
             avoid=previous,
+            evidence_context=evidence_context,
         )
         raw = _call_interview_ai(prompt, max_output_tokens=7600 if count == FULL_MOCK_QUESTION_COUNT else 1800, fast=True)
         data = extract_json_from_response(raw)
@@ -1100,7 +1110,12 @@ def _generate_unique_questions(
         "provider": provider,
         "model": model,
         "generation_ms": int((time.perf_counter() - started) * 1000),
-        "grounding": "approved opportunity + authorized student profile",
+        "grounding": (
+            "approved opportunity + authorized student profile + bounded supportable PlaceAI evidence"
+            if evidence_context else
+            "approved opportunity + authorized student profile"
+        ),
+        "evidence_context_count": len(evidence_context or []),
     }
     LOGGER.info(
         "Mock interview generated mode=%s provider=%s model=%s questions=%s latency_ms=%s",
@@ -1111,6 +1126,68 @@ def _generate_unique_questions(
         metadata["generation_ms"],
     )
     return questions, metadata
+
+
+def _inject_evidence_defence_question(
+    questions: list[dict[str, Any]],
+    *,
+    job: Job,
+    evidence_context: list[dict[str, Any]],
+) -> int:
+    """Replace one resume-defence item without changing the standardized blueprint."""
+    if not evidence_context:
+        return 0
+    evidence = evidence_context[0]
+    evidence_class = evidence.get("evidence_class")
+    if evidence_class == "independently_assessed":
+        question = (
+            f"PlaceAI has a passed independent assessment record for {evidence.get('title', 'a technical concept')} "
+            f"(assessment version {evidence.get('assessment_version') or 'recorded'}). Using a fresh example relevant "
+            f"to the {job.title} role, explain the concept, the trade-off you would consider, and how you would "
+            "verify your implementation. Do not rely on or reconstruct your prior assessment answer."
+        )
+    elif evidence_class == "simulated_workplace":
+        ticket = evidence.get("ticket_id") or "the recorded ticket"
+        question = (
+            f"PlaceAI records completion of the simulated workplace ticket {ticket} in "
+            f"{evidence.get('title', 'a workplace simulation')}. This was simulation, not employment. "
+            f"For a fresh {job.title} scenario, explain how you would move from reproducing a similar defect "
+            "to a safe fix, then respond to review feedback and verify regressions."
+        )
+    elif evidence_class == "project_contribution":
+        question = (
+            f"Your private PlaceAI Builder record shows the task '{evidence.get('title', 'project task')}' "
+            f"in the project '{evidence.get('project_title') or 'private project'}'. Explain your actual contribution, "
+            "separate what is student-recorded from what is independently verified, and describe what evidence you "
+            f"would provide to substantiate the result in a {job.title} interview."
+        )
+    else:
+        return 0
+
+    for item in questions:
+        if str(item.get("section", "")).strip().lower() != "resume":
+            continue
+        question_id = item.get("question_id")
+        item.clear()
+        item.update({
+            "question_id": question_id,
+            "question": question[:2000],
+            "section": "resume",
+            "category": "resume",
+            "difficulty": "hard",
+            "answer_type": "audio",
+            "expected_answer_size": "long",
+            "options": [],
+            "correct_answer": "",
+            "evidence_grounding": {
+                "evidence_class": evidence_class,
+                "title": evidence.get("title"),
+                "verification": evidence.get("verification"),
+                "limitation": evidence.get("limitation"),
+            },
+        })
+        return 1
+    return 0
 
 
 @router.post("/start", dependencies=[Depends(student_ai_guard)])
@@ -1125,6 +1202,11 @@ def start_mock_interview_v2(
         raise HTTPException(422, 'Zensar practice requires the standard proctored assessment mode.')
     enforce_trial_demo_start(current_user, profile, job, db)
     previous = _previous_questions(profile, job, db)
+    evidence_context = (
+        []
+        if is_zensar_practice(job)
+        else skill_passport.interview_evidence_context(db, current_user, limit=3)
+    )
     questions, generation = _generate_unique_questions(
         profile=profile,
         job=job,
@@ -1132,8 +1214,15 @@ def start_mock_interview_v2(
         difficulty=body.difficulty,
         count=body.question_count,
         previous=previous,
+        evidence_context=evidence_context,
     )
+    evidence_question_count = 0
     if body.mode == "assessment":
+        evidence_question_count = _inject_evidence_defence_question(
+            questions,
+            job=job,
+            evidence_context=evidence_context,
+        )
         _apply_standard_assessment_response_contract(questions)
     interview = MockInterview(
         student_id=profile.id,
@@ -1168,6 +1257,17 @@ def start_mock_interview_v2(
         ),
         "questions": client_questions,
         "previous_questions_avoided": len(previous),
+        "evidence_questioning": {
+            "active": evidence_question_count > 0,
+            "question_count": evidence_question_count,
+            "records_considered": len(evidence_context),
+            "evidence_classes": sorted({item.get("evidence_class") for item in evidence_context if item.get("evidence_class")}),
+            "notice": (
+                "Private PlaceAI evidence chose one defence question. The evidence record does not add score credit; your answer is evaluated normally."
+                if evidence_question_count else
+                "No supportable private PlaceAI evidence was used to replace an assessment question."
+            ),
+        },
         **generation,
     }
 
