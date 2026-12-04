@@ -1737,6 +1737,8 @@ IMPORTANT:
 - A polished but wrong answer is still wrong. A grammatically strong non-answer earns no communication credit.
 - Do not reward claims that are not supported by the candidate context or answer.
 - The score must reflect the response to THIS question, not an overall impression of the candidate.
+- A question may reference a server-grounded prior PlaceAI evidence record. The existence of that record earns ZERO score credit.
+  Grade only what the candidate demonstrates in the CURRENT answer; do not assume prior evidence proves the answer is correct.
 - Give actionable feedback and an example strong answer/solution, but never invent the candidate's personal experience.
   For behavioral/resume questions, provide a reusable structure/example with explicit placeholders rather than fabricated history.
 
