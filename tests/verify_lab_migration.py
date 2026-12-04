@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, inspect, text
 
 URL = os.environ["MIGRATION_TEST_DATABASE_URL"]
 STATE = sys.argv[1] if len(sys.argv) > 1 else "head"
+EXPECTED_HEAD = os.environ.get("MIGRATION_EXPECTED_HEAD", "20261205_0038")
 
 engine = create_engine(URL, future=True)
 with engine.connect() as conn:
@@ -21,7 +22,7 @@ with engine.connect() as conn:
         raise SystemExit(0)
 
     assert STATE == "head", STATE
-    assert version == "20261205_0038", version
+    assert version == EXPECTED_HEAD, version
 
     inspector = inspect(conn)
     assert inspector.has_table("coding_lab_assessment_attempts")
@@ -85,4 +86,4 @@ with engine.connect() as conn:
         ), {"table": f"public.{table}"}).scalar_one()
         assert enabled is True, table
 
-print("PlaceAI migration verification: head 0038 OK")
+print(f"PlaceAI migration verification: head {EXPECTED_HEAD} OK")
