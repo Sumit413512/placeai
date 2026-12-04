@@ -74,7 +74,7 @@ The following remain target capabilities and must not be represented as producti
 ## Current priority sequence
 
 ### CHUNK 0 — permanent governance/control layer
-**Status:** In development  
+**Status:** Implemented; exact-head verification pending  
 Acceptance:
 - Canonical master requirements committed.
 - Architecture baseline/target committed.
@@ -88,7 +88,7 @@ Acceptance:
 - Exact-commit CI/preview rerun after documentation changes.
 
 ### CHUNK 1 — independently review current lab slice
-**Status:** Not started  
+**Status:** Testing  
 Goal: validate that the existing four-mission Coding Lab and Builder evidence workflow meets its stated limited expectations.
 Review:
 - correctness and edge cases in interpreter,
@@ -102,7 +102,9 @@ Review:
 - design consistency with official palette,
 - no regressions to existing approved features.
 
-Do not add a new major feature until material defects from this review are fixed.
+Material findings RV-001 through RV-004 have been corrected in the branch and regression coverage added. RV-005/RV-006 remain explicit scope/release limitations. See `docs/reviews/2026-12-05-labs-slice-independent-review.md`.
+
+Do not add a new major feature until the exact corrected head passes all required verification gates.
 
 ### CHUNK 2 — next learning vertical slice
 **Status:** Not started  
