@@ -141,3 +141,26 @@ Never write "production verified" without exact-deployment post-release checks.
   - critical Python static analysis: `All checks passed!`,
   - release hygiene: `RELEASE CHECK PASSED`.
 - Production impact: none.
+
+
+## 2026-12-05 PR #352 Virtual Company first-slice verification
+- Functional SHA: `23abe4ed1ee98a5a867a880f4932e1da024b075f`
+- Branch: `feat/virtual-company-first-slice-20261205`
+- Stacked draft PR: #352
+- Exact preview deployment: `dpl_BDkfmQvGuuwbFMjK3r5JeaQVeAxf`
+- Preview state: READY.
+- Health: HTTP 200; release SHA exactly `23abe4ed1ee98a5a867a880f4932e1da024b075f`.
+- Preview persistence: SQLite and explicitly temporary; no durable-preview claim.
+- Anonymous `/virtual-company/status`: HTTP 401, `private, no-store`, `noindex, nofollow`.
+- Protected production bootstrap sentinel: present.
+- Served runtime assets: `app-core.js?v=20261205-virtual-company4` and matching Lab CSS.
+- Served runtime contains the corrected stage semantics: Onboard current before start but not completed; completed stages are marked separately.
+- Canonical PlaceAI navy/blue/white Lab palette remains in use.
+- Runtime error/fatal scan: no errors in the verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Isolated PostgreSQL migration gate verified revision `0039`, including Virtual Company state/attempt checks, active-session uniqueness, indexes/FKs, RLS, runtime policy, browser-role denial, downgrade to `0038`, and re-upgrade.
+- Full browser regression covers Coding Lab → independent assessment → Virtual Company → Builder Lab, review-state refresh recovery, completion recovery and mobile widths.
+- Production impact: none. Production remains unchanged.

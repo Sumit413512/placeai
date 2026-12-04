@@ -24,6 +24,9 @@ def test_labs_learning_to_project(browser, local_server):
     with sqlite3.connect(local_server) as db:
         db.execute("UPDATE users SET email_verified=1, workspace_guide_pending=0 WHERE id=?", (result.json()["id"],))
         db.commit()
+    anonymous_company = context.request.get(BASE_URL+"/virtual-company/status")
+    assert anonymous_company.status == 401
+    assert "no-store" in anonymous_company.headers.get("cache-control", "").lower()
     page = context.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
     page.goto(BASE_URL+"/sign-in?role=student", wait_until="domcontentloaded")
@@ -125,6 +128,52 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-lab-final]")).to_have_text("12")
     page.locator('[data-lab-action="next"]').click()
     expect(page.locator("[data-lab-stack]")).to_contain_text("double(number=6)")
+    page.locator('#app-nav [data-view="virtual-company"]').click()
+    expect(page.locator(".vc-simulated-badge").first).to_contain_text("Simulated")
+    expect(page.get_by_text("Simulated company").first).to_be_visible()
+    expect(page.locator(".vc-stage[aria-current=\"step\"]")).to_have_text("Onboard")
+    assert "is-done" not in (page.locator(".vc-stage").first.get_attribute("class") or "").split()
+    expect(page.get_by_role("heading", name="Ship an engineering ticket in simulation")).to_be_visible()
+    page.get_by_role("button", name="Start simulated role").click()
+    expect(page.get_by_role("heading", name="1. Team onboarding")).to_be_visible()
+    page.get_by_role("button", name="Join sprint").click()
+    expect(page.get_by_role("heading", name="2. Reproduce CART-214")).to_be_visible()
+    page.get_by_role("button", name="Reproduce bug").click()
+    expect(page.locator("[data-vc-status]")).to_contain_text("actual 28")
+    expect(page.get_by_role("heading", name="3. Fix CART-214")).to_be_visible()
+
+    company_code = page.locator("[data-vc-code]")
+    fixed_source = "unit_price = 25\n\ndef line_total(quantity):\n    return unit_price * quantity\n\nprint(line_total(3))"
+    company_code.fill(fixed_source)
+    page.get_by_role("button", name="Run workspace").click()
+    expect(page.locator("[data-vc-output]")).to_contain_text("Execution output: 75")
+    page.get_by_role("button", name="Submit patch").click()
+    expect(page.get_by_text("Senior review request")).to_be_visible()
+    expect(page.locator("[data-vc-review]")).to_contain_text("negative quantities")
+
+    # Review state and source are server-persisted, not a client-only wizard.
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
+    page.locator('#app-nav [data-view="virtual-company"]').click()
+    expect(page.get_by_text("Senior review request")).to_be_visible()
+    expect(page.locator("[data-vc-code]")).to_have_value(fixed_source)
+
+    guarded_source = "unit_price = 25\n\ndef line_total(quantity):\n    if quantity < 0:\n        quantity = 0\n    return unit_price * quantity\n\nprint(line_total(3))"
+    page.locator("[data-vc-code]").fill(guarded_source)
+    page.get_by_role("button", name="Submit review patch").click()
+    expect(page.get_by_role("heading", name="CART-214 shipped in simulation")).to_be_visible()
+    expect(page.locator(".vc-complete")).to_contain_text("not employment history")
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+    # Completed evidence remains viewable after refresh through /virtual-company/latest.
+    page.set_viewport_size({"width":1440,"height":1000})
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
+    page.locator('#app-nav [data-view="virtual-company"]').click()
+    expect(page.get_by_role("heading", name="CART-214 shipped in simulation")).to_be_visible()
+
     page.locator('#app-nav [data-view="builder-lab"]').click()
     create=page.locator("[data-builder-create]")
     create.locator('[name="title"]').fill("Campus expense tracker")
