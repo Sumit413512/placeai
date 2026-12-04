@@ -105,6 +105,12 @@ def test_independent_assessment_is_practice_gated_private_versioned_and_idempote
     assert "external tools" in attempt["task"]["assistance_policy"].lower()
     assert "expected" not in attempt["task"] and "checks" not in attempt["task"]
     assert "variant_id" not in attempt and "variant_id" not in attempt["task"]
+    lessons = c.get("/coding-lab/lessons", headers=h).json()["lessons"]
+    assert all("hint" not in item for item in lessons)
+    blocked_hint = c.post(f"/coding-lab/lessons/{key}/hint", headers=h,
+                          json={"level":5, "request_id":str(uuid4())})
+    assert blocked_hint.status_code == 409
+    assert "disabled" in blocked_hint.json()["detail"].lower()
     assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
                   json={"request_id":start_id}).json()["id"] == attempt["id"]
     # A different request ID still resumes the one active assessment for this concept.
