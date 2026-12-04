@@ -334,9 +334,11 @@ Questions must be concise, non-discriminatory and suitable for campus placement 
 Use ONLY facts present in ROLE and CANDIDATE CONTEXT. Do not invent company processes, technologies, projects,
 metrics, responsibilities, achievements or candidate experience. If a fact is not provided, ask a generic
 role-grounded question instead of assuming it.
-PLACEAI_EVIDENCE inside CANDIDATE CONTEXT is private evidence context for questioning only. It does not grant
+PLACEAI_EVIDENCE inside CANDIDATE CONTEXT is private evidence context for contradiction-avoidance only. It does not grant
 assessment points or prove broad mastery, employment, employer validation or hiring readiness. Preserve any
 simulation or student-recorded limitations exactly and never infer details beyond the supplied fields.
+Do NOT cite, paraphrase or build a question around PLACEAI_EVIDENCE yourself; PlaceAI injects exactly one
+server-owned evidence-defence question separately when eligible evidence exists.
 Do NOT repeat, lightly reword, paraphrase or reuse the concept framing of any prior question in AVOID QUESTIONS.
 Do not ask multiple questions that are substantially the same within this new set.
 
