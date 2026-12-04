@@ -1,4 +1,4 @@
-"""Private coding practice, independent assessment and single-owner builder records."""
+"""Private learning-lab, assessment, builder and simulated-workplace records."""
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from app.database import Base
 from app.models import generate_uuid, utcnow
@@ -63,3 +63,45 @@ class BuilderTask(Base):
     concept_id = Column(String(80))
     completed = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+class VirtualCompanySession(Base):
+    __tablename__ = "virtual_company_sessions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_id", name="uq_virtual_company_session_request"),
+        Index("ix_virtual_company_owner_state", "user_id", "state", "started_at"),
+        Index("ix_virtual_company_owner_scenario", "user_id", "scenario_id", "started_at"),
+    )
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    scenario_id = Column(String(100), nullable=False)
+    scenario_version = Column(String(20), nullable=False)
+    role = Column(String(100), nullable=False)
+    ticket_id = Column(String(60), nullable=False)
+    state = Column(String(24), nullable=False, default="onboarding")
+    draft_source = Column(Text)
+    candidate_digest = Column(String(64))
+    tests_passed = Column(Boolean)
+    root_cause_id = Column(String(80))
+    started_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow)
+    completed_at = Column(DateTime)
+
+
+class VirtualCompanyAction(Base):
+    __tablename__ = "virtual_company_actions"
+    __table_args__ = (
+        UniqueConstraint("session_id", "request_id", name="uq_virtual_company_action_request"),
+        Index("ix_virtual_company_action_session", "session_id", "created_at"),
+    )
+    id = Column(String, primary_key=True, default=generate_uuid)
+    session_id = Column(String, ForeignKey("virtual_company_sessions.id", ondelete="CASCADE"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    action = Column(String(40), nullable=False)
+    from_state = Column(String(24), nullable=False)
+    to_state = Column(String(24), nullable=False)
+    outcome = Column(String(24), nullable=False)
+    payload_digest = Column(String(64), nullable=False)
+    result_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+\n
