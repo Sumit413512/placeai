@@ -190,3 +190,30 @@ def test_zensar_path_does_not_request_skill_passport_evidence(evidence_interview
         )
     assert context == []
     assert called["value"] is False
+
+
+def test_practice_start_never_requests_skill_passport_evidence(evidence_interview, monkeypatch):
+    monkeypatch.setattr(
+        mock_interview_v2.skill_passport,
+        "interview_evidence_context",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("practice mode must not load Skill Passport evidence")
+        ),
+    )
+
+    response = evidence_interview.client.post(
+        "/mock-interview/start",
+        json={
+            "job_id": evidence_interview.job.id,
+            "mode": "practice",
+            "question_count": 8,
+            "focus": "balanced",
+            "difficulty": "mixed",
+        },
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert len(data["questions"]) == 8
+    assert data["evidence_questioning"]["active"] is False
+    assert data["evidence_questioning"]["records_considered"] == 0
+    assert data["evidence_context_count"] == 0
