@@ -10,4 +10,6 @@ Disallow: /billing/
 Disallow: /telemetry/
 Disallow: /mock-interview
 Disallow: /learning-hub
+Disallow: /coding-lab
+Disallow: /builder-lab
 Sitemap: https://www.placeai.in/sitemap.xml

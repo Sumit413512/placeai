@@ -70,6 +70,8 @@ async def lifespan(_: FastAPI):
     else:
         if settings.auto_create_schema:
             Base.metadata.create_all(bind=engine)
+            from app.preview_student import seed_preview_student
+            seed_preview_student(settings, engine)
         if not settings.uses_database_file_storage:
             settings.upload_dir.mkdir(parents=True, exist_ok=True)
     if settings.is_production and not transactional_email_configured(settings):
@@ -240,7 +242,7 @@ async def security_headers(request: Request, call_next):
         if "no-store" not in response.headers.get("Cache-Control", "").lower():
             response.headers["Cache-Control"] = "private, no-store"
         response.headers["Pragma"] = "no-cache"
-    if path.startswith("/learning-hub"):
+    if path.startswith(("/learning-hub", "/coding-lab", "/builder-lab")):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if path == "/health" or path.startswith("/auth/") or path in {
@@ -351,6 +353,8 @@ billing = _import_router("billing")
 career_roadmap = _import_router("career_roadmap")
 learning_hub = _import_router("learning_hub")
 study_tracker = _import_router("study_tracker")
+coding_lab = _import_router("coding_lab")
+builder_lab = _import_router("builder_lab")
 learning_video = _import_router("learning_video")
 array_readiness = _import_router("array_readiness")
 institution_readiness = _import_router("institution_readiness")
@@ -429,6 +433,8 @@ _include_router(array_readiness)
 _include_router(institution_readiness)
 _include_router(learning_hub)
 _include_router(study_tracker)
+_include_router(coding_lab)
+_include_router(builder_lab)
 _include_router(product_intelligence)
 _include_router(opportunity_intelligence)
 
@@ -541,7 +547,7 @@ def ads_txt() -> Response:
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots(request: Request) -> Response:
-    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/mock-interview", "/learning-hub")
+    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/mock-interview", "/learning-hub", "/coding-lab", "/builder-lab")
     body = "User-agent: *\nAllow: /\n" + "".join(f"Disallow: {path}\n" for path in private_paths)
     body += f"Sitemap: {_public_base(request)}/sitemap.xml\n"
     return Response(content=body, media_type="text/plain")
@@ -604,6 +610,10 @@ def health_check():
         payload["release_sha"] = release_sha
     if not settings.is_production:
         payload["database_target"] = safe_database_target(settings.database_url)
+        from app.preview_student import preview_student_ready
+        demo_ready = preview_student_ready(settings, engine)
+        if demo_ready is not None:
+            payload["preview_student_ready"] = demo_ready
     if database_error:
         payload["database_error"] = database_error
     if database != "ok":
