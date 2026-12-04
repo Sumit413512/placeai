@@ -193,6 +193,7 @@ def test_private_passport_preserves_evidence_classes_and_provenance(passport):
     assert assessed["source"]["assessment_version"] == "1"
     assert assessed["source"]["evaluator_version"] == "variables-product-v1"
     assert assessed["source"]["submission_digest"] == "b" * 64
+    assert assessed["source"]["source_status"] == "available"
     assert "not broad Python mastery" in assessed["limitations"][0]
 
     simulation = by_class["simulated_workplace"][0]
@@ -206,7 +207,10 @@ def test_private_passport_preserves_evidence_classes_and_provenance(passport):
     contribution = by_class["project_contribution"][0]
     assert contribution["source"]["project_title"] == "Campus expense tracker"
     assert contribution["source"]["concept_id"] == "python.variables.v1"
+    assert contribution["source"]["task_created_at"]
+    assert "recorded_at" not in contribution["source"]
     assert "not independent skill verification" in contribution["limitations"][0]
+    assert "creation time" in contribution["limitations"][1]
 
     serialized = response.text.lower()
     assert '"mastery_score"' not in serialized
@@ -265,6 +269,58 @@ def test_historical_unresolvable_simulation_fails_narrowly(passport):
     assert item["source"]["source_status"] == "unavailable"
     assert "definition is unavailable" in item["claim"]
     assert "not employment history" in item["limitations"][1]
+
+
+def test_historical_assessment_definition_and_provenance_fail_narrowly(passport):
+    with passport.sessions() as db:
+        db.add_all([
+            CodingAssessmentAttempt(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                concept_id="python.variables.v1",
+                assessment_id="python.variables.verify.v1",
+                assessment_version="missing-history",
+                evaluator_version="variables-product-v1",
+                variant_id="cart-total",
+                state="submitted",
+                passed=True,
+                submission_digest="1" * 64,
+                submitted_at=utcnow(),
+            ),
+            CodingAssessmentAttempt(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                concept_id="python.variables.v1",
+                assessment_id="python.variables.verify.v1",
+                assessment_version="1",
+                evaluator_version="unexpected-evaluator",
+                variant_id="cart-total",
+                state="submitted",
+                passed=True,
+                submission_digest="2" * 64,
+                submitted_at=utcnow(),
+            ),
+        ])
+        db.commit()
+
+    data = passport.client.get("/skill-passport", headers=passport.owner).json()
+    items = [item for item in data["items"] if item["evidence_class"] == "independently_assessed"]
+    statuses = {item["source"]["source_status"] for item in items}
+    assert statuses == {"unavailable", "provenance_mismatch"}
+    assert any("definition is unavailable" in item["claim"] for item in items)
+    assert any("does not match" in item["claim"] for item in items)
+    # Neither degraded historical record may unlock a stronger simulated-application recommendation.
+    assert all(item["type"] != "simulated_application" for item in data["recommendations"])
+
+
+def test_null_profile_skills_do_not_break_private_passport(passport):
+    with passport.sessions() as db:
+        profile = db.query(StudentProfile).filter_by(user_id=passport.owner_id).one()
+        profile.skills_json = None
+        db.commit()
+    response = passport.client.get("/skill-passport", headers=passport.owner)
+    assert response.status_code == 200
+    assert response.json()["counts"]["self_reported"] == 0
 
 
 def test_recommendations_only_follow_implemented_evidence_paths(passport):
