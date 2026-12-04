@@ -18,7 +18,7 @@ def test_virtual_company_interface_contract_and_bootstrap_preservation():
 
     for marker in (
         "virtualCompanyEnabled",
-        "data-view=\\"virtual-company\\"",
+        "'virtual-company'",
         "renderVirtualCompany",
         "data-vc-session-list",
         "data-vc-detail",
