@@ -164,3 +164,26 @@ Never write "production verified" without exact-deployment post-release checks.
 - Isolated PostgreSQL migration gate verified revision `0039`, including Virtual Company state/attempt checks, active-session uniqueness, indexes/FKs, RLS, runtime policy, browser-role denial, downgrade to `0038`, and re-upgrade.
 - Full browser regression covers Coding Lab → independent assessment → Virtual Company → Builder Lab, review-state refresh recovery, completion recovery and mobile widths.
 - Production impact: none. Production remains unchanged.
+
+
+## 2026-12-05 PR #354 private Skill Passport evidence verification
+- Functional SHA: `65d0aaeef9c0225330e4ed281ec55dac914424d3`
+- Stacked draft PR: #354
+- Verification mirror: PR #355
+- Exact preview deployment: `dpl_DjnSu8cZC3pEK4ncR9kPZqGrBNEC`
+- Preview state: READY.
+- Health: HTTP 200; release SHA exactly `65d0aaee...`.
+- Preview database: isolated SQLite by design; no durable-preview claim.
+- Anonymous `/skill-passport/status`: HTTP 401 with `private, no-store` and `noindex, nofollow`.
+- Protected production bootstrap sentinel: present.
+- Served runtime assets: `app-core.js?v=20261205-skill-passport3` and matching Lab CSS.
+- Served UI includes private/non-scoring wording, supportable counts + historical record disclosure, task-created provenance label, unavailable/mismatch provenance warnings and canonical PlaceAI palette tokens.
+- Runtime error/fatal scan: no errors in verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Isolated PostgreSQL gate successfully retained the `0036 → 0037 → 0038 → 0039` migration chain, downgrade/re-upgrade checks and database security assertions.
+- CI evidence includes `tests/test_labs_browser.py: OK`, critical Python static analysis `All checks passed!`, and release hygiene `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+- Later PR #354 head `24edc8e87decdfea699cf75970f2c70ca9754815` only consolidates duplicate tests; the verified product/runtime behavior is represented by the functional SHA above.

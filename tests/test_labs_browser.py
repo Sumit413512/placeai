@@ -27,6 +27,9 @@ def test_labs_learning_to_project(browser, local_server):
     anonymous_company = context.request.get(BASE_URL+"/virtual-company/status")
     assert anonymous_company.status == 401
     assert "no-store" in anonymous_company.headers.get("cache-control", "").lower()
+    anonymous_passport = context.request.get(BASE_URL+"/skill-passport/status")
+    assert anonymous_passport.status == 401
+    assert "no-store" in anonymous_passport.headers.get("cache-control", "").lower()
     page = context.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
     page.goto(BASE_URL+"/sign-in?role=student", wait_until="domcontentloaded")
@@ -190,6 +193,28 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-project-title]")).to_have_text("Campus expense tracker")
     page.get_by_label("Calculate total").check()
     expect(page.get_by_label("Calculate total")).to_be_checked()
+
+    page.locator('#app-nav [data-view="skill-passport"]').click()
+    expect(page.get_by_role("heading", name="Your evidence, with its source attached")).to_be_visible()
+    expect(page.locator(".passport-private")).to_contain_text("Private · not a score")
+    expect(page.locator('[data-passport-count="independently_assessed"] strong')).to_have_text("1")
+    expect(page.locator('[data-passport-count="simulated_workplace"] strong')).to_have_text("1")
+    expect(page.locator('[data-passport-count="practice_observed"] strong')).to_have_text("1")
+    expect(page.locator('[data-passport-count="project_contribution"] strong')).to_have_text("1")
+    expect(page.locator('[data-passport-class="independently_assessed"]')).to_contain_text("Variables and expressions")
+    expect(page.locator('[data-passport-class="simulated_workplace"]')).to_contain_text("CART-214")
+    expect(page.locator('[data-passport-class="project_contribution"]')).to_contain_text("Calculate total")
+    expect(page.locator(".passport-limitations")).to_contain_text("not a mastery, employability or hiring score")
+    count_values = page.locator(".passport-class-card strong").all_text_contents()
+    assert all("%" not in value for value in count_values)
+    page.locator('[data-passport-class="independently_assessed"] details summary').first.click()
+    expect(page.locator('[data-passport-class="independently_assessed"] .passport-provenance')).to_contain_text("variables-product-v1")
+    page.locator('[data-passport-class="project_contribution"] details summary').first.click()
+    expect(page.locator('[data-passport-class="project_contribution"] .passport-provenance')).to_contain_text("Task created")
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
     page.set_viewport_size({"width":390,"height":844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.reload()

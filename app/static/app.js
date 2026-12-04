@@ -64,6 +64,7 @@
   navIcons['study-tracker'] = navIcons.roadmap;
   navIcons['coding-lab'] = navIcons.documents;
   navIcons['virtual-company'] = navIcons.opportunities;
+  navIcons['skill-passport'] = navIcons.verification;
   navIcons['builder-lab'] = navIcons.roadmap;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
@@ -322,6 +323,11 @@
         labs.push(['Learning','builder-lab','Builder Lab']);
         return labs;
       });
+    }
+    if (state.me.role === 'student' && state.skillPassportEnabled) {
+      items = items.flatMap(item => item[1] === 'readiness'
+        ? [item, ['Career','skill-passport','Skill Passport']]
+        : [item]);
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -624,6 +630,7 @@
     }
     state.codingLabEnabled = false;
     state.virtualCompanyEnabled = false;
+    state.skillPassportEnabled = false;
     state.labStorageMode = null;
     state.labLessonId = null;
     state.builderProjectId = null;
@@ -634,6 +641,8 @@
         if(state.codingLabEnabled){
           try{const company=await api('/virtual-company/status');state.virtualCompanyEnabled=company.enabled===true;}
           catch{state.virtualCompanyEnabled=false;}
+          try{const passport=await api('/skill-passport/status');state.skillPassportEnabled=passport.enabled===true;}
+          catch{state.skillPassportEnabled=false;}
         }
       } catch { /* existing workspace remains available */ }
     }
@@ -1325,6 +1334,115 @@
   }
 
 
+  function passportSourceRows(item) {
+    const source=item.source||{};
+    const rows=[];
+    const add=(label,value)=>{
+      if(value===null||value===undefined||value==='')return;
+      rows.push('<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>');
+    };
+    add('Concept',source.concept_title||source.concept_id);
+    add('Assessment version',source.assessment_version);
+    add('Evaluator',source.evaluator_version);
+    add('Scenario version',source.scenario_version);
+    add('Ticket',source.ticket_id);
+    add('Project',source.project_title);
+    add('Unique practice submissions',source.unique_successful_submissions);
+    add('Submitted',source.submitted_at?fmtDate(source.submitted_at):null);
+    add('Completed',source.completed_at?fmtDate(source.completed_at):null);
+    add('Observed',source.last_observed_at?fmtDate(source.last_observed_at):null);
+    add('Task created',source.task_created_at?fmtDate(source.task_created_at):null);
+    if(source.submission_digest)add('Submission fingerprint',source.submission_digest.slice(0,12)+'…');
+    if(source.initial_patch_digest)add('Initial patch fingerprint',source.initial_patch_digest.slice(0,12)+'…');
+    if(source.final_patch_digest)add('Final patch fingerprint',source.final_patch_digest.slice(0,12)+'…');
+    if(source.source_status==='unavailable')add('Historical source','Definition unavailable');
+    if(source.source_status==='provenance_mismatch')add('Historical source','Provenance mismatch');
+    return rows.length?'<dl class="passport-provenance">'+rows.join('')+'</dl>':'<p class="lab-note">No additional system provenance is recorded for this evidence class.</p>';
+  }
+
+  async function renderSkillPassport() {
+    setPage('Skill Passport','Private evidence workspace');setContextAction();
+    const data=await api('/skill-passport');
+    if(state.view!=='skill-passport')return;
+    const root=document.createElement('section');root.className='passport-workspace';
+    root.innerHTML='<div class="panel-head passport-head"><div><span class="passport-private">Private · not a score</span><h2>Your evidence, with its source attached</h2><p>See what PlaceAI can support from records you actually produced. Self-reported, practice, assessment, simulation and project evidence stay separate.</p></div></div>'+
+      '<div data-passport-counts class="passport-class-grid" aria-label="Evidence class counts"></div>'+
+      '<section class="panel passport-next"><div><span class="lab-assessment-badge">Next evidence</span><h3>Strengthen what you can prove</h3><p>Recommendations only use evidence paths PlaceAI currently implements.</p></div><div data-passport-recommendations class="passport-recommendations"></div></section>'+
+      '<div data-passport-sections class="passport-sections"></div>'+
+      '<section class="panel passport-limitations"><h3>What this passport does not claim</h3><ul data-passport-limitations></ul></section>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q=s=>root.querySelector(s);
+    const classById=new Map(data.evidence_classes.map(item=>[item.id,item]));
+    q('[data-passport-counts]').replaceChildren(...data.evidence_classes.map(item=>{
+      const card=document.createElement('article');card.className='passport-class-card';
+      card.dataset.passportCount=item.id;
+      card.innerHTML='<small></small><strong></strong><span></span>';
+      card.querySelector('small').textContent=item.label;
+      const supported=Number(data.counts[item.id]||0), records=Number(data.record_counts?.[item.id]??supported);
+      card.querySelector('strong').textContent=String(supported);
+      card.querySelector('span').textContent=records>supported
+        ? item.meaning+' '+String(records-supported)+' historical record'+(records-supported===1?'':'s')+' need provenance review.'
+        : item.meaning;
+      return card;
+    }));
+    const recommendations=q('[data-passport-recommendations]');
+    recommendations.replaceChildren(...data.recommendations.map(item=>{
+      const card=document.createElement('article');card.className='passport-recommendation';
+      const text=document.createElement('div');text.innerHTML='<strong></strong><p></p>';
+      text.querySelector('strong').textContent=item.title;text.querySelector('p').textContent=item.description;
+      card.append(text);
+      if(item.target_view){
+        const button=document.createElement('button');button.type='button';button.className='button button-secondary';button.textContent='Open next step';
+        button.onclick=()=>{
+          if(item.concept_id)state.labLessonId=item.concept_id;
+          navigate(item.target_view);
+        };
+        card.append(button);
+      }
+      return card;
+    }));
+    const sectionHost=q('[data-passport-sections]');
+    for(const classInfo of data.evidence_classes){
+      const items=data.items.filter(item=>item.evidence_class===classInfo.id);
+      const section=document.createElement('section');section.className='panel passport-evidence-section';section.dataset.passportClass=classInfo.id;
+      const intro=document.createElement('div');intro.className='passport-section-head';
+      intro.innerHTML='<div><h3></h3><p></p></div><span class="passport-verification"></span>';
+      intro.querySelector('h3').textContent=classInfo.label;
+      intro.querySelector('p').textContent=classInfo.meaning;
+      intro.querySelector('.passport-verification').textContent=classInfo.verification.replaceAll('_',' ');
+      section.append(intro);
+      const list=document.createElement('div');list.className='passport-evidence-list';
+      if(!items.length){
+        const empty=document.createElement('p');empty.className='lab-note';empty.textContent='No evidence in this class yet.';list.append(empty);
+      }else{
+        for(const item of items){
+          const article=document.createElement('article');article.className='passport-evidence-item';
+          const sourceStatus=item.source?.source_status;
+          if(sourceStatus&&sourceStatus!=='available')article.classList.add('is-source-warning');
+          const head=document.createElement('div');head.className='passport-evidence-head';
+          const body=document.createElement('div');body.innerHTML='<strong></strong><p></p>';
+          body.querySelector('strong').textContent=item.title;body.querySelector('p').textContent=item.claim;
+          head.append(body);
+          if(sourceStatus==='unavailable'||sourceStatus==='provenance_mismatch'){
+            const warning=document.createElement('span');warning.className='passport-source-warning';
+            warning.textContent=sourceStatus==='unavailable'?'Historical source unavailable':'Historical provenance mismatch';
+            head.append(warning);
+          }
+          article.append(head);
+          const details=document.createElement('details');details.className='passport-details';
+          details.innerHTML='<summary>Evidence provenance</summary>'+passportSourceRows(item)+'<ul class="passport-item-limits"></ul>';
+          const limits=details.querySelector('.passport-item-limits');
+          for(const limitation of item.limitations||[]){const li=document.createElement('li');li.textContent=limitation;limits.append(li);}
+          article.append(details);list.append(article);
+        }
+      }
+      section.append(list);sectionHost.append(section);
+    }
+    const limitationList=q('[data-passport-limitations]');
+    for(const limitation of data.limitations){const li=document.createElement('li');li.textContent=limitation;limitationList.append(li);}
+  }
+
+
   // Preview project workspace. Student-owned tasks; no public sharing or fabricated collaborators.
   async function renderBuilderLab() {
     setPage('Builder Lab','Project workspace');setContextAction();
@@ -1402,6 +1520,7 @@
   async function renderStudent(view) {
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
     if(view==='virtual-company'&&state.virtualCompanyEnabled)return renderVirtualCompany();
+    if(view==='skill-passport'&&state.skillPassportEnabled)return renderSkillPassport();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {
