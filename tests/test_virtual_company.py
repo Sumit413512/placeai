@@ -69,6 +69,8 @@ def test_scenario_engine_reproduces_real_bug_and_rejects_spoofing():
     assert scenario["simulated"] is True
     assert scenario["ticket_id"] == "CART-214"
     assert "employment" in scenario["onboarding"].lower()
+    for private_key in ("broken_source", "review_request", "evaluator_version"):
+        assert private_key not in scenario
 
     reproduced = simulation.reproduce()
     assert reproduced["bug_reproduced"]
@@ -256,8 +258,13 @@ print(line_total(3))"""
     payload = completed.json()
     assert payload["result"]["passed"]
     assert payload["session"]["state"] == "completed"
-    assert payload["session"]["evidence"]["mode"] == "simulated_workplace"
-    assert "not employment history" in payload["session"]["evidence"]["claim"].lower()
+    evidence = payload["session"]["evidence"]
+    assert evidence["mode"] == "simulated_workplace"
+    assert evidence["scenario_version"] == "1"
+    assert evidence["evaluator_version"] == "cart-214-v1"
+    assert evidence["initial_patch_digest"] and len(evidence["initial_patch_digest"]) == 64
+    assert evidence["final_patch_digest"] and len(evidence["final_patch_digest"]) == 64
+    assert "not employment history" in evidence["claim"].lower()
     assert payload["session"]["attempt_count"] == 4
 
     monkeypatch.setattr(
@@ -317,3 +324,39 @@ def test_same_start_request_is_idempotent_and_active_session_is_reused(company):
         headers=h,
         json={"request_id": str(uuid4()), "scenario_id": "unknown"},
     ).status_code == 404
+
+
+def test_historical_virtual_company_version_remains_resolvable(monkeypatch):
+    current = simulation.public_scenario(simulation.SCENARIO_ID, "1")
+    assert current["version"] == "1"
+    monkeypatch.setitem(
+        simulation.CURRENT_SCENARIO_VERSIONS,
+        simulation.SCENARIO_ID,
+        "future",
+    )
+    with pytest.raises(simulation.ScenarioError):
+        simulation.public_scenario(simulation.SCENARIO_ID)
+    historical = simulation.public_scenario(simulation.SCENARIO_ID, "1")
+    assert historical["version"] == "1"
+    assert historical["ticket_id"] == "CART-214"
+
+
+def test_active_session_database_constraint_allows_only_one_per_scenario(company):
+    c, h = company.client, company.owner
+    first = _start(c, h)
+    with company.sessions() as db:
+        from sqlalchemy.exc import IntegrityError
+        from app.virtual_company_models import VirtualCompanySession
+
+        duplicate = VirtualCompanySession(
+            user_id=db.get(VirtualCompanySession, first["id"]).user_id,
+            request_id=str(uuid4()),
+            scenario_id=simulation.SCENARIO_ID,
+            scenario_version="1",
+            state="onboarding",
+            workspace_source=simulation.BROKEN_SOURCE,
+        )
+        db.add(duplicate)
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
