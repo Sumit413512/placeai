@@ -1,0 +1,409 @@
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.lab_models import BuilderProject, BuilderTask, CodingAssessmentAttempt, CodingEvidence
+from app.models import StudentProfile, User, UserRole, utcnow
+from app.routers import coding_lab, skill_passport
+from app.utils import create_access_token
+from app.virtual_company_models import VirtualCompanySession
+
+
+@pytest.fixture
+def passport(monkeypatch):
+    monkeypatch.setattr(coding_lab, "enabled", lambda: True)
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    with sessions() as db:
+        users = [
+            User(
+                username=f"passport-{index}",
+                email=f"passport-{index}@example.invalid",
+                hashed_password="local-test",
+                role=role,
+                is_active=True,
+                email_verified=True,
+            )
+            for index, role in enumerate(
+                [UserRole.student, UserRole.student, UserRole.recruiter]
+            )
+        ]
+        db.add_all(users)
+        db.flush()
+        db.add_all([
+            StudentProfile(
+                user_id=users[0].id,
+                full_name="Passport Owner",
+                degree="BTech",
+                branch="CSE",
+                skills_json='["Python","SQL","python"]',
+            ),
+            StudentProfile(
+                user_id=users[1].id,
+                full_name="Other Student",
+                skills_json='["Java"]',
+            ),
+        ])
+        db.commit()
+        ids = [user.id for user in users]
+        headers = [
+            {"Authorization": "Bearer " + create_access_token(user.email, user.auth_version or 1)}
+            for user in users
+        ]
+
+    app = FastAPI()
+    app.include_router(skill_passport.router)
+
+    def database():
+        with sessions() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = database
+    with TestClient(app) as client:
+        yield SimpleNamespace(
+            client=client,
+            owner=headers[0],
+            other=headers[1],
+            recruiter=headers[2],
+            owner_id=ids[0],
+            other_id=ids[1],
+            sessions=sessions,
+        )
+    engine.dispose()
+
+
+def seed_full_owner_evidence(passport):
+    with passport.sessions() as db:
+        # Duplicate successful payloads with different request IDs still describe one
+        # unique practice submission in the passport.
+        db.add_all([
+            CodingEvidence(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                lesson_id="python.variables.v1",
+                kind="challenge",
+                correct=True,
+                payload_digest="a" * 64,
+            ),
+            CodingEvidence(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                lesson_id="python.variables.v1",
+                kind="challenge",
+                correct=True,
+                payload_digest="a" * 64,
+            ),
+            CodingAssessmentAttempt(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                concept_id="python.variables.v1",
+                assessment_id="python.variables.verify.v1",
+                assessment_version="1",
+                evaluator_version="variables-product-v1",
+                variant_id="cart-total",
+                state="submitted",
+                passed=True,
+                submission_digest="b" * 64,
+                submitted_at=utcnow(),
+            ),
+            VirtualCompanySession(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                scenario_id="northstar.cart-service.cart-214",
+                scenario_version="1",
+                state="completed",
+                workspace_source="unit_price = 25",
+                attempt_count=2,
+                initial_submission_digest="c" * 64,
+                final_submission_digest="d" * 64,
+                completed_at=utcnow(),
+            ),
+        ])
+        project = BuilderProject(
+            owner_id=passport.owner_id,
+            request_id=str(uuid4()),
+            title="Campus expense tracker",
+            problem="Track spending with a small private PlaceAI project.",
+        )
+        db.add(project)
+        db.flush()
+        db.add(BuilderTask(
+            project_id=project.id,
+            request_id=str(uuid4()),
+            title="Calculate total",
+            concept_id="python.variables.v1",
+            completed=True,
+        ))
+        # Other user's evidence must never appear in the owner's passport.
+        db.add(CodingEvidence(
+            user_id=passport.other_id,
+            request_id=str(uuid4()),
+            lesson_id="python.loops.v1",
+            kind="challenge",
+            correct=True,
+            payload_digest="e" * 64,
+        ))
+        db.commit()
+
+
+def test_private_passport_preserves_evidence_classes_and_provenance(passport):
+    seed_full_owner_evidence(passport)
+    response = passport.client.get("/skill-passport", headers=passport.owner)
+    assert response.status_code == 200, response.text
+    data = response.json()
+
+    assert data["version"] == "placeai-skill-passport-1"
+    assert data["public_sharing"] is False
+    assert data["student"] == {"name": "Passport Owner", "degree": "BTech", "branch": "CSE"}
+    assert data["counts"] == {
+        "independently_assessed": 1,
+        "simulated_workplace": 1,
+        "practice_observed": 1,
+        "project_contribution": 1,
+        "self_reported": 2,
+    }
+    assert data["record_counts"] == data["counts"]
+    assert data["record_counts"] == data["counts"]
+
+    by_class = {}
+    for item in data["items"]:
+        by_class.setdefault(item["evidence_class"], []).append(item)
+
+    python_claim = next(item for item in by_class["self_reported"] if item["title"] == "Python")
+    assert "self-reported" in python_claim["limitations"][0].lower()
+    assert python_claim["source"] == {"type": "student_profile"}
+
+    practice = by_class["practice_observed"][0]
+    assert practice["source"]["concept_id"] == "python.variables.v1"
+    assert practice["source"]["unique_successful_submissions"] == 1
+    assert "not an independent assessment" in practice["limitations"][0]
+
+    assessed = by_class["independently_assessed"][0]
+    assert assessed["source"]["assessment_id"] == "python.variables.verify.v1"
+    assert assessed["source"]["assessment_version"] == "1"
+    assert assessed["source"]["evaluator_version"] == "variables-product-v1"
+    assert assessed["source"]["submission_digest"] == "b" * 64
+    assert assessed["source"]["source_status"] == "available"
+    assert "not broad Python mastery" in assessed["limitations"][0]
+
+    simulation = by_class["simulated_workplace"][0]
+    assert simulation["source"]["scenario_version"] == "1"
+    assert simulation["source"]["evaluator_version"] == "cart-214-v1"
+    assert simulation["source"]["ticket_id"] == "CART-214"
+    assert simulation["source"]["initial_patch_digest"] == "c" * 64
+    assert simulation["source"]["final_patch_digest"] == "d" * 64
+    assert "not employment history" in simulation["limitations"][0]
+
+    contribution = by_class["project_contribution"][0]
+    assert contribution["source"]["project_title"] == "Campus expense tracker"
+    assert contribution["source"]["concept_id"] == "python.variables.v1"
+    assert contribution["source"]["task_created_at"]
+    assert "recorded_at" not in contribution["source"]
+    assert "not independent skill verification" in contribution["limitations"][0]
+    assert "creation time" in contribution["limitations"][1]
+
+    serialized = response.text.lower()
+    assert '"mastery_score"' not in serialized
+    assert '"employability_score"' not in serialized
+    assert '"verified":true' not in serialized
+
+
+def test_passport_is_owner_private_and_student_only(passport):
+    seed_full_owner_evidence(passport)
+
+    assert passport.client.get("/skill-passport").status_code == 401
+    assert passport.client.get("/skill-passport", headers=passport.recruiter).status_code == 403
+
+    other = passport.client.get("/skill-passport", headers=passport.other)
+    assert other.status_code == 200
+    data = other.json()
+    assert data["student"]["name"] == "Other Student"
+    assert data["counts"]["independently_assessed"] == 0
+    assert data["counts"]["simulated_workplace"] == 0
+    assert data["counts"]["project_contribution"] == 0
+    assert data["counts"]["practice_observed"] == 1
+    assert all("Campus expense tracker" not in item.get("claim", "") for item in data["items"])
+
+
+def test_passport_status_is_private_non_scoring(passport):
+    response = passport.client.get("/skill-passport/status", headers=passport.owner)
+    assert response.status_code == 200
+    assert response.json() == {
+        "enabled": True,
+        "private": True,
+        "public_sharing": False,
+        "scoring": False,
+    }
+
+
+def test_historical_unresolvable_simulation_fails_narrowly(passport):
+    with passport.sessions() as db:
+        db.add(VirtualCompanySession(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            scenario_id="northstar.cart-service.cart-214",
+            scenario_version="missing-history",
+            state="completed",
+            workspace_source="historic",
+            attempt_count=1,
+            completed_at=utcnow(),
+        ))
+        db.commit()
+
+    response = passport.client.get("/skill-passport", headers=passport.owner)
+    assert response.status_code == 200
+    item = next(
+        item for item in response.json()["items"]
+        if item["evidence_class"] == "simulated_workplace"
+    )
+    assert item["source"]["source_status"] == "unavailable"
+    assert "definition is unavailable" in item["claim"]
+    assert "not employment history" in item["limitations"][1]
+    data = response.json()
+    assert data["counts"]["simulated_workplace"] == 0
+    assert data["record_counts"]["simulated_workplace"] == 1
+    assert response.json()["counts"]["simulated_workplace"] == 0
+    assert response.json()["record_counts"]["simulated_workplace"] == 1
+
+
+def test_historical_assessment_definition_and_provenance_fail_narrowly(passport):
+    with passport.sessions() as db:
+        db.add_all([
+            CodingAssessmentAttempt(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                concept_id="python.variables.v1",
+                assessment_id="python.variables.verify.v1",
+                assessment_version="missing-history",
+                evaluator_version="variables-product-v1",
+                variant_id="cart-total",
+                state="submitted",
+                passed=True,
+                submission_digest="1" * 64,
+                submitted_at=utcnow(),
+            ),
+            CodingAssessmentAttempt(
+                user_id=passport.owner_id,
+                request_id=str(uuid4()),
+                concept_id="python.variables.v1",
+                assessment_id="python.variables.verify.v1",
+                assessment_version="1",
+                evaluator_version="unexpected-evaluator",
+                variant_id="cart-total",
+                state="submitted",
+                passed=True,
+                submission_digest="2" * 64,
+                submitted_at=utcnow(),
+            ),
+        ])
+        db.commit()
+
+    data = passport.client.get("/skill-passport", headers=passport.owner).json()
+    items = [item for item in data["items"] if item["evidence_class"] == "independently_assessed"]
+    statuses = {item["source"]["source_status"] for item in items}
+    assert statuses == {"unavailable", "provenance_mismatch"}
+    assert data["counts"]["independently_assessed"] == 0
+    assert data["record_counts"]["independently_assessed"] == 2
+    assert any("definition is unavailable" in item["claim"] for item in items)
+    assert any("does not match" in item["claim"] for item in items)
+    assert data["counts"]["independently_assessed"] == 0
+    assert data["record_counts"]["independently_assessed"] == 2
+    # Neither degraded historical record may unlock a stronger simulated-application recommendation.
+    assert all(item["type"] != "simulated_application" for item in data["recommendations"])
+
+
+def test_historical_practice_definition_does_not_inflate_supported_count(passport):
+    with passport.sessions() as db:
+        db.add(CodingEvidence(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            lesson_id="python.retired.v0",
+            kind="challenge",
+            correct=True,
+            payload_digest="9" * 64,
+        ))
+        db.commit()
+
+    data = passport.client.get("/skill-passport", headers=passport.owner).json()
+    item = next(
+        item for item in data["items"]
+        if item["evidence_class"] == "practice_observed"
+    )
+    assert item["source"]["source_status"] == "unavailable"
+    assert data["counts"]["practice_observed"] == 0
+    assert data["record_counts"]["practice_observed"] == 1
+    assert all(
+        recommendation.get("concept_id") != "python.retired.v0"
+        for recommendation in data["recommendations"]
+    )
+
+
+def test_unresolvable_historical_practice_stays_visible_but_not_supportable(passport):
+    with passport.sessions() as db:
+        db.add(CodingEvidence(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            lesson_id="python.removed.v1",
+            kind="challenge",
+            correct=True,
+            payload_digest="9" * 64,
+        ))
+        db.commit()
+
+    data = passport.client.get("/skill-passport", headers=passport.owner).json()
+    item = next(
+        item for item in data["items"]
+        if item["evidence_class"] == "practice_observed"
+        and item["source"]["concept_id"] == "python.removed.v1"
+    )
+    assert item["source"]["source_status"] == "unavailable"
+    assert "lesson definition is unavailable" in item["claim"]
+    assert data["counts"]["practice_observed"] == 0
+    assert data["record_counts"]["practice_observed"] == 1
+    assert all(
+        recommendation.get("concept_id") != "python.removed.v1"
+        for recommendation in data["recommendations"]
+    )
+
+
+def test_null_profile_skills_do_not_break_private_passport(passport):
+    with passport.sessions() as db:
+        profile = db.query(StudentProfile).filter_by(user_id=passport.owner_id).one()
+        profile.skills_json = None
+        db.commit()
+    response = passport.client.get("/skill-passport", headers=passport.owner)
+    assert response.status_code == 200
+    assert response.json()["counts"]["self_reported"] == 0
+
+
+def test_recommendations_only_follow_implemented_evidence_paths(passport):
+    # Python is self-reported but no practice exists yet.
+    first = passport.client.get("/skill-passport", headers=passport.owner).json()
+    assert first["recommendations"][0]["type"] == "practice"
+    assert first["recommendations"][0]["concept_id"] == "python.variables.v1"
+
+    with passport.sessions() as db:
+        db.add(CodingEvidence(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            lesson_id="python.variables.v1",
+            kind="challenge",
+            correct=True,
+            payload_digest="f" * 64,
+        ))
+        db.commit()
+    second = passport.client.get("/skill-passport", headers=passport.owner).json()
+    verify = next(item for item in second["recommendations"] if item["type"] == "independent_assessment")
+    assert verify["concept_id"] == "python.variables.v1"
