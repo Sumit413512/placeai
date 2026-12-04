@@ -104,4 +104,4 @@ class VirtualCompanyAction(Base):
     payload_digest = Column(String(64), nullable=False)
     result_json = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
-\n
+
