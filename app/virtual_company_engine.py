@@ -188,3 +188,39 @@ def evaluate_review_patch(source: str) -> dict:
 
 def public_result(result: dict) -> dict:
     return {key: value for key, value in result.items() if key != "checks"}
+
+
+def replay_result(outcome: str) -> dict:
+    """Return a stored outcome without re-running historical hidden evaluators."""
+    if outcome == "initial_passed":
+        return {
+            "passed": True,
+            "feedback": "Functional patch passed the ticket checks and is ready for code review.",
+            "review_request": (
+                "Reviewer change request: negative quantities must never create a negative subtotal. "
+                "Clamp quantity to zero before calculating the subtotal, then resubmit."
+            ),
+        }
+    if outcome == "initial_failed":
+        return {
+            "passed": False,
+            "feedback": (
+                "The patch does not yet satisfy the function contract, required calculation, "
+                "and hidden behavior checks."
+            ),
+            "review_request": None,
+        }
+    if outcome == "review_passed":
+        return {
+            "passed": True,
+            "feedback": "Review patch passed. CART-214 is complete in this simulated workplace.",
+        }
+    if outcome == "review_failed":
+        return {
+            "passed": False,
+            "feedback": (
+                "The review patch does not yet satisfy the guard, calculation, "
+                "and hidden behavior checks."
+            ),
+        }
+    raise ScenarioError("Unknown stored simulation outcome.")
