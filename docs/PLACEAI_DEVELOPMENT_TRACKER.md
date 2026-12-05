@@ -1,6 +1,6 @@
 # PlaceAI development tracker
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-06  
 **Canonical repository:** `Sumit413512/placeai`
 
 ## Current verified release state
@@ -13,21 +13,24 @@
 - Production contains Coding Lab/Builder Lab **early-access foundations**.
 - This tracker does not claim the PR #350 enhancements are in production.
 
-### Active preview / PR #350
-- PR: #350 — *Advance PlaceAI labs evidence learning experience*
-- Branch: `feat/placeai-labs-evidence-slice-20261204`
-- Verified functional head: `0ade74d08f355e6ed95dcfc0048d320699557208`
-- Exact-head Vercel preview: `dpl_HNdbdLRGjEStSZ8cwxtcVyNHERAo`
-- Deployment state: READY
-- Preview health: HTTP 200; release SHA exactly matches `0ade74d...`; database/configuration OK; preview database driver SQLite; preview student ready.
-- Unauthenticated `/coding-lab/status`: HTTP 401.
-- Served bootstrap retains the production bootstrap sentinel and loads the versioned application core, workspace experience, roadmap and Lab CSS.
-- Served application core contains the new Learn / Debug / Challenge progressive interaction.
-- Served Lab CSS resolves through canonical PlaceAI logo-palette tokens.
-- Runtime error/fatal scan for the exact preview returned no errors.
-- GitHub checks at `0ade74d...`: PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed.
-- Full CI includes browser regression and isolated PostgreSQL-backed tests. The Lab browser journey passed on this exact head.
+### Active preview / PR #366
+- PR: #366 — *Add Builder Lab discovery and validation evidence*
+- Branch: `feat/builder-discovery-validation-20261206`
+- Verified functional head: `72a61891e09688bc2c4f6765c3f7d952b76358f0`
+- Recorded documentation head: `94ddae2953b9733dc09a8dba11f82bd92c35738d` before this consistency correction.
+- Exact-head Vercel preview: `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f`
+- Deployment state: READY.
+- Preview `/health`: HTTP 200 with release SHA exactly `72a61891...`.
+- Anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store` and `noindex, nofollow`.
+- Served root shell, protected bootstrap, application core and Lab CSS use `20261206-builder-discovery1`.
+- Served application core contains problem discovery, validation evidence and tested-assumption rendering.
+- Runtime warning/error/fatal scan for the exact preview returned no entries.
+- GitHub checks at `72a61891...`: PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed.
+- Full CI includes browser regression and isolated PostgreSQL migration/durability checks through revision `0040`.
 - Production remains unchanged at `d61baa79...`; this preview verification is not a production promotion.
+
+### Historical verified preview / PR #350
+The earlier four-mission Lab/evidence foundation remains documented in prior review/deployment records. It is not the current active preview head.
 
 ## Implemented and preview-verified at 0ade74d
 
