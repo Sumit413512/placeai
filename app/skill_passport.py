@@ -370,6 +370,58 @@ def _recommendations(items: list[dict]) -> list[dict]:
     return recommendations[:3]
 
 
+def interview_evidence_context(db: Session, user: User, limit: int = 3) -> list[dict]:
+    """Return a small interview-safe view of currently supportable private evidence.
+
+    This is context for questioning only. It intentionally excludes source IDs,
+    digests, raw code, documents, degraded history and any universal score.
+    """
+    limit = max(0, min(int(limit), 6))
+    if limit == 0:
+        return []
+
+    candidates = [
+        *_assessments(db, user),
+        *_simulations(db, user),
+        *_builder(db, user),
+    ]
+    context: list[dict] = []
+    for item in candidates:
+        source = item.get("source") or {}
+        if source.get("source_status", "available") != "available":
+            continue
+        evidence_class = item.get("evidence_class")
+        if evidence_class == "independently_assessed":
+            context.append({
+                "evidence_class": evidence_class,
+                "title": item["title"],
+                "assessment_version": source.get("assessment_version"),
+                "verification": "specific_placeai_assessment",
+                "limitation": "One specific PlaceAI assessment; not broad skill mastery.",
+            })
+        elif evidence_class == "simulated_workplace":
+            context.append({
+                "evidence_class": evidence_class,
+                "title": item["title"],
+                "ticket_id": source.get("ticket_id"),
+                "scenario_version": source.get("scenario_version"),
+                "verification": "placeai_simulation",
+                "limitation": "Simulated workplace evidence; not employment history.",
+            })
+        elif evidence_class == "project_contribution":
+            context.append({
+                "evidence_class": evidence_class,
+                "title": item["title"],
+                "project_title": source.get("project_title"),
+                "concept_title": source.get("concept_title"),
+                "verification": "student_recorded_contribution",
+                "limitation": "Student-recorded Builder contribution; not independent skill verification.",
+            })
+        if len(context) >= limit:
+            break
+    return context
+
+
 def build_passport(db: Session, user: User) -> dict:
     profile = user.student_profile or db.query(StudentProfile).filter_by(user_id=user.id).first()
     items = [

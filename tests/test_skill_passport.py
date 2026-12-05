@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app import skill_passport as skill_passport_service
 from app.lab_models import BuilderProject, BuilderTask, CodingAssessmentAttempt, CodingEvidence
 from app.models import StudentProfile, User, UserRole, utcnow
 from app.routers import coding_lab, skill_passport
@@ -376,3 +377,49 @@ def test_recommendations_only_follow_implemented_evidence_paths(passport):
     second = passport.client.get("/skill-passport", headers=passport.owner).json()
     verify = next(item for item in second["recommendations"] if item["type"] == "independent_assessment")
     assert verify["concept_id"] == "python.variables.v1"
+
+
+def test_interview_evidence_context_is_bounded_supportable_and_non_sensitive(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        owner = db.get(User, passport.owner_id)
+        context = skill_passport_service.interview_evidence_context(db, owner, limit=3)
+        other = db.get(User, passport.other_id)
+        other_context = skill_passport_service.interview_evidence_context(db, other, limit=3)
+
+    assert [item["evidence_class"] for item in context] == [
+        "independently_assessed", "simulated_workplace", "project_contribution"
+    ]
+    assert context[0]["assessment_version"] == "1"
+    assert context[0]["verification"] == "specific_placeai_assessment"
+    assert context[1]["ticket_id"] == "CART-214"
+    assert "Simulated" in context[1]["limitation"]
+    assert context[2]["project_title"] == "Campus expense tracker"
+    assert "not independent skill verification" in context[2]["limitation"]
+
+    serialized = str(context).lower()
+    for forbidden in ("source_id", "submission_digest", "initial_patch_digest", "final_patch_digest", "workspace_source"):
+        assert forbidden not in serialized
+    # The other student only has assisted practice in this fixture; practice alone is
+    # intentionally not used for evidence-grounded interview defence.
+    assert other_context == []
+
+
+def test_interview_evidence_context_excludes_degraded_historical_assessment(passport):
+    with passport.sessions() as db:
+        db.add(CodingAssessmentAttempt(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            concept_id="python.variables.v1",
+            assessment_id="python.variables.verify.v1",
+            assessment_version="missing-history",
+            evaluator_version="variables-product-v1",
+            variant_id="cart-total",
+            state="submitted",
+            passed=True,
+            submission_digest="f" * 64,
+            submitted_at=utcnow(),
+        ))
+        db.commit()
+        owner = db.get(User, passport.owner_id)
+        assert skill_passport_service.interview_evidence_context(db, owner) == []

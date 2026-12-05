@@ -225,3 +225,25 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Cross-feature regression | full PlaceAI CI | Coding Lab, independent assessment, Virtual Company, Builder Lab and existing workspace tests remain green |
 
 **Scope note:** this is a private evidence index, not a public credential, hiring score, employer validation or government-recognised passport.
+
+
+## Mock Interview evidence-grounded defence integration
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| Supportable evidence only | Skill Passport unit/API | independent assessment, simulation and Builder contribution may enter interview context; assisted/self-reported/degraded history does not |
+| Safe context | unit tests | no source IDs, submission digests, patch digests, workspace source or hidden evaluator data |
+| Blueprint preservation | unit/route | standardized assessment remains exactly 50 questions; resume section remains exactly 4 |
+| Single authoritative defence | unit/route | exactly one server-owned resume-defence question is replaced when eligible evidence exists |
+| Zero score credit | subjective prompt contract | prior evidence record earns zero points; current answer alone is graded |
+| Grader isolation | route persistence/normalization | safe grounding audit metadata can remain in stored question JSON but is stripped from grader-facing normalized questions |
+| AI non-multiplication | prompt contract | generator may use bounded evidence only for contradiction avoidance and must not create additional evidence-grounded questions |
+| Practice isolation | route/unit | ordinary practice and curated Zensar practice do not load Skill Passport evidence |
+| Provider-outage termination | regression | small skill pool + AI outage + 15 practice questions terminates with unique deterministic continuity prompts |
+| Student disclosure | static/runtime | compact preflight notice says evidence does not add points |
+| Frontend mirror | static contract | app/public HTML, JS and CSS remain mirrored with evidence-defence cache keys |
+| Authentication | exact preview | anonymous `/mock-interview/jobs` returns 401 |
+| Runtime health | exact preview | health SHA matches functional head; no error/fatal logs |
+| Cross-feature regression | full CI | pytest reaches 100%, Lab browser journey remains green, static analysis/release hygiene pass |
+
+**Scope note:** evidence changes the interview challenge, not the candidate's score, ATS score, hiring status or employability score.

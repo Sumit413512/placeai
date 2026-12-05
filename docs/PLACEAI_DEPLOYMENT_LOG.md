@@ -187,3 +187,29 @@ Never write "production verified" without exact-deployment post-release checks.
 - CI evidence includes `tests/test_labs_browser.py: OK`, critical Python static analysis `All checks passed!`, and release hygiene `RELEASE CHECK PASSED`.
 - Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 - Later PR #354 head `24edc8e87decdfea699cf75970f2c70ca9754815` only consolidates duplicate tests; the verified product/runtime behavior is represented by the functional SHA above.
+
+
+## 2026-12-05 PR #356 evidence-grounded Mock Interview verification
+- Functional SHA: `3c04f7b420011d744a78c44a44d42628e2105367`
+- Stacked draft PR: #356
+- Verification mirror: PR #357
+- Exact preview deployment: `dpl_H6kDvzoQL7mwmatk8fNyhb4uL79g`
+- Preview state: READY.
+- Health: HTTP 200; release SHA exactly `3c04f7b4...`.
+- Preview database: isolated SQLite by design; no durable-preview claim.
+- Mock Interview page serves cache-busted assets `mock-interview.css?v=20261205-evidence-defence1` and `mock-interview.js?v=20261205-evidence-defence1`.
+- Evidence-aware preflight notice is present and explicitly states that the record does not add points.
+- Anonymous `/mock-interview/jobs`: HTTP 401.
+- Runtime JS contains evidence-questioning metadata handling and preflight visibility controls.
+- Runtime CSS contains canonical PlaceAI palette-backed evidence notice styling.
+- Runtime error/fatal scan: no errors in the verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Full pytest progression reached 100% after the provider-outage fallback deadlock was fixed.
+- Critical Python static analysis: `All checks passed!`.
+- Browser contract evidence includes `tests/test_labs_browser.py: OK`.
+- Release hygiene: `RELEASE CHECK PASSED`.
+- Regression finding: the original practice fallback could loop forever once the small semantic-dedup pool was exhausted during AI-provider failure. The corrected implementation uses bounded continuity prompts, exact duplicate protection and a hard attempt cap; a dedicated regression test now protects termination.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
