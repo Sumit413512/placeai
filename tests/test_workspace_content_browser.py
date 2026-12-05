@@ -54,6 +54,7 @@ def test_saved_roadmap_readability_structure_and_supplementary_notes(browser, wi
     assert page.locator('.roadmap-journey-node strong').first.inner_text() == 'SQL foundations'
     assert page.locator('.roadmap-cover-stat').count() == 3
     assert page.locator('.roadmap-cover-chips span').count() == 3
+    assert page.locator('.roadmap-starting-skill-chips span').count() == 1
     assert page.locator('.roadmap-print-cover').bounding_box()['width'] > 250
     assert page.locator('.roadmap-support-section').count() == 2
     assert page.get_by_role('heading', name='Advanced next steps', exact=True).count() == 0

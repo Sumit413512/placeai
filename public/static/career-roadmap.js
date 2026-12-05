@@ -139,6 +139,43 @@
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ');
   }
 
+  const roadmapEvidenceLabels = {
+    independently_assessed: 'Independently assessed',
+    simulated_workplace: 'Simulated workplace',
+    practice_observed: 'Observed practice',
+    project_contribution: 'Builder contribution'
+  };
+
+  function startingEvidenceHtml(data, esc) {
+    const input = data?.input || {};
+    const snapshot = data?.evidence_snapshot || {};
+    const skills = Array.isArray(input.current_skills) ? input.current_skills.filter(Boolean) : [];
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    const skillList = skills.length
+      ? '<div class="roadmap-starting-skill-chips">' + skills.map(skill => '<span>' + esc(skill) + '</span>').join('') + '</div>'
+      : '<p class="muted-copy">You did not enter current skills for this roadmap.</p>';
+    const evidenceList = items.length
+      ? '<div class="activity-list">' + items.map(item => {
+          const tags = Array.isArray(item.skill_tags) && item.skill_tags.length
+            ? '<small>Related tags: ' + esc(item.skill_tags.join(', ')) + '</small>'
+            : '';
+          return '<div class="activity-item"><span class="activity-icon">EV</span><div><strong>' +
+            esc(item.title || 'PlaceAI evidence') + '</strong><small>' +
+            esc(roadmapEvidenceLabels[item.evidence_class] || item.evidence_class || 'Evidence') +
+            ' · ' + esc(item.limitation || '') + '</small>' + tags + '</div></div>';
+        }).join('') + '</div>'
+      : '<p class="muted-copy">No supportable private PlaceAI evidence is available for this starting point yet.</p>';
+    return '<section class="panel roadmap-starting-evidence" aria-labelledby="roadmap-starting-evidence-title">' +
+      '<div class="panel-head"><div><span class="section-kicker">YOUR STARTING POINT</span><h2 id="roadmap-starting-evidence-title">Your starting evidence</h2>' +
+      '<p>Keep what you told PlaceAI separate from what PlaceAI currently has evidence for.</p></div><span class="status-badge status-approved">PRIVATE</span></div>' +
+      '<div class="two-panel"><div><h3>Skills you entered</h3>' + skillList +
+      '<div class="note-box"><strong>Student input</strong><p>These remain your self-reported starting skills. PlaceAI does not remove them just because platform evidence is unavailable.</p></div></div>' +
+      '<div><h3>PlaceAI evidence snapshot</h3>' + evidenceList + '</div></div>' +
+      '<div class="note-box"><strong>No readiness score is created.</strong><p>' +
+      esc(snapshot.note || 'PlaceAI evidence does not create mastery, employability or hiring-readiness scores. Lack of PlaceAI evidence does not mean you lack a skill.') +
+      '</p></div></section>';
+  }
+
   function roadmapHtml(data, esc, fmtDate) {
     if (!data) return '';
     const roadmap = data.roadmap || {};
@@ -194,6 +231,7 @@
     return cover +
       '<section class="roadmap-detail-report" aria-label="Detailed career roadmap">' +
         '<header class="roadmap-detail-intro"><span class="roadmap-eyebrow">PHASE-BY-PHASE PLAN</span><h2>Follow your plan, one step at a time</h2><p>For each phase, learn the key skills, build something practical and check the milestone before moving on.</p></header>' +
+        startingEvidenceHtml(data, esc) +
         '<div class="roadmap-phase-stack">' + phases.map(phase => phaseHtml(phase, esc)).join('') + '</div>' +
         '<details class="roadmap-research-notes panel"><summary><span><strong>Study rhythm and market insights</strong><small>Optional context behind your plan</small></span><span aria-hidden="true">+</span></summary>' +
           '<div class="roadmap-research-body"><h3>Your recommended learning rhythm</h3>' + learningRhythm +

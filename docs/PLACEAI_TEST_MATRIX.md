@@ -271,3 +271,27 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Cross-feature regression | full CI | isolated PostgreSQL migration gate, Lab browser, Resume browser, static analysis and release hygiene pass |
 
 **Scope note:** this aligns private PlaceAI evidence with selected resume requirements. It does not change ATS/document scoring, verify the entire resume claim, auto-write a resume, prove broad mastery, or create a hiring recommendation.
+
+
+## Career Roadmap Skill Passport evidence-aware starting point
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| Self-reported input preservation | unit/API/browser | `current_skills` survives unchanged in generation, persistence and display |
+| Supportable evidence only | Skill Passport unit | only currently supportable assessment/simulation/practice/Builder records enter the bounded snapshot |
+| Degraded-history exclusion | unit regression | unavailable/mismatched assessment provenance cannot enter supportable roadmap evidence |
+| Evidence-class truthfulness | unit/prompt/UI | assisted practice, simulation and student-recorded Builder contribution retain explicit narrower limitations |
+| No self-report duplication | unit | profile self-report remains student input and is absent from the server-owned evidence snapshot |
+| Safe evidence payload | unit/API | source IDs, digests, raw code/workspace source, evaluator internals and universal scores are absent |
+| Explicit skill mapping | unit | only deterministic supported concept/scenario mappings produce roadmap skill tags |
+| No readiness/mastery inference | prompt contract/UI | evidence cannot create mastery, employability, hiring-readiness or job-readiness claims/scores |
+| Market-evidence independence | generation tests/code review | PlaceAI evidence cannot be cited as market demand; fresh public-market sources remain required |
+| Persistence separation | API/model regression | evidence snapshot is stored separately from student input and from public-market sources |
+| Owner privacy | API/static/preview | snapshot queries are owner-scoped; anonymous `/roadmap/status` is 401 with private/no-store/noindex |
+| UI separation | browser | starting skills, PlaceAI evidence and market sources are visibly distinct |
+| Selector regression | browser 1440/390 | cover priority chips remain exactly three; starting-skill chips use a separate namespace |
+| Frontend mirror | static/runtime | app/public roadmap JS and theme CSS remain mirrored and served with the corrected namespace |
+| Exact preview | runtime | `dpl_D39kZTgy44qii8AhyaZHawYQURF4` health SHA matches `1f72928...`; no warning/error/fatal logs |
+| Cross-feature regression | full CI | PlaceAI CI, Security Audit, Release Integrity and Capacity Guard all pass on the functional head |
+
+**Scope note:** this improves roadmap starting-point evidence. It does not verify every skill claim, change public-market research into private evidence, or create a mastery/employability/hiring score.

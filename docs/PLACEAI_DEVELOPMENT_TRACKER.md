@@ -221,8 +221,55 @@ Verified:
 This is evidence alignment, not resume verification, broad skill mastery or employer validation. See `docs/plans/2026-12-05-resume-passport-evidence-alignment.md` and `docs/reviews/2026-12-05-resume-passport-evidence-alignment-review.md`.
 
 ### CHUNK 8 — Career Roadmap evidence-aware starting point
-**Status:** Audited next phase; implementation not started  
-Goal: keep self-reported `current_skills` visible as student input while adding a separate bounded Skill Passport evidence snapshot to roadmap generation and display. Evidence may help PlaceAI avoid treating unsupported profile claims as proven capability, but it must not silently rewrite the student's input, guarantee market readiness or create a mastery/employability score. Public-market research and source citations remain independent requirements.
+**Status:** Verified preview slice at functional SHA `1f72928bfc2cf29c43a8fad4b15ed148c4f0c59b`; not production-promoted  
+**Draft PR:** #363 — *Add evidence-aware starting point to Career Roadmap*
+
+Verified:
+- self-reported `current_skills` remain unchanged and visibly separate from PlaceAI evidence,
+- the roadmap receives a bounded server-owned Skill Passport snapshot containing only supportable evidence classes and explicit supported skill tags,
+- unavailable/mismatched historical assessment provenance is excluded from supportable roadmap evidence,
+- assisted practice, simulated workplace work and Builder contributions retain their narrower meanings; none is promoted into broad mastery or employment,
+- self-reported profile evidence is not duplicated into the server-owned snapshot,
+- roadmap-safe evidence excludes source IDs, submission/patch digests, raw code/workspace source and hidden evaluator metadata,
+- the roadmap generation prompt explicitly forbids evidence-derived mastery/employability/readiness claims and forbids using PlaceAI evidence as proof of current market demand,
+- market-demand claims continue to require fresh public-market evidence and citations,
+- the saved roadmap stores the evidence snapshot separately from student input and separately from public-market sources,
+- UI/browser coverage shows self-reported starting skills, PlaceAI evidence and market sources as distinct sections,
+- private roadmap routes retain `private, no-store` and `noindex, nofollow`,
+- app/public roadmap assets remain mirrored.
+
+Independent-review corrections made before verification:
+- the first functional head `ae599f011649ca9f2ad94fac9276061fab5e40c8` failed full CI because the new self-reported-skill display reused the existing `.roadmap-cover-chips` selector and changed an established three-chip cover contract to four elements,
+- the UI was corrected by introducing the separate `.roadmap-starting-skill-chips` namespace and adding a browser assertion for the new element instead of weakening the original regression test,
+- CI/security workflow push triggers were corrected from a stale single-feature-branch allowlist to all branches, so future stacked feature heads receive full CI and Security Audit automatically.
+
+Exact functional-head verification:
+- Vercel preview: `dpl_D39kZTgy44qii8AhyaZHawYQURF4` — READY,
+- preview `/health`: HTTP 200 with release SHA exactly `1f72928b...`,
+- anonymous `/roadmap/status`: HTTP 401 with `private, no-store` and `noindex, nofollow`,
+- served roadmap JS/CSS contains the corrected starting-skill namespace,
+- warning/error/fatal runtime log scan: clean,
+- PlaceAI CI: success,
+- PlaceAI Security Audit: success,
+- PlaceAI Release Integrity: success,
+- PlaceAI Assessment Capacity Guard: success,
+- isolated PostgreSQL/Alembic `0036 → 0039` upgrade/downgrade/re-upgrade gate remains green,
+- release hygiene passed.
+
+This slice does not create a mastery score, employability score, hiring-readiness score, public credential or employer validation. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`. See `docs/plans/2026-12-05-career-roadmap-evidence-starting-point.md` and `docs/reviews/2026-12-06-career-roadmap-evidence-starting-point-review.md`.
+
+### CHUNK 9 — Builder Lab problem discovery and validation evidence
+**Status:** Next verified-slice target; implementation starts only from the verified Chunk 8 base  
+Goal: evolve Builder Lab from private projects/tasks into the first persistent founder-workspace stage by recording the target customer/problem context, current alternative, riskiest assumption, explicit success signal and student-recorded real-world validation evidence. The system must preserve an evidence trail, owner isolation and retry safety while avoiding fabricated demand, fabricated customers or automatic claims that an idea is “validated.”
+
+First-slice boundary:
+- append-only discovery revisions rather than a giant prompt form,
+- structured validation records with bounded method/outcome categories,
+- no names/contact details required for participants,
+- deterministic evidence summary and next action,
+- student-recorded evidence is explicitly not independent market proof,
+- no AI-generated customer interviews/data,
+- no public sharing, team collaboration, mentor approval, pilot marketplace or funding claims in this slice.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

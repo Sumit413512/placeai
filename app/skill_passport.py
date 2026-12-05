@@ -503,6 +503,96 @@ def _resume_alignment_records(db: Session, user: User) -> list[dict]:
     return records
 
 
+def roadmap_evidence_snapshot(db: Session, user: User, limit: int = 12) -> dict:
+    """Return a bounded, non-scoring evidence snapshot for Career Roadmap starting-point context."""
+    limit = max(0, min(int(limit), 20))
+    records: list[dict] = []
+
+    def add_record(*, evidence_class: str, title: str, verification: str, limitation: str, tags: set[str]) -> None:
+        if not tags or len(records) >= limit:
+            return
+        records.append({
+            "evidence_class": evidence_class,
+            "title": title,
+            "verification": verification,
+            "limitation": limitation,
+            "skill_tags": sorted(tags),
+        })
+
+    for item in _assessments(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        add_record(
+            evidence_class="independently_assessed",
+            title=item["title"],
+            verification="specific_placeai_assessment",
+            limitation="Specific PlaceAI assessment evidence; not broad skill mastery.",
+            tags=_concept_resume_tags(source.get("concept_id")),
+        )
+
+    for item in _simulations(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        tags: set[str] = set()
+        for concept_id in SCENARIO_CONCEPTS.get(source.get("scenario_id"), set()):
+            tags.update(_concept_resume_tags(concept_id))
+        add_record(
+            evidence_class="simulated_workplace",
+            title=item["title"],
+            verification="placeai_simulation",
+            limitation="Simulated workplace evidence; not employment history or employer validation.",
+            tags=tags,
+        )
+
+    for item in _practice(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        add_record(
+            evidence_class="practice_observed",
+            title=item["title"],
+            verification="server_observed_practice",
+            limitation="Assisted server-observed practice; not an independent assessment or broad mastery.",
+            tags=_concept_resume_tags(source.get("concept_id")),
+        )
+
+    for item in _builder(db, user):
+        source = item.get("source") or {}
+        add_record(
+            evidence_class="project_contribution",
+            title=item["title"],
+            verification="student_recorded_contribution",
+            limitation="Student-recorded Builder contribution; not independent skill verification.",
+            tags=_concept_resume_tags(source.get("concept_id")),
+        )
+
+    counts = {
+        "independently_assessed": 0,
+        "simulated_workplace": 0,
+        "practice_observed": 0,
+        "project_contribution": 0,
+    }
+    skill_tags: set[str] = set()
+    for record in records:
+        counts[record["evidence_class"]] += 1
+        skill_tags.update(record["skill_tags"])
+
+    return {
+        "version": "placeai-roadmap-evidence-1",
+        "supportable_record_count": len(records),
+        "counts": counts,
+        "skill_tags": sorted(skill_tags),
+        "items": records,
+        "note": (
+            "This snapshot is separate from self-reported current skills. Related PlaceAI evidence does not "
+            "create a mastery, employability or hiring-readiness score, and lack of PlaceAI evidence does not "
+            "mean the student lacks a skill."
+        ),
+    }
+
+
 def resume_evidence_alignment(
     db: Session,
     user: User,
