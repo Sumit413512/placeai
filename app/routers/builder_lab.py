@@ -1087,12 +1087,22 @@ def decision_payload_matches(row, body, requirement_ids):
     )
 
 
-def existing_decision_requirement_ids(db, decision_revision_id):
+def existing_decision_requirement_ids(db, decision_revision_id, project_id):
+    links = db.query(BuilderArchitectureDecisionRequirement).filter_by(
+        decision_revision_id=decision_revision_id
+    ).all()
+    requirement_ids = {item.requirement_revision_id for item in links}
+    owned_ids = {
+        item.id
+        for item in db.query(BuilderRequirementRevision).filter(
+            BuilderRequirementRevision.id.in_(requirement_ids or [""]),
+            BuilderRequirementRevision.project_id == project_id,
+        ).all()
+    }
     return [
         item.requirement_revision_id
-        for item in db.query(BuilderArchitectureDecisionRequirement).filter_by(
-            decision_revision_id=decision_revision_id
-        ).all()
+        for item in links
+        if item.requirement_revision_id in owned_ids
     ]
 
 
@@ -1142,7 +1152,7 @@ def add_architecture_decision(
         project_id=project.id, request_id=request_id
     ).first()
     if existing:
-        ids = existing_decision_requirement_ids(db, existing.id)
+        ids = existing_decision_requirement_ids(db, existing.id, project.id)
         if not decision_payload_matches(existing, body, ids):
             raise HTTPException(409, "Request already belongs to a different architecture decision revision.")
         return architecture_decision_data(
@@ -1180,7 +1190,7 @@ def revise_architecture_decision(
         project_id=project.id, request_id=request_id
     ).first()
     if existing:
-        ids = existing_decision_requirement_ids(db, existing.id)
+        ids = existing_decision_requirement_ids(db, existing.id, project.id)
         if existing.decision_key != decision_key or not decision_payload_matches(existing, body, ids):
             raise HTTPException(409, "Request already belongs to a different architecture decision revision.")
         return architecture_decision_data(

@@ -8,6 +8,37 @@ from playwright.sync_api import expect
 from test_browser_smoke import BASE_URL, browser, local_server  # noqa: F401
 
 
+def assert_no_horizontal_overflow(page):
+    result = page.evaluate("""() => {
+      const viewport = innerWidth;
+      const documentWidth = document.documentElement.scrollWidth;
+      const offenders = [...document.querySelectorAll('body *')].map(el => {
+        const rect = el.getBoundingClientRect();
+        return {
+          tag: el.tagName,
+          cls: typeof el.className === 'string' ? el.className : '',
+          marker: [...el.attributes]
+            .filter(a => a.name.startsWith('data-builder') || a.name.startsWith('data-lab'))
+            .map(a => a.name + '=' + a.value).join(' '),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        };
+      }).filter(item =>
+        item.right > viewport + 1 ||
+        item.left < -1 ||
+        item.scrollWidth > item.clientWidth + 1
+      ).sort((a,b) =>
+        Math.max(b.right-viewport,b.scrollWidth-b.clientWidth) -
+        Math.max(a.right-viewport,a.scrollWidth-a.clientWidth)
+      ).slice(0, 12);
+      return {viewport, documentWidth, offenders};
+    }""")
+    assert result["documentWidth"] <= result["viewport"] + 1, result
+
+
 @pytest.fixture(scope="module", autouse=True)
 def enable_local_labs():
     with pytest.MonkeyPatch.context() as patch:
@@ -114,7 +145,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator('[data-lab-action="verify-exit"]').click()
     expect(page.locator("[data-lab-assessment]")).to_be_hidden()
@@ -124,7 +155,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator("[data-lab-lesson]").select_option("python.functions.v1")
     expect(page.locator("[data-lab-title]")).to_have_text("Functions and parameters")
@@ -169,7 +200,7 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator(".vc-complete")).to_contain_text("not employment history")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
 
     # Completed evidence remains viewable after refresh through /virtual-company/latest.
     page.set_viewport_size({"width":1440,"height":1000})
@@ -309,7 +340,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     task=page.locator("[data-builder-task]")
     task.locator('[name="title"]').fill("Calculate total")
@@ -343,10 +374,10 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator('[data-passport-class="project_contribution"] .passport-provenance')).to_contain_text("Task created")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
 
     page.set_viewport_size({"width":390,"height":844})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert_no_horizontal_overflow(page)
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})

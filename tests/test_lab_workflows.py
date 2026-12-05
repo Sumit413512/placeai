@@ -793,8 +793,11 @@ def test_builder_requirements_architecture_and_task_traceability(lab):
     assert first_decision["id"] in {
         item["id"] for item in after_requirement_revision["architecture_decisions"]["history"]
     }
-    # Retry of the already-created decision remains stable even though its requirement is historical now.
-    assert c.post(path + "/architecture-decisions", headers=h, json=decision_payload).json() == first_decision
+    # Retry remains stable even when its requirement is historical and even if corrupt
+    # cross-project association rows exist in storage; foreign links are ignored.
+    replay = c.post(path + "/architecture-decisions", headers=h, json=decision_payload)
+    assert replay.status_code == 201, replay.text
+    assert replay.json() == first_decision
 
     new_brief = c.post(
         path + "/mvp-briefs",
