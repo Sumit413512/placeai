@@ -152,7 +152,7 @@
     const skills = Array.isArray(input.current_skills) ? input.current_skills.filter(Boolean) : [];
     const items = Array.isArray(snapshot.items) ? snapshot.items : [];
     const skillList = skills.length
-      ? '<div class="roadmap-cover-chips">' + skills.map(skill => '<span>' + esc(skill) + '</span>').join('') + '</div>'
+      ? '<div class="roadmap-starting-skill-chips">' + skills.map(skill => '<span>' + esc(skill) + '</span>').join('') + '</div>'
       : '<p class="muted-copy">You did not enter current skills for this roadmap.</p>';
     const evidenceList = items.length
       ? '<div class="activity-list">' + items.map(item => {
