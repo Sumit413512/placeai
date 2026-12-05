@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from app.lab_models import (
     BuilderDiscoveryRevision,
+    BuilderMvpBriefRevision,
     BuilderProject,
     BuilderTask,
     BuilderValidationRecord,
@@ -54,6 +55,7 @@ def storage_ready(db):
             BuilderTask,
             BuilderDiscoveryRevision,
             BuilderValidationRecord,
+            BuilderMvpBriefRevision,
         ):
             db.execute(select(model).limit(0))
         return True

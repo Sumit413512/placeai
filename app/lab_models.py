@@ -121,3 +121,32 @@ class BuilderValidationRecord(Base):
     finding = Column(Text, nullable=False)
     outcome = Column(String(20), nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderMvpBriefRevision(Base):
+    __tablename__ = "builder_lab_mvp_brief_revisions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_mvp_brief_request"),
+        Index(
+            "ix_builder_mvp_brief_project_discovery",
+            "project_id",
+            "discovery_revision_id",
+            "created_at",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    discovery_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_discovery_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    request_id = Column(String(36), nullable=False)
+    user_outcome = Column(Text, nullable=False)
+    value_proposition = Column(Text, nullable=False)
+    must_have_json = Column(Text, nullable=False)
+    non_goals_json = Column(Text, nullable=False)
+    success_measure = Column(Text, nullable=False)
+    constraints_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)

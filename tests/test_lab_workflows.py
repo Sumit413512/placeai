@@ -353,6 +353,131 @@ def test_builder_discovery_validation_is_private_versioned_idempotent_and_truthf
     assert replay.json()["discovery_revision_id"] == second_saved.json()["id"]
 
 
+
+def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discovery_change(lab):
+    c, h = lab.client, lab.owner
+    project = c.post(
+        "/builder-lab/projects",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Campus coordination",
+            "problem": "Students lose context while coordinating multi-person campus activities.",
+        },
+    ).json()
+    path = f"/builder-lab/projects/{project['id']}"
+    brief = {
+        "request_id": str(uuid4()),
+        "user_outcome": "A student can coordinate one shared activity without switching tools.",
+        "value_proposition": "Keep the minimum shared plan and status in one private workspace.",
+        "must_haves": ["Create a shared plan", "Track one shared total"],
+        "non_goals": ["Payments", "Public social feed"],
+        "success_measure": "One student completes the shared plan without returning to group chat.",
+        "constraints": ["No participant contact details", "Mobile-first layout"],
+    }
+    assert c.post(path + "/mvp-briefs", headers=h, json=brief).status_code == 409
+
+    first_discovery = {
+        "request_id": str(uuid4()),
+        "customer_segment": "Students organizing campus activities",
+        "current_alternative": "Group chat plus spreadsheet",
+        "riskiest_assumption": "Students will switch when coordination becomes repetitive",
+        "success_signal": "One shared plan is completed without returning to group chat",
+    }
+    first_saved = c.post(path + "/discovery", headers=h, json=first_discovery)
+    assert first_saved.status_code == 201
+    pending = c.get(path, headers=h).json()["mvp_brief"]
+    assert pending["state"] == "validation_required"
+    assert pending["can_create"] is False
+    assert c.post(path + "/mvp-briefs", headers=h, json=brief).status_code == 409
+    first_validation = {
+        "request_id": str(uuid4()),
+        "method": "interview",
+        "participant_type": "student",
+        "observed_on": date.today().isoformat(),
+        "finding": "The student wanted a shared plan but would not expose participant contact details.",
+        "outcome": "mixed",
+    }
+    assert c.post(path + "/validation-records", headers=h, json=first_validation).status_code == 201
+    ready = c.get(path, headers=h).json()["mvp_brief"]
+    assert ready["state"] == "brief_needed"
+    assert ready["can_create"] is True
+
+    saved = c.post(path + "/mvp-briefs", headers=h, json=brief)
+    assert saved.status_code == 201, saved.text
+    first_brief = saved.json()
+    assert first_brief["discovery_revision_id"] == first_saved.json()["id"]
+    assert first_brief["source_assumption"] == first_discovery["riskiest_assumption"]
+    assert c.post(path + "/mvp-briefs", headers=h, json=brief).json() == first_brief
+    assert c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={**brief, "user_outcome": "Different outcome"},
+    ).status_code == 409
+    assert c.post(path + "/mvp-briefs", headers=lab.other, json=brief).status_code == 404
+    assert c.post(path + "/mvp-briefs", headers=lab.recruiter, json=brief).status_code == 403
+    assert c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={**brief, "request_id": str(uuid4()), "must_haves": [f"Feature {i}" for i in range(8)]},
+    ).status_code == 422
+    assert c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={**brief, "request_id": str(uuid4()), "must_haves": ["Duplicate", "duplicate"]},
+    ).status_code == 422
+
+    detail = c.get(path, headers=h).json()
+    assert detail["mvp_brief"]["state"] == "brief_current"
+    assert detail["mvp_brief"]["revision_count"] == 1
+    assert detail["mvp_brief"]["current"]["id"] == first_brief["id"]
+    assert "does not infer product-market fit" in detail["mvp_brief"]["basis"].lower()
+
+    second_discovery = {
+        **first_discovery,
+        "request_id": str(uuid4()),
+        "riskiest_assumption": "Students will invite a peer before creating a second plan",
+        "success_signal": "One peer joins the first plan before a second plan is created",
+    }
+    second_saved = c.post(path + "/discovery", headers=h, json=second_discovery)
+    assert second_saved.status_code == 201
+
+    stale = c.get(path, headers=h).json()["mvp_brief"]
+    assert stale["state"] == "brief_stale_after_discovery_change"
+    assert stale["current"] is None
+    assert stale["latest"]["id"] == first_brief["id"]
+    assert stale["latest"]["source_assumption"] == first_discovery["riskiest_assumption"]
+
+    replay = c.post(path + "/mvp-briefs", headers=h, json=brief)
+    assert replay.status_code == 201
+    assert replay.json()["discovery_revision_id"] == first_saved.json()["id"]
+
+    second_brief = {
+        **brief,
+        "request_id": str(uuid4()),
+        "user_outcome": "A student invites one peer into the first shared activity plan.",
+        "success_measure": "A peer joins and changes one plan item before a second plan is created.",
+    }
+    assert c.post(path + "/mvp-briefs", headers=h, json=second_brief).status_code == 409
+    second_validation = {
+        "request_id": str(uuid4()),
+        "method": "observation",
+        "participant_type": "student",
+        "observed_on": date.today().isoformat(),
+        "finding": "A student invited a peer after the shared-plan purpose was made explicit.",
+        "outcome": "supports",
+    }
+    assert c.post(path + "/validation-records", headers=h, json=second_validation).status_code == 201
+    refreshed = c.post(path + "/mvp-briefs", headers=h, json=second_brief)
+    assert refreshed.status_code == 201
+    assert refreshed.json()["discovery_revision_id"] == second_saved.json()["id"]
+    current = c.get(path, headers=h).json()["mvp_brief"]
+    assert current["state"] == "brief_current"
+    assert current["revision_count"] == 2
+    assert current["current"]["source_assumption"] == second_discovery["riskiest_assumption"]
+    assert len(current["history"]) == 2
+
+
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
     settings = SimpleNamespace(is_production=True, database_url="postgresql+psycopg://unused")
     monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
@@ -377,6 +502,8 @@ def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-evidence-slice-20261204")
     assert coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-discovery-validation-20261206")
+    assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-mvp-product-brief-20261206")
     assert coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-unreviewed")
     assert not coding_lab.enabled()

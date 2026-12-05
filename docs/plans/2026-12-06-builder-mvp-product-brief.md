@@ -50,6 +50,7 @@ No startup score, validation percentage or readiness score.
 
 Allowed server-derived state:
 - `discovery_required`
+- `validation_required`
 - `brief_needed`
 - `brief_current`
 - `brief_stale_after_discovery_change`
@@ -60,11 +61,12 @@ The state must derive from stored revision relationships only.
 Within the existing Builder project detail:
 1. Discovery and validation remain the source assumption/evidence stage.
 2. Add a compact MVP brief stage below the current discovery/validation summary.
-3. Show which assumption revision the brief is based on.
-4. Show current vs stale status.
-5. Use compact fields/cards rather than one giant prompt.
-6. Preserve PlaceAI white/sky-blue design tokens.
-7. Keep widths 768/390/320 overflow-safe.
+3. Keep the brief form unavailable until the current assumption has validation evidence.
+4. Show which assumption revision the brief is based on.
+5. Show current vs stale status.
+6. Use compact fields/cards rather than one giant prompt.
+7. Preserve PlaceAI white/sky-blue design tokens.
+8. Keep widths 768/390/320 overflow-safe.
 
 Fields:
 - Intended user outcome
@@ -89,6 +91,7 @@ The brief is student-authored planning evidence.
 ## API acceptance
 - student-only and owner-only,
 - creation blocked when discovery is absent,
+- creation also blocked until the current discovery revision has at least one validation-evidence record,
 - request retry is idempotent,
 - same request ID + different payload is 409,
 - revision is linked server-side to the active discovery revision,

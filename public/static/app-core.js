@@ -1514,13 +1514,17 @@
       detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div>'+
         '<div class="builder-foundation-grid"><section class="builder-stage-panel"><h4>Problem discovery</h4><p data-builder-discovery-current></p><form data-builder-discovery><label>Target customer segment <input name="customer_segment" minlength="3" maxlength="240" required></label><label>Current alternative or workaround <textarea name="current_alternative" minlength="3" maxlength="1200" rows="2" required></textarea></label><label>Riskiest assumption <textarea name="riskiest_assumption" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Observable success signal <textarea name="success_signal" minlength="5" maxlength="1200" rows="2" required></textarea></label><button class="button button-primary">Save discovery revision</button></form></section>'+
         '<section class="builder-stage-panel"><h4>Validation evidence</h4><p data-builder-validation-state class="lab-evidence"></p><p class="builder-evidence-note">Record only evidence you actually gathered. Use participant type, not a person&rsquo;s name or contact details.</p><form data-builder-validation><label>Method <select name="method" required><option value="interview">Interview</option><option value="observation">Observation</option><option value="survey">Survey response</option><option value="usability_test">Usability test</option></select></label><label>Participant type <select name="participant_type" required><option value="student">Student</option><option value="faculty">Faculty</option><option value="professional">Professional</option><option value="business_owner">Business owner</option><option value="other">Other</option></select></label><label>Date observed <input name="observed_on" type="date" required></label><label>What did you observe? <textarea name="finding" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Effect on the assumption <select name="outcome" required><option value="supports">Supports it</option><option value="mixed">Mixed signal</option><option value="challenges">Challenges it</option></select></label><button class="button button-primary">Add validation evidence</button></form><div data-builder-validation-list class="builder-validation-records"></div></section></div>'+
+        '<section class="builder-mvp-panel"><div class="builder-mvp-head"><div><h4>MVP product brief</h4><p>Turn the current assumption into the smallest testable build plan.</p></div><span data-builder-mvp-badge class="builder-mvp-badge"></span></div><p data-builder-mvp-state class="lab-evidence" role="status" aria-live="polite"></p><p class="builder-evidence-note">This is student-authored planning evidence, not proof of market demand, product-market fit, mentor approval or investor approval.</p>'+
+        '<form data-builder-mvp><label>Intended user outcome <textarea name="user_outcome" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Value proposition <textarea name="value_proposition" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Must-have MVP scope <textarea name="must_haves" rows="4" required placeholder="One item per line · 1–7 items"></textarea></label><label>Explicit non-goals <textarea name="non_goals" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><label>Observable success measure <textarea name="success_measure" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Build constraints <textarea name="constraints" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><button class="button button-primary">Save MVP brief revision</button></form>'+
+        '<div data-builder-mvp-history class="builder-mvp-history"></div></section>'+
         '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
       const evidence=project.evidence;
       q('[data-project-evidence]').textContent='Project evidence snapshot: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. Task activity and student-recorded validation are not employment experience or broad mastery.';
       const discovery=project.discovery||{}, discoveryCurrent=discovery.current||null;
       const validation=project.validation||{}, validationSummary=validation.summary||{record_count:0,message:'No validation state available.',next_action:''};
-      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      const mvp=project.mvp_brief||{state:'discovery_required',revision_count:0,can_create:false,current:null,latest:null,history:[],message:'Record discovery first.',next_action:''};
+      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['MVP brief current',mvp.state==='brief_current'],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
       q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
 
       const discoveryCurrentEl=q('[data-builder-discovery-current]');
@@ -1571,6 +1575,59 @@
           observed_on:validationForm.elements.observed_on.value,
           finding:validationForm.elements.finding.value,
           outcome:validationForm.elements.outcome.value
+        })});
+        await open(id);
+      });};
+
+      const mvpState=q('[data-builder-mvp-state]');
+      const mvpBadge=q('[data-builder-mvp-badge]');
+      const mvpForm=q('[data-builder-mvp]');
+      const mvpHistory=q('[data-builder-mvp-history]');
+      const mvpStateLabels={
+        discovery_required:'Discovery required',
+        validation_required:'Validation required',
+        brief_needed:'Brief needed',
+        brief_current:'Current',
+        brief_stale_after_discovery_change:'Review needed'
+      };
+      mvpBadge.textContent=mvpStateLabels[mvp.state]||'Planning';
+      mvpBadge.dataset.state=mvp.state;
+      mvpState.textContent=mvp.message+' Next: '+mvp.next_action;
+      mvpForm.hidden=!mvp.can_create;
+      const editableBrief=mvp.current||mvp.latest;
+      if(editableBrief){
+        mvpForm.elements.user_outcome.value=editableBrief.user_outcome||'';
+        mvpForm.elements.value_proposition.value=editableBrief.value_proposition||'';
+        mvpForm.elements.must_haves.value=(editableBrief.must_haves||[]).join('\n');
+        mvpForm.elements.non_goals.value=(editableBrief.non_goals||[]).join('\n');
+        mvpForm.elements.success_measure.value=editableBrief.success_measure||'';
+        mvpForm.elements.constraints.value=(editableBrief.constraints||[]).join('\n');
+      }
+      const briefHistory=Array.isArray(mvp.history)?mvp.history:[];
+      if(briefHistory.length){
+        const heading=document.createElement('h5');heading.textContent='Brief history';mvpHistory.append(heading);
+        for(const brief of briefHistory){
+          const item=document.createElement('article');item.className='builder-mvp-history-item';
+          const source=document.createElement('strong');source.textContent='Based on assumption: '+(brief.source_assumption||'Historical assumption unavailable');
+          const outcome=document.createElement('p');outcome.textContent='User outcome: '+brief.user_outcome;
+          const scope=document.createElement('small');scope.textContent='Must-haves: '+(brief.must_haves||[]).join(' · ');
+          item.append(source,outcome,scope);mvpHistory.append(item);
+        }
+      }else{
+        mvpHistory.textContent='No MVP brief revisions yet.';
+      }
+      const splitBriefLines=value=>String(value||'').split('\n').map(item=>item.trim()).filter(Boolean);
+      let mvpRequestId=crypto.randomUUID();
+      mvpForm.oninput=()=>{mvpRequestId=crypto.randomUUID();};
+      mvpForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        await api('/builder-lab/projects/'+encodeURIComponent(id)+'/mvp-briefs',{method:'POST',body:JSON.stringify({
+          request_id:mvpRequestId,
+          user_outcome:mvpForm.elements.user_outcome.value,
+          value_proposition:mvpForm.elements.value_proposition.value,
+          must_haves:splitBriefLines(mvpForm.elements.must_haves.value),
+          non_goals:splitBriefLines(mvpForm.elements.non_goals.value),
+          success_measure:mvpForm.elements.success_measure.value,
+          constraints:splitBriefLines(mvpForm.elements.constraints.value)
         })});
         await open(id);
       });};
