@@ -427,6 +427,16 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
         json={**brief, "request_id": str(uuid4()), "must_haves": ["Duplicate", "duplicate"]},
     ).status_code == 422
 
+    assert c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={
+            **brief,
+            "request_id": str(uuid4()),
+            "discovery_revision_id": "client-controlled-provenance",
+        },
+    ).status_code == 422
+
     detail = c.get(path, headers=h).json()
     assert detail["mvp_brief"]["state"] == "brief_current"
     assert detail["mvp_brief"]["revision_count"] == 1
@@ -497,6 +507,11 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
     assert current["revision_count"] == 3
     assert current["current"]["source_assumption"] == second_discovery["riskiest_assumption"]
     assert len(current["history"]) == 2
+    assert current["current"]["id"] not in {item["id"] for item in current["history"]}
+    assert {item["id"] for item in current["history"]} == {
+        first_brief["id"],
+        reviewed_saved.json()["id"],
+    }
 
 
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
