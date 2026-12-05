@@ -249,6 +249,7 @@ async def security_headers(request: Request, call_next):
         "/virtual-company",
         "/skill-passport",
         "/students/resume",
+        "/roadmap",
     )):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
