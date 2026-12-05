@@ -1,4 +1,4 @@
-"""Verify current private Lab, Builder and Virtual Company Alembic revisions on isolated PostgreSQL."""
+"""Verify current private Lab, Builder planning and Virtual Company Alembic revisions."""
 from __future__ import annotations
 
 import os
@@ -11,7 +11,11 @@ URL = os.environ["MIGRATION_TEST_DATABASE_URL"]
 STATE = sys.argv[1] if len(sys.argv) > 1 else "head"
 
 
-def assert_runtime_security(conn, table: str) -> None:
+def assert_runtime_security(
+    conn,
+    table: str,
+    allowed_privileges=("SELECT", "INSERT", "UPDATE", "DELETE"),
+) -> None:
     enabled = conn.execute(
         text("SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass(:table)"),
         {"table": f"public.{table}"},
@@ -28,26 +32,36 @@ def assert_runtime_security(conn, table: str) -> None:
     ).scalar()
     assert policy == 1, table
 
+    allowed_set = set(allowed_privileges)
     for role in ("placeai_render_runtime", "service_role"):
         for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
             allowed = conn.execute(
                 text("SELECT has_table_privilege(:role, :table, :privilege)"),
                 {"role": role, "table": f"public.{table}", "privilege": privilege},
             ).scalar_one()
-            assert allowed is True, (table, role, privilege)
+            assert allowed is (privilege in allowed_set), (table, role, privilege, allowed)
 
     for role in ("anon", "authenticated"):
-        allowed = conn.execute(
-            text("SELECT has_table_privilege(:role, :table, 'SELECT')"),
-            {"role": role, "table": f"public.{table}"},
-        ).scalar_one()
-        assert allowed is False, (table, role)
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            allowed = conn.execute(
+                text("SELECT has_table_privilege(:role, :table, :privilege)"),
+                {"role": role, "table": f"public.{table}", "privilege": privilege},
+            ).scalar_one()
+            assert allowed is False, (table, role, privilege)
 
 
 engine = create_engine(URL, future=True)
 with engine.connect() as conn:
     version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     inspector = inspect(conn)
+
+    if STATE == "brief_downgraded":
+        assert version == "20261206_0040", version
+        assert inspector.has_table("builder_lab_discovery_revisions")
+        assert inspector.has_table("builder_lab_validation_records")
+        assert not inspector.has_table("builder_lab_mvp_brief_revisions")
+        print("PlaceAI migration verification: MVP brief downgrade to 0040 OK")
+        raise SystemExit(0)
 
     if STATE == "builder_downgraded":
         assert version == "20261205_0039", version
@@ -67,7 +81,7 @@ with engine.connect() as conn:
         raise SystemExit(0)
 
     assert STATE == "head", STATE
-    assert version == "20261206_0040", version
+    assert version == "20261206_0041", version
 
     # Existing independent-assessment boundary remains intact.
     assert inspector.has_table("coding_lab_assessment_attempts")
@@ -215,4 +229,38 @@ with engine.connect() as conn:
     ), validation_fks
     assert_runtime_security(conn, "builder_lab_validation_records")
 
-print("PlaceAI migration verification: head 0040 OK")
+    assert inspector.has_table("builder_lab_mvp_brief_revisions")
+    brief_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_mvp_brief_revisions")
+    }
+    assert {
+        "id", "project_id", "discovery_revision_id", "request_id", "user_outcome",
+        "value_proposition", "must_have_json", "non_goals_json", "success_measure",
+        "constraints_json", "created_at",
+    } <= brief_columns
+    brief_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_mvp_brief_revisions")
+    }
+    assert "uq_builder_mvp_brief_request" in brief_uniques
+    brief_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_mvp_brief_revisions")
+    }
+    assert "ix_builder_mvp_brief_project_discovery" in brief_indexes
+    brief_fks = inspector.get_foreign_keys("builder_lab_mvp_brief_revisions")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in brief_fks
+    ), brief_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_discovery_revisions"
+        and item.get("constrained_columns") == ["discovery_revision_id"]
+        for item in brief_fks
+    ), brief_fks
+    assert_runtime_security(
+        conn,
+        "builder_lab_mvp_brief_revisions",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+print("PlaceAI migration verification: head 0041 OK")

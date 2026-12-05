@@ -75,7 +75,7 @@ Current status: **partial foundation**. One stateful, versioned software-enginee
 ### Builder Product Evidence Engine — target
 Persistent discovery assumptions, real-world validation records, product requirements, architecture decisions, tasks, source/test/deployment evidence, feedback and launch history.
 
-Current status: **partial founder-workspace foundation**. Private projects/tasks plus append-only discovery revisions and revision-linked student-recorded validation evidence are preview-verified. Evidence gathered for an old assumption cannot silently become evidence for a newer assumption. MVP/product brief, requirements traceability, architecture/data/API decisions, repository workflows, deployment records, mentor/pilot verification, collaboration and launch/growth remain incomplete.
+Current status: **partial founder-workspace foundation**. Private projects/tasks plus append-only discovery revisions and revision-linked student-recorded validation evidence are preview-verified. Draft PR #367 additionally implements a validation-gated, revision-linked MVP product brief with new-evidence review and stale-assumption semantics; its functional head is GitHub-verified, but exact Vercel preview verification is blocked by the daily deployment quota. Requirements traceability, architecture/data/API decisions, repository workflows, deployment records, mentor/pilot verification, collaboration and launch/growth remain incomplete.
 
 ### Secure Execution Engine — target
 Isolated execution jobs with language runtimes, input/output, traces, tests, resource limits, timeouts, persistent workspace and cleanup.

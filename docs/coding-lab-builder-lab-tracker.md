@@ -58,3 +58,45 @@ The earlier statement that Builder had no market-validation workflow is supersed
 
 ### Next Builder slice
 MVP/product brief revisions linked to the exact discovery revision. This begins the planning stage but still excludes team/repository/pilot/mentor/launch functionality.
+
+
+## MVP product brief slice — 2026-12-06
+Draft PR #367 adds the first persistent product-planning stage after discovery/validation.
+
+GitHub-verified functional head: `bc6333d2a730332b9ecde8b47e8182036e805705`.
+
+Implemented:
+- validation-gated, append-only MVP brief revisions,
+- server-owned discovery provenance,
+- new-evidence review-needed state,
+- stale-on-discovery-change state,
+- current brief separated from historical revisions,
+- bounded must-haves/non-goals/constraints and deterministic non-scoring state,
+- append-only PostgreSQL runtime privileges via migration `0041`,
+- production fail-closed storage readiness,
+- browser journey and 768/390/320 responsive coverage,
+- cache/mirror key `20261206-builder-mvp-brief2`.
+
+Review corrections:
+- current was removed from the `history` API collection,
+- history filtering now happens before the 10-item cap,
+- current/latest summary was separated from older history in the UI,
+- client-controlled discovery provenance is explicitly rejected,
+- branch contains the final recorded Chunk 9 base.
+
+GitHub verification:
+- CI/full browser regression: success,
+- migration through 0041 with staged rollback/re-upgrade: success,
+- Security Audit: success,
+- Release Integrity: success,
+- Capacity Guard: success,
+- release hygiene: success.
+
+Runtime verification remains incomplete:
+- prior PR #367 preview `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at `3c5e075...` verified the earlier MVP runtime baseline,
+- no Vercel deployment exists for the final `bc6333d...` head because the daily deployment/API quota is exhausted,
+- keep PR #367 draft; do not call the slice preview-verified or production-ready.
+
+Next slice is prepared only as an unattached plan: versioned product requirements and requirement→task traceability tied to the exact current MVP brief. Do not attach/start it until Chunk 10 receives exact-head preview verification.
+
+Production remains unchanged.
