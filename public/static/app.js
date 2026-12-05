@@ -40,7 +40,7 @@
     '/static/ai-readiness.js',
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261202-account-routing',
-    '/static/career-roadmap.js?v=20261123-student-guidance1',
+    '/static/career-roadmap.js?v=20261205-evidence-start1',
     '/static/app-core.js?v=20261205-resume-passport1'
   ];
 
