@@ -1,9 +1,11 @@
 import io
 import json
 import pytest
+from uuid import uuid4
 from reportlab.pdfgen.canvas import Canvas
 from app import resume_evidence
-from app.models import Organization, StudentProfile, User, UserRole, Resume, StudentDocument
+from app.lab_models import CodingAssessmentAttempt
+from app.models import Organization, StudentProfile, User, UserRole, Resume, StudentDocument, utcnow
 from app.routers import students, enterprise
 from app.storage import save_file
 from test_learning_hub import hub  # noqa: F401
@@ -266,3 +268,65 @@ def test_ats_scoring_does_not_credit_links_or_unrelated_actions(evidence):
                      'Portfolio https://example.org/work/SQL', 'Built a JavaScript service.'])
     result = resume_evidence.analyze(raw, profile)
     assert [item['status'] for item in result['requirements']] == ['not_found','partial','not_found']
+
+
+def test_resume_passport_evidence_is_private_and_never_inflates_document_score(evidence):
+    api = evidence.client
+    target = {
+        'role': 'Backend developer',
+        'requirements': [{'label': 'Python', 'priority': 'required'}],
+    }
+    raw = pdf_bytes([
+        'Education: Bachelor of Engineering',
+        'Projects',
+        'Built Python pipelines for 100 records',
+        'Skills: Python, SQL',
+    ])
+    assert api.post('/students/resume', files={'file': ('resume.pdf', raw, 'application/pdf')}).status_code == 201
+    baseline = api.post('/students/resume/evidence', json=target)
+    assert baseline.status_code == 200, baseline.text
+    baseline_score = baseline.json()['role_score']
+    assert baseline_score == 100
+    draft_before = api.get('/students/resume/draft').json()['text']
+
+    evidence.db.add(CodingAssessmentAttempt(
+        user_id=evidence.owner.id,
+        request_id=str(uuid4()),
+        concept_id='python.variables.v1',
+        assessment_id='python.variables.verify.v1',
+        assessment_version='1',
+        evaluator_version='variables-product-v1',
+        variant_id='cart-total',
+        state='submitted',
+        passed=True,
+        submission_digest='7' * 64,
+        submitted_at=utcnow(),
+    ))
+    evidence.db.commit()
+
+    payload = api.get('/students/resume/evidence?include_preparation=false')
+    assert payload.status_code == 200, payload.text
+    data = payload.json()
+    assert data['alignment']['score'] == baseline_score
+    assert data['passport_evidence_notice'].startswith('Private PlaceAI evidence does not change')
+    assert len(data['passport_evidence']) == 1
+    item = data['passport_evidence'][0]
+    assert item['evidence_class'] == 'independently_assessed'
+    assert item['title'] == 'Variables and expressions'
+    assert item['ats_score_effect'] == 'none_until_documented_in_resume_pdf'
+    assert 'work-experience' in item['documentation_guidance']
+    serialized = json.dumps(data['passport_evidence']).lower()
+    assert 'submission_digest' not in serialized
+    assert 'source_id' not in serialized
+
+    rerun = api.post('/students/resume/evidence', json=target)
+    assert rerun.status_code == 200, rerun.text
+    assert rerun.json()['role_score'] == baseline_score
+    draft_after = api.get('/students/resume/draft').json()['text']
+    assert draft_after == draft_before
+    assert 'Variables and expressions' not in draft_after
+
+    evidence.actor[0] = evidence.other
+    other_payload = api.get('/students/resume/evidence?include_preparation=false')
+    assert other_payload.status_code == 200
+    assert other_payload.json()['passport_evidence'] == []
