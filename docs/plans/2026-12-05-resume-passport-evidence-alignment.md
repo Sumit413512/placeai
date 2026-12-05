@@ -1,7 +1,7 @@
 # PlaceAI Resume/ATS — Skill Passport evidence alignment slice
 
 **Designed:** 2026-12-05  
-**Status:** implementation starting  
+**Status:** implemented and preview-verified at functional SHA `119a8053de820d0b249cedfd9005d1422acfe2d3`; not production-promoted  
 **Parent baseline:** verified Mock Interview evidence integration documentation head `37ce62a335143de998cfbad78de95e819e45d705`
 
 ## Purpose
@@ -85,3 +85,24 @@ No extra score, progress percent or employability badge.
 ## Definition of success
 
 Students can distinguish “my resume mentions this” from “PlaceAI also has related evidence for this” without either system pretending that evidence changes the ATS score or proves broad mastery.
+
+
+## Verification result — 2026-12-05
+
+This slice meets its definition of success at functional SHA `119a8053de820d0b249cedfd9005d1422acfe2d3`.
+
+Verified:
+- ATS/document score is unchanged by Passport evidence,
+- revised-PDF score is unchanged by Passport evidence,
+- exact deterministic evidence tags only,
+- unsupported skills remain unsupported,
+- self-reported/practice/degraded evidence does not become strong alignment,
+- owner isolation and non-sensitive response contract,
+- categorical UI with no extra score,
+- existing resume quote and PDF workflows preserved,
+- private/no-store/noindex Resume response policy,
+- protected bootstrap and mirrored workspace runtime preserved,
+- exact preview/runtime verification,
+- all four GitHub gates green through verification mirror PR #361.
+
+Production remains unchanged. Public credentials, employer validation, claim auto-writing and broader skill mappings belong to later slices.
