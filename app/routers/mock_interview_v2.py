@@ -798,17 +798,8 @@ def _fallback_questions(
             (f"Why are you interested in the {job.title} opportunity, based only on the responsibilities and skills you know about it?", "hr"),
         ])
         chosen: list[dict[str, Any]] = []
-        suffix = 1
-        while len(chosen) < count:
-            if pool:
-                question, category = pool[(suffix - 1) % len(pool)]
-            else:
-                skill = skills[(suffix - 1) % len(skills)]
-                question = f"Practice scenario {suffix}: for a {job.title} task involving {skill}, explain your approach, risk and validation."
-                category = "technical"
-            suffix += 1
-            if _too_similar(question, [*existing, *(x["question"] for x in chosen)]):
-                continue
+
+        def add_question(question: str, category: str) -> None:
             chosen.append({
                 "question": question[:2000],
                 "section": category if category != "hr" else "behavioral",
@@ -818,7 +809,61 @@ def _fallback_questions(
                 "options": [],
                 "correct_answer": "",
             })
-        return chosen[:count]
+
+        # First preserve the stronger semantic de-duplication contract.
+        for question, category in pool:
+            if len(chosen) >= count:
+                break
+            if _too_similar(question, [*existing, *(x["question"] for x in chosen)]):
+                continue
+            add_question(question, category)
+
+        # A provider outage must never deadlock practice generation after the small
+        # reviewed pool has been exhausted or prior sessions cover the same prompts.
+        # These continuity prompts are bounded, role-grounded and use exact duplicate
+        # protection rather than an unbounded semantic-similarity retry loop.
+        continuity = [
+            ("What input or boundary case would you test first for a {role} task using {skill}, and why?", "technical"),
+            ("Which log, metric or observable signal would you inspect first when a {skill} change behaves unexpectedly in a {role} task?", "technical"),
+            ("How would you separate a symptom from the root cause before changing code that uses {skill}?", "technical"),
+            ("Describe a safe rollback plan for a {role} change involving {skill}. What would trigger the rollback?", "situational"),
+            ("How would you verify data integrity before and after a change involving {skill}?", "technical"),
+            ("What security or access-control risk would you review in a {role} task involving {skill}?", "technical"),
+            ("How would you investigate a performance regression in a component that uses {skill}?", "technical"),
+            ("A reviewer disagrees with your {skill} implementation. How would you compare the alternatives and decide what to change?", "behavioral"),
+            ("What would you automate in the test or release process for a recurring {skill} task, and what would remain manual?", "technical"),
+            ("How would you explain a {skill} trade-off to a teammate who needs the business impact rather than implementation detail?", "communication"),
+            ("You receive incomplete requirements for a {skill} task. Which questions would you ask before implementation?", "situational"),
+            ("What failure mode would you deliberately reproduce before claiming a {skill} fix is complete?", "technical"),
+            ("How would you review another engineer's {skill} change for correctness and regression risk?", "technical"),
+            ("What evidence would convince you that a {skill} change is ready for release in this {role} role?", "technical"),
+            ("After shipping a {skill} change, what would you monitor and how would you respond to an unexpected signal?", "situational"),
+        ]
+        used_norms = {
+            _question_norm(text)
+            for text in [*existing, *(item["question"] for item in chosen)]
+            if _question_norm(text)
+        }
+        sequence = 0
+        max_attempts = max(60, count * 8)
+        while len(chosen) < count and sequence < max_attempts:
+            template, category = continuity[sequence % len(continuity)]
+            skill = skills[sequence % len(skills)]
+            checkpoint = len(previous) + sequence + 1
+            question = (
+                f"Practice checkpoint {checkpoint}: "
+                + template.format(role=job.title, skill=skill)
+            )
+            sequence += 1
+            normalized = _question_norm(question)
+            if not normalized or normalized in used_norms:
+                continue
+            used_norms.add(normalized)
+            add_question(question, category)
+
+        if len(chosen) != count:
+            raise HTTPException(502, "Could not build the complete practice question set")
+        return chosen
 
     existing_items = already or []
     existing_text = [*previous, *(item["question"] for item in existing_items)]
