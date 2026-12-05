@@ -2,7 +2,7 @@ name: PlaceAI CI
 
 on:
   push:
-    branches: [main, feat/skill-passport-evidence-20261205]
+    branches: ['**']
   pull_request:
     branches: [main]
 
