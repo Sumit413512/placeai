@@ -213,3 +213,32 @@ Never write "production verified" without exact-deployment post-release checks.
 - Release hygiene: `RELEASE CHECK PASSED`.
 - Regression finding: the original practice fallback could loop forever once the small semantic-dedup pool was exhausted during AI-provider failure. The corrected implementation uses bounded continuity prompts, exact duplicate protection and a hard attempt cap; a dedicated regression test now protects termination.
 - Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-05 PR #360 Resume/ATS Skill Passport evidence-alignment verification
+- Functional SHA: `119a8053de820d0b249cedfd9005d1422acfe2d3`
+- Stacked draft PR: #360
+- Verification mirror: PR #361
+- Exact preview deployment: `dpl_6DnprA22PcawLqy3R36MaZRMyqX3`
+- Preview state: READY.
+- Health: HTTP 200; release SHA exactly `119a8053...`.
+- Preview database: isolated SQLite by design; no durable-preview claim.
+- Public shell serves `app.js?v=20261205-resume-passport1` and `app.css?v=20261205-resume-passport1`.
+- Protected bootstrap sentinel: present.
+- Protected bootstrap loads `app-core.js?v=20261205-resume-passport1`.
+- App/public workspace JS and CSS mirrors remain intact.
+- Served runtime contains the separate PlaceAI evidence-alignment panel with assessed/simulated, student-recorded-project and unsupported categorical states.
+- UI explicitly states that evidence does not change ATS score.
+- Anonymous `/students/resume/evidence`: HTTP 401, `private, no-store`, `noindex, nofollow`.
+- Runtime error/fatal scan: no errors in verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Isolated PostgreSQL/Alembic gate remains green through revision `0039`.
+- Critical Python static analysis: `All checks passed!`.
+- Browser/static evidence includes `tests/test_labs_browser.py: OK` and `tests/test_resume_vault_browser.py: OK`.
+- Release hygiene: `RELEASE CHECK PASSED`.
+- Score-separation regression evidence: the same PDF/target remains 66/100 before and after adding valid Python assessment evidence; an unchanged revised PDF also remains 66/100. The existing browser flow still reaches revised PDF 100/100 only after the resume text itself adds the missing Redis evidence.
+- Explicit-mapping evidence: Python/Variables may map through current supported concept provenance; SQL/FastAPI/cloud do not receive PlaceAI evidence without an explicit mapping.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
