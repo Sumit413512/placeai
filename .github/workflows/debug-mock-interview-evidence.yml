@@ -1,0 +1,25 @@
+name: Debug Mock Interview evidence defence tests
+
+on:
+  push:
+    branches: [debug/mock-interview-evidence-defence-tests-20261205]
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Focused evidence-defence tests
+        run: |
+          pytest -vv -s             tests/test_mock_interview_evidence_defence.py             tests/test_mock_interview.py             tests/test_skill_passport.py             tests/test_mock_interview_static_mirror.py             --durations=30
