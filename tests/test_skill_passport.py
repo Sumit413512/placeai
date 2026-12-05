@@ -525,3 +525,76 @@ def test_resume_evidence_alignment_excludes_degraded_and_self_reported_only_reco
     assert row["status"] == "no_supportable_placeai_evidence"
     assert row["evidence"] == []
     assert alignment["stronger_evidence_requirement_count"] == 0
+
+
+def test_roadmap_evidence_snapshot_is_bounded_supportable_and_non_scoring(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        owner = db.get(User, passport.owner_id)
+        snapshot = skill_passport_service.roadmap_evidence_snapshot(db, owner, limit=12)
+
+    assert snapshot["version"] == "placeai-roadmap-evidence-1"
+    assert snapshot["supportable_record_count"] == 4
+    assert snapshot["counts"] == {
+        "independently_assessed": 1,
+        "simulated_workplace": 1,
+        "practice_observed": 1,
+        "project_contribution": 1,
+    }
+    assert "python" in snapshot["skill_tags"]
+    classes = {item["evidence_class"] for item in snapshot["items"]}
+    assert classes == {
+        "independently_assessed",
+        "simulated_workplace",
+        "practice_observed",
+        "project_contribution",
+    }
+    practice = next(item for item in snapshot["items"] if item["evidence_class"] == "practice_observed")
+    assert "Assisted" in practice["limitation"]
+    simulation = next(item for item in snapshot["items"] if item["evidence_class"] == "simulated_workplace")
+    assert "not employment history" in simulation["limitation"]
+    project = next(item for item in snapshot["items"] if item["evidence_class"] == "project_contribution")
+    assert "not independent skill verification" in project["limitation"]
+
+    serialized = str(snapshot).lower()
+    for forbidden in (
+        "source_id", "submission_digest", "initial_patch_digest", "final_patch_digest",
+        "workspace_source", "evaluator_version", "mastery_score", "employability_score",
+    ):
+        assert forbidden not in serialized
+    # Profile skills are self-reported input and must not be duplicated into the
+    # server-owned roadmap evidence snapshot.
+    assert "self_reported" not in classes
+    assert "lack of placeai evidence does not mean" in snapshot["note"].lower()
+
+
+def test_roadmap_evidence_snapshot_excludes_degraded_history(passport):
+    with passport.sessions() as db:
+        db.add(CodingAssessmentAttempt(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            concept_id="python.variables.v1",
+            assessment_id="python.variables.verify.v1",
+            assessment_version="missing-history",
+            evaluator_version="variables-product-v1",
+            variant_id="cart-total",
+            state="submitted",
+            passed=True,
+            submission_digest="7" * 64,
+            submitted_at=utcnow(),
+        ))
+        db.commit()
+        owner = db.get(User, passport.owner_id)
+        snapshot = skill_passport_service.roadmap_evidence_snapshot(db, owner)
+
+    assert snapshot["supportable_record_count"] == 0
+    assert snapshot["counts"]["independently_assessed"] == 0
+    assert snapshot["items"] == []
+
+
+def test_roadmap_evidence_snapshot_limit_is_hard_bounded(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        owner = db.get(User, passport.owner_id)
+        assert skill_passport_service.roadmap_evidence_snapshot(db, owner, limit=1)["supportable_record_count"] == 1
+        assert skill_passport_service.roadmap_evidence_snapshot(db, owner, limit=0)["items"] == []
