@@ -218,7 +218,7 @@ def test_labs_learning_to_project(browser, local_server):
     mvp.get_by_role("button", name="Save MVP brief revision").click()
     expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_current")
     expect(page.locator("[data-builder-mvp-state]")).to_contain_text("linked to the current discovery assumption")
-    expect(page.locator("[data-builder-mvp-history]")).to_contain_text("Students will switch tools")
+    expect(page.locator("[data-builder-mvp-current]")).to_contain_text("Students will switch tools")
     expect(page.locator("[data-builder-mvp-state]")).not_to_contain_text("product-market fit")
 
     validation=page.locator("[data-builder-validation]")
@@ -240,7 +240,7 @@ def test_labs_learning_to_project(browser, local_server):
     discovery.get_by_role("button", name="Save discovery revision").click()
     expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_stale_after_discovery_change")
     expect(page.locator("[data-builder-mvp-state]")).to_contain_text("earlier discovery assumption")
-    expect(page.locator("[data-builder-mvp-history]")).to_contain_text("Students will switch tools")
+    expect(page.locator("[data-builder-mvp-current]")).to_contain_text("Students will switch tools")
     expect(page.locator("[data-builder-mvp]")).to_be_hidden()
 
     validation=page.locator("[data-builder-validation]")
@@ -255,7 +255,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     page.locator("[data-builder-mvp]").get_by_role("button", name="Save MVP brief revision").click()
     expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_current")
-    expect(page.locator("[data-builder-mvp-history] .builder-mvp-history-item")).to_have_count(3)
+    expect(page.locator("[data-builder-mvp-history] .builder-mvp-history-item")).to_have_count(2)
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})

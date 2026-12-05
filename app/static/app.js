@@ -1515,7 +1515,7 @@
         '<div class="builder-foundation-grid"><section class="builder-stage-panel"><h4>Problem discovery</h4><p data-builder-discovery-current></p><form data-builder-discovery><label>Target customer segment <input name="customer_segment" minlength="3" maxlength="240" required></label><label>Current alternative or workaround <textarea name="current_alternative" minlength="3" maxlength="1200" rows="2" required></textarea></label><label>Riskiest assumption <textarea name="riskiest_assumption" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Observable success signal <textarea name="success_signal" minlength="5" maxlength="1200" rows="2" required></textarea></label><button class="button button-primary">Save discovery revision</button></form></section>'+
         '<section class="builder-stage-panel"><h4>Validation evidence</h4><p data-builder-validation-state class="lab-evidence"></p><p class="builder-evidence-note">Record only evidence you actually gathered. Use participant type, not a person&rsquo;s name or contact details.</p><form data-builder-validation><label>Method <select name="method" required><option value="interview">Interview</option><option value="observation">Observation</option><option value="survey">Survey response</option><option value="usability_test">Usability test</option></select></label><label>Participant type <select name="participant_type" required><option value="student">Student</option><option value="faculty">Faculty</option><option value="professional">Professional</option><option value="business_owner">Business owner</option><option value="other">Other</option></select></label><label>Date observed <input name="observed_on" type="date" required></label><label>What did you observe? <textarea name="finding" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Effect on the assumption <select name="outcome" required><option value="supports">Supports it</option><option value="mixed">Mixed signal</option><option value="challenges">Challenges it</option></select></label><button class="button button-primary">Add validation evidence</button></form><div data-builder-validation-list class="builder-validation-records"></div></section></div>'+
         '<section class="builder-mvp-panel"><div class="builder-mvp-head"><div><h4>MVP product brief</h4><p>Turn the current assumption into the smallest testable build plan.</p></div><span data-builder-mvp-badge class="builder-mvp-badge"></span></div><p data-builder-mvp-state class="lab-evidence" role="status" aria-live="polite"></p><p class="builder-evidence-note">This is student-authored planning evidence, not proof of market demand, product-market fit, mentor approval or investor approval.</p>'+
-        '<form data-builder-mvp><label>Intended user outcome <textarea name="user_outcome" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Value proposition <textarea name="value_proposition" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Must-have MVP scope <textarea name="must_haves" rows="4" required placeholder="One item per line · 1–7 items"></textarea></label><label>Explicit non-goals <textarea name="non_goals" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><label>Observable success measure <textarea name="success_measure" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Build constraints <textarea name="constraints" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><button class="button button-primary">Save MVP brief revision</button></form>'+
+        '<div data-builder-mvp-current class="builder-mvp-current"></div><form data-builder-mvp><label>Intended user outcome <textarea name="user_outcome" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Value proposition <textarea name="value_proposition" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Must-have MVP scope <textarea name="must_haves" rows="4" required placeholder="One item per line · 1–7 items"></textarea></label><label>Explicit non-goals <textarea name="non_goals" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><label>Observable success measure <textarea name="success_measure" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Build constraints <textarea name="constraints" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><button class="button button-primary">Save MVP brief revision</button></form>'+
         '<div data-builder-mvp-history class="builder-mvp-history"></div></section>'+
         '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
@@ -1581,6 +1581,7 @@
 
       const mvpState=q('[data-builder-mvp-state]');
       const mvpBadge=q('[data-builder-mvp-badge]');
+      const mvpCurrent=q('[data-builder-mvp-current]');
       const mvpForm=q('[data-builder-mvp]');
       const mvpHistory=q('[data-builder-mvp-history]');
       const mvpStateLabels={
@@ -1595,7 +1596,19 @@
       mvpBadge.dataset.state=mvp.state;
       mvpState.textContent=mvp.message+' Next: '+mvp.next_action;
       mvpForm.hidden=!mvp.can_create;
+      const renderBriefSummary=(host,brief,label)=>{
+        if(!brief)return;
+        const item=document.createElement('article');item.className='builder-mvp-history-item';
+        const title=document.createElement('strong');title.textContent=label;
+        const source=document.createElement('small');source.textContent='Based on assumption: '+(brief.source_assumption||'Historical assumption unavailable');
+        const outcome=document.createElement('p');outcome.textContent='User outcome: '+brief.user_outcome;
+        const scope=document.createElement('small');scope.textContent='Must-haves: '+(brief.must_haves||[]).join(' · ');
+        item.append(title,source,outcome,scope);host.append(item);
+      };
       const editableBrief=mvp.current||mvp.latest;
+      if(mvp.current)renderBriefSummary(mvpCurrent,mvp.current,'Current MVP brief');
+      else if(mvp.latest)renderBriefSummary(mvpCurrent,mvp.latest,'Latest historical MVP brief · review before reuse');
+      else mvpCurrent.textContent='No MVP brief recorded yet.';
       if(editableBrief){
         mvpForm.elements.user_outcome.value=editableBrief.user_outcome||'';
         mvpForm.elements.value_proposition.value=editableBrief.value_proposition||'';
@@ -1604,18 +1617,14 @@
         mvpForm.elements.success_measure.value=editableBrief.success_measure||'';
         mvpForm.elements.constraints.value=(editableBrief.constraints||[]).join('\n');
       }
-      const briefHistory=Array.isArray(mvp.history)?mvp.history:[];
+      const briefHistory=(Array.isArray(mvp.history)?mvp.history:[]).filter(
+        brief=>!mvp.latest||mvp.current||brief.id!==mvp.latest.id
+      );
       if(briefHistory.length){
-        const heading=document.createElement('h5');heading.textContent='Brief history';mvpHistory.append(heading);
-        for(const brief of briefHistory){
-          const item=document.createElement('article');item.className='builder-mvp-history-item';
-          const source=document.createElement('strong');source.textContent='Based on assumption: '+(brief.source_assumption||'Historical assumption unavailable');
-          const outcome=document.createElement('p');outcome.textContent='User outcome: '+brief.user_outcome;
-          const scope=document.createElement('small');scope.textContent='Must-haves: '+(brief.must_haves||[]).join(' · ');
-          item.append(source,outcome,scope);mvpHistory.append(item);
-        }
+        const heading=document.createElement('h5');heading.textContent='Earlier brief history';mvpHistory.append(heading);
+        for(const brief of briefHistory)renderBriefSummary(mvpHistory,brief,'Historical MVP brief');
       }else{
-        mvpHistory.textContent='No MVP brief revisions yet.';
+        mvpHistory.textContent='No earlier MVP brief revisions.';
       }
       const splitBriefLines=value=>String(value||'').split('\n').map(item=>item.trim()).filter(Boolean);
       let mvpRequestId=crypto.randomUUID();

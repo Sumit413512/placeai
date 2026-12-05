@@ -44,6 +44,7 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
         'data-builder-validation',
         'data-builder-mvp',
         'data-builder-mvp-state',
+        'data-builder-mvp-current',
         'MVP product brief',
         'brief_stale_after_discovery_change',
         'brief_review_after_new_evidence',

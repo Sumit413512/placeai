@@ -279,6 +279,7 @@
 .builder-mvp-panel label,
 .builder-mvp-panel textarea { min-width: 0; width: 100%; }
 .builder-mvp-panel button { width: fit-content; }
+.builder-mvp-current { display: grid; gap: 10px; margin: 12px 0; }
 .builder-mvp-history { display: grid; gap: 10px; margin-top: 16px; }
 .builder-mvp-history-item {
   min-width: 0;
