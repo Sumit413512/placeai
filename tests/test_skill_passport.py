@@ -436,7 +436,7 @@ def test_resume_evidence_context_is_non_scoring_and_documentation_safe(passport)
     ]
     assert all(item["ats_score_effect"] == "none_until_documented_in_resume_pdf" for item in context)
     assert "not broad" in context[0]["limitation"].lower()
-    assert "assessment or learning credential" in context[0]["documentation_guidance"]
+    assert "specific assessment or learning record" in context[0]["documentation_guidance"]
     assert "simulated engineering task" in context[1]["documentation_guidance"]
     assert "student-recorded" in context[2]["documentation_guidance"]
 
