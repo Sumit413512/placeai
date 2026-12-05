@@ -423,8 +423,11 @@ def detail(
             ),
             "history": [
                 mvp_brief_data(item, discovery_by_id.get(item.discovery_revision_id))
-                for item in mvp_brief_rows[:10]
-                if mvp_state["current"] is None or item.id != mvp_state["current"].id
+                for item in [
+                    row
+                    for row in mvp_brief_rows
+                    if mvp_state["current"] is None or row.id != mvp_state["current"].id
+                ][:10]
             ],
             "basis": (
                 "Student-authored planning revisions linked to discovery provenance; "
