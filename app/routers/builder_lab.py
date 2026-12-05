@@ -153,7 +153,9 @@ def mvp_brief_data(row, discovery=None):
     }
 
 
-def mvp_brief_state(discovery, briefs, has_current_validation=False):
+def mvp_brief_state(discovery, briefs, current_validation_rows=None):
+    current_validation_rows = current_validation_rows or []
+    has_current_validation = bool(current_validation_rows)
     if discovery is None:
         return {
             "state": "discovery_required",
@@ -175,9 +177,21 @@ def mvp_brief_state(discovery, briefs, has_current_validation=False):
             "latest": None,
         }
     if current is not None:
+        newer_evidence = any(
+            item.created_at and current.created_at and item.created_at > current.created_at
+            for item in current_validation_rows
+        )
+        if newer_evidence:
+            return {
+                "state": "brief_review_after_new_evidence",
+                "message": "New validation evidence was recorded after the current MVP brief.",
+                "next_action": "Review the new finding and save a revised brief before expanding build scope.",
+                "current": current,
+                "latest": briefs[0] if briefs else current,
+            }
         return {
             "state": "brief_current",
-            "message": "The MVP brief is linked to the current discovery assumption.",
+            "message": "The MVP brief is linked to the current discovery assumption and current evidence set.",
             "next_action": "Keep scope small and use the success measure to guide the next build/test cycle.",
             "current": current,
             "latest": briefs[0] if briefs else current,
@@ -345,7 +359,7 @@ def detail(
     mvp_state = mvp_brief_state(
         discovery,
         mvp_brief_rows,
-        has_current_validation=bool(current_validation_rows),
+        current_validation_rows=current_validation_rows,
     )
     mvp_discovery_ids = {item.discovery_revision_id for item in mvp_brief_rows}
     for discovery_id in mvp_discovery_ids:

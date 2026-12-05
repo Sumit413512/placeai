@@ -15,6 +15,10 @@ This is mandatory because:
 - validation evidence already belongs to a specific discovery revision,
 - an old brief must not silently become the plan for a new assumption.
 
+When new validation evidence is recorded after the current brief:
+- the brief remains historical evidence but is marked review-needed,
+- the student is prompted to revise it before expanding build scope.
+
 When discovery changes:
 - historical briefs remain visible,
 - the most recent brief can be reported as stale for the current discovery,
@@ -53,6 +57,7 @@ Allowed server-derived state:
 - `validation_required`
 - `brief_needed`
 - `brief_current`
+- `brief_review_after_new_evidence`
 - `brief_stale_after_discovery_change`
 
 The state must derive from stored revision relationships only.

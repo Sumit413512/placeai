@@ -433,6 +433,27 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
     assert detail["mvp_brief"]["current"]["id"] == first_brief["id"]
     assert "does not infer product-market fit" in detail["mvp_brief"]["basis"].lower()
 
+    later_validation = {
+        "request_id": str(uuid4()),
+        "method": "observation",
+        "participant_type": "student",
+        "observed_on": date.today().isoformat(),
+        "finding": "A later observation showed the shared-total step needs a clearer handoff.",
+        "outcome": "challenges",
+    }
+    assert c.post(path + "/validation-records", headers=h, json=later_validation).status_code == 201
+    review_needed = c.get(path, headers=h).json()["mvp_brief"]
+    assert review_needed["state"] == "brief_review_after_new_evidence"
+    assert review_needed["can_create"] is True
+    reviewed_brief = {
+        **brief,
+        "request_id": str(uuid4()),
+        "value_proposition": "Keep the shared plan and handoff status explicit in one private workspace.",
+    }
+    reviewed_saved = c.post(path + "/mvp-briefs", headers=h, json=reviewed_brief)
+    assert reviewed_saved.status_code == 201
+    assert c.get(path, headers=h).json()["mvp_brief"]["state"] == "brief_current"
+
     second_discovery = {
         **first_discovery,
         "request_id": str(uuid4()),
@@ -445,7 +466,7 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
     stale = c.get(path, headers=h).json()["mvp_brief"]
     assert stale["state"] == "brief_stale_after_discovery_change"
     assert stale["current"] is None
-    assert stale["latest"]["id"] == first_brief["id"]
+    assert stale["latest"]["id"] == reviewed_saved.json()["id"]
     assert stale["latest"]["source_assumption"] == first_discovery["riskiest_assumption"]
 
     replay = c.post(path + "/mvp-briefs", headers=h, json=brief)
@@ -473,7 +494,7 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
     assert refreshed.json()["discovery_revision_id"] == second_saved.json()["id"]
     current = c.get(path, headers=h).json()["mvp_brief"]
     assert current["state"] == "brief_current"
-    assert current["revision_count"] == 2
+    assert current["revision_count"] == 3
     assert current["current"]["source_assumption"] == second_discovery["riskiest_assumption"]
     assert len(current["history"]) == 2
 

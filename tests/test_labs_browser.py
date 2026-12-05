@@ -221,6 +221,19 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-builder-mvp-history]")).to_contain_text("Students will switch tools")
     expect(page.locator("[data-builder-mvp-state]")).not_to_contain_text("product-market fit")
 
+    validation=page.locator("[data-builder-validation]")
+    validation.locator('[name="method"]').select_option("observation")
+    validation.locator('[name="participant_type"]').select_option("student")
+    validation.locator('[name="observed_on"]').fill(date.today().isoformat())
+    validation.locator('[name="finding"]').fill("A later observation showed the shared-total handoff needs clearer status.")
+    validation.locator('[name="outcome"]').select_option("challenges")
+    validation.get_by_role("button", name="Add validation evidence").click()
+    expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_review_after_new_evidence")
+    expect(page.locator("[data-builder-mvp-state]")).to_contain_text("New validation evidence")
+    page.locator("[data-builder-mvp]").locator('[name="value_proposition"]').fill("Keep the shared plan and handoff status explicit in one private workspace.")
+    page.locator("[data-builder-mvp]").get_by_role("button", name="Save MVP brief revision").click()
+    expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_current")
+
     discovery=page.locator("[data-builder-discovery]")
     discovery.locator('[name="riskiest_assumption"]').fill("Students will invite a peer before creating a second plan")
     discovery.locator('[name="success_signal"]').fill("A peer joins the first plan before a second plan is created")
@@ -242,7 +255,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     page.locator("[data-builder-mvp]").get_by_role("button", name="Save MVP brief revision").click()
     expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_current")
-    expect(page.locator("[data-builder-mvp-history] .builder-mvp-history-item")).to_have_count(2)
+    expect(page.locator("[data-builder-mvp-history] .builder-mvp-history-item")).to_have_count(3)
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})

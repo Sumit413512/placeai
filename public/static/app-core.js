@@ -1588,6 +1588,7 @@
         validation_required:'Validation required',
         brief_needed:'Brief needed',
         brief_current:'Current',
+        brief_review_after_new_evidence:'New evidence',
         brief_stale_after_discovery_change:'Review needed'
       };
       mvpBadge.textContent=mvpStateLabels[mvp.state]||'Planning';

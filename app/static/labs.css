@@ -267,7 +267,8 @@
   font-size: .8rem;
   font-weight: 800;
 }
-.builder-mvp-badge[data-state="brief_stale_after_discovery_change"] {
+.builder-mvp-badge[data-state="brief_stale_after_discovery_change"],
+.builder-mvp-badge[data-state="brief_review_after_new_evidence"] {
   border: 1px solid var(--lab-blue-200);
 }
 .builder-mvp-panel form {
