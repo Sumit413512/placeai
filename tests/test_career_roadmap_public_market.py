@@ -365,3 +365,100 @@ def test_public_market_starting_point_status_never_upgrades_self_report_without_
     assert roadmap_public_market._starting_point_status(
         "Excel", reported=reported, supported=supported
     ) == "not_reported"
+
+
+def test_live_roadmap_prompt_separates_self_report_and_server_evidence_and_provider_cannot_overwrite(monkeypatch):
+    request = _request()
+    snapshot = {
+        "version": "placeai-roadmap-evidence-1",
+        "records": [{
+            "evidence_class": "independently_assessed",
+            "title": "Variables and expressions",
+            "verification": "specific_placeai_assessment",
+            "limitation": "Specific assessment evidence; not broad skill mastery.",
+            "tags": ["python", "variables", "expressions"],
+        }],
+        "supportable_tags": ["python", "variables", "expressions"],
+        "record_count": 1,
+        "scoring": False,
+        "limitations": ["Narrow supportable evidence only."],
+    }
+    provider_payload = {
+        "title": "Data Analyst Evidence-Aware Roadmap",
+        "_placeai_evidence_snapshot": {
+            "supportable_tags": ["fabricated-skill"],
+            "records": [{"title": "Provider fabricated evidence"}],
+        },
+        "market_snapshot": {
+            "region": "India",
+            "target_roles": ["Data Analyst"],
+            "demand_signals": ["Current listings mention Python and SQL."],
+            "in_demand_skills": ["Python", "SQL", "Excel"],
+            "tools_and_technologies": ["Python", "SQL", "Excel"],
+            "entry_level_expectations": ["Build reviewable projects."],
+            "market_notes": ["Current market snapshot."],
+        },
+        "estimated_days": 60,
+        "weekly_hours": 10,
+        "learning_pattern": {
+            "recommended_style": "project-first",
+            "weekly_cycle": "learn, build, review",
+            "daily_session": "practice then build",
+            "revision_strategy": "weekly review",
+        },
+        "phases": [{
+            "phase": 1,
+            "name": "Validate and build",
+            "days": 60,
+            "outcomes": ["Validate reported skills and build missing ones."],
+            "skills": [{"name": "Python", "level": "working", "why": "market demand"}],
+            "projects": [],
+            "practice": ["Build a reviewable project."],
+            "milestone": "Publish evidence.",
+        }],
+        "advanced_next_steps": [],
+        "portfolio_plan": ["Publish a reproducible project."],
+        "interview_preparation": ["Defend project choices."],
+    }
+    captured = {}
+
+    monkeypatch.setattr(
+        roadmap_service,
+        "_profile_context",
+        lambda profile: {
+            "profile_skills": ["Python", "SQL"],
+            "degree": "B.Tech",
+        },
+    )
+    monkeypatch.setattr(roadmap_service, "_public_market_context", lambda db: {})
+    def fake_search(prompt, gateway_token=None):
+        captured["prompt"] = prompt
+        return (
+            json.dumps(provider_payload),
+            [{"title": "Market source", "url": "https://example.com/market"}],
+            "gpt-5.6-terra",
+        )
+    monkeypatch.setattr(roadmap_service, "search_current_market", fake_search)
+
+    roadmap, sources, model = roadmap_service.generate_market_roadmap(
+        db=SimpleNamespace(),
+        profile=SimpleNamespace(),
+        request_data=request,
+        evidence_snapshot=snapshot,
+        gateway_token="test-token",
+    )
+
+    prompt = captured["prompt"]
+    assert "Student-reported starting point" in prompt
+    assert "self-reported, not verified capability" in prompt
+    assert "placeai_supportable_evidence" in prompt
+    assert "Do not place, recreate or modify the server evidence snapshot" in prompt
+    assert '"current_skills": [' in prompt
+    assert '"Python"' in prompt and '"SQL"' in prompt
+    assert "not broad skill mastery" in prompt
+
+    assert model == "gpt-5.6-terra"
+    assert sources == [{"title": "Market source", "url": "https://example.com/market"}]
+    assert roadmap["_placeai_evidence_snapshot"] == snapshot
+    assert "fabricated-skill" not in json.dumps(roadmap)
+    assert "Provider fabricated evidence" not in json.dumps(roadmap)
