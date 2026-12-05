@@ -422,6 +422,39 @@ def interview_evidence_context(db: Session, user: User, limit: int = 3) -> list[
     return context
 
 
+def resume_evidence_context(db: Session, user: User, limit: int = 6) -> list[dict]:
+    """Return supportable private evidence with conservative resume documentation guidance.
+
+    These records are decision support only. They do not modify Resume Evidence / ATS
+    scoring and must never be auto-inserted into a resume as factual experience.
+    """
+    items = interview_evidence_context(db, user, limit=limit)
+    output: list[dict] = []
+    for item in items:
+        evidence_class = item["evidence_class"]
+        enriched = dict(item)
+        if evidence_class == "independently_assessed":
+            enriched["documentation_guidance"] = (
+                "If relevant, you may name this exact PlaceAI assessment as an assessment or learning credential. "
+                "Do not turn it into project, work-experience or broad-mastery claims."
+            )
+        elif evidence_class == "simulated_workplace":
+            enriched["documentation_guidance"] = (
+                "If relevant, describe this only as a PlaceAI simulated engineering task and keep the word simulated. "
+                "Do not present it as employment, internship or employer-validated work."
+            )
+        elif evidence_class == "project_contribution":
+            enriched["documentation_guidance"] = (
+                "Document only the contribution you actually completed and can explain. "
+                "This Builder record is student-recorded and is not independent skill verification."
+            )
+        else:
+            continue
+        enriched["ats_score_effect"] = "none_until_documented_in_resume_pdf"
+        output.append(enriched)
+    return output
+
+
 def build_passport(db: Session, user: User) -> dict:
     profile = user.student_profile or db.query(StudentProfile).filter_by(user_id=user.id).first()
     items = [
