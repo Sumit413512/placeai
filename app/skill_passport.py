@@ -435,7 +435,7 @@ def resume_evidence_context(db: Session, user: User, limit: int = 6) -> list[dic
         enriched = dict(item)
         if evidence_class == "independently_assessed":
             enriched["documentation_guidance"] = (
-                "If relevant, you may name this exact PlaceAI assessment as an assessment or learning credential. "
+                "If relevant, you may name this exact PlaceAI assessment as a specific assessment or learning record. "
                 "Do not turn it into project, work-experience or broad-mastery claims."
             )
         elif evidence_class == "simulated_workplace":
