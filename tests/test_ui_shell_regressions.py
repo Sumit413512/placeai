@@ -168,3 +168,10 @@ def test_resume_passport_alignment_keeps_workspace_mirrors_and_bootstrap_contrac
     assert "ats_score_effect" not in core  # UI consumes categories, never a hidden score.
     assert ".resume-passport-alignment" in css
     assert "resume-passport-status" in css
+
+
+def test_resume_private_surface_is_never_publicly_cacheable() -> None:
+    response = client.get("/students/resume/evidence?include_preparation=false")
+    assert response.status_code in {401, 403}
+    assert response.headers.get("cache-control") == "private, no-store"
+    assert response.headers.get("x-robots-tag") == "noindex, nofollow"
