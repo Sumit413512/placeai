@@ -1,6 +1,7 @@
 """Real local browser and backend; no provider or production account."""
 # ruff: noqa: F811
 import sqlite3
+from datetime import date
 from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
@@ -183,6 +184,28 @@ def test_labs_learning_to_project(browser, local_server):
     create.locator('[name="problem"]').fill("Track total spending for a campus activity.")
     create.locator("button").click()
     expect(page.locator("[data-project-title]")).to_have_text("Campus expense tracker")
+    expect(page.locator("[data-builder-validation-state]")).to_contain_text("Define the customer/problem assumption")
+    discovery=page.locator("[data-builder-discovery]")
+    discovery.locator('[name="customer_segment"]').fill("Students organizing campus activities")
+    discovery.locator('[name="current_alternative"]').fill("Group chat plus a shared spreadsheet")
+    discovery.locator('[name="riskiest_assumption"]').fill("Students will switch tools when coordination becomes repetitive")
+    discovery.locator('[name="success_signal"]').fill("A student completes one shared plan without returning to group chat")
+    discovery.get_by_role("button", name="Save discovery revision").click()
+    expect(page.locator("[data-builder-validation-state]")).to_contain_text("no evidence yet")
+    validation=page.locator("[data-builder-validation]")
+    validation.locator('[name="method"]').select_option("interview")
+    validation.locator('[name="participant_type"]').select_option("student")
+    validation.locator('[name="observed_on"]').fill(date.today().isoformat())
+    validation.locator('[name="finding"]').fill("The student preferred one shared list but wanted payment details kept private.")
+    validation.locator('[name="outcome"]').select_option("mixed")
+    validation.get_by_role("button", name="Add validation evidence").click()
+    expect(page.locator("[data-builder-validation-state]")).to_contain_text("not independent market validation")
+    expect(page.locator("[data-builder-validation-list]")).to_contain_text("payment details kept private")
+    expect(page.locator("[data-builder-validation-list]")).to_contain_text("Students will switch tools")
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.set_viewport_size({"width":1440,"height":1000})
     task=page.locator("[data-builder-task]")
     task.locator('[name="title"]').fill("Calculate total")
     task.locator('[name="concept"]').select_option("python.loops.v1")

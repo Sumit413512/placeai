@@ -4,7 +4,14 @@ import hashlib
 from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from app.lab_models import CodingAssessmentAttempt, CodingEvidence, BuilderProject, BuilderTask
+from app.lab_models import (
+    BuilderDiscoveryRevision,
+    BuilderProject,
+    BuilderTask,
+    BuilderValidationRecord,
+    CodingAssessmentAttempt,
+    CodingEvidence,
+)
 from app.config import get_settings
 from app.study_service import lock_owner
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -40,7 +47,14 @@ def storage_ready(db):
     try:
         if db.get_bind().dialect.name != "postgresql":
             return False
-        for model in (CodingEvidence, CodingAssessmentAttempt, BuilderProject, BuilderTask):
+        for model in (
+            CodingEvidence,
+            CodingAssessmentAttempt,
+            BuilderProject,
+            BuilderTask,
+            BuilderDiscoveryRevision,
+            BuilderValidationRecord,
+        ):
             db.execute(select(model).limit(0))
         return True
     except SQLAlchemyError:
