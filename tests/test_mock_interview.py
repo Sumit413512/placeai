@@ -798,3 +798,30 @@ def test_subjective_grading_explicitly_gives_prior_evidence_zero_credit():
     assert "Grade only what the candidate demonstrates in the CURRENT answer" in prompt
     # Internal grounding metadata is not passed to the subjective evaluator.
     assert "specific_placeai_assessment" not in prompt
+
+
+def test_practice_fallback_is_bounded_when_ai_is_down_and_skill_pool_is_small(monkeypatch):
+    profile = _demo_profile()
+    profile.skills = ["Python"]
+    job = _demo_job()
+    job.required_skills = ["Python"]
+
+    monkeypatch.setattr(
+        mock_interview_v2,
+        "_call_interview_ai",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("provider down")),
+    )
+    questions, meta = mock_interview_v2._generate_unique_questions(
+        profile=profile,
+        job=job,
+        focus="balanced",
+        difficulty="mixed",
+        count=15,
+        previous=[],
+    )
+
+    assert len(questions) == 15
+    assert meta["generation_mode"] == "resilient_fallback"
+    normalized = [mock_interview_v2._question_norm(item["question"]) for item in questions]
+    assert len(set(normalized)) == 15
+    assert any("Practice checkpoint" in item["question"] for item in questions)
