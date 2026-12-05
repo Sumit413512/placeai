@@ -190,8 +190,12 @@
     const targets = Array.isArray(market.target_roles) && market.target_roles.length ? market.target_roles : (Array.isArray(input.target_roles) ? input.target_roles : []);
     const target = targets[0] || data.title || 'Your target role';
     const region = market.region || data.market_region || input.market_region || 'India';
-    const snapshot = data.evidence_snapshot && typeof data.evidence_snapshot === 'object' ? data.evidence_snapshot : {};
-    const supportableSkills = new Set((Array.isArray(snapshot.supportable_tags) ? snapshot.supportable_tags : []).map(normalizeSkill));
+    const hasEvidenceSnapshot = Boolean(data.evidence_snapshot && typeof data.evidence_snapshot === 'object');
+    const snapshot = hasEvidenceSnapshot ? data.evidence_snapshot : {};
+    const legacyReportedSkills = new Set((Array.isArray(input.current_skills) ? input.current_skills : []).map(normalizeSkill));
+    const supportableSkills = hasEvidenceSnapshot
+      ? new Set((Array.isArray(snapshot.supportable_tags) ? snapshot.supportable_tags : []).map(normalizeSkill))
+      : legacyReportedSkills;
     const priorityGaps = (Array.isArray(market.in_demand_skills) ? market.in_demand_skills : [])
       .filter(skill => !supportableSkills.has(normalizeSkill(skill))).slice(0, 6);
     const firstPhase = phases[0] || {};
