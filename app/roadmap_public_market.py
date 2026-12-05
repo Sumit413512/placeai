@@ -237,6 +237,10 @@ def _skill_counts(jobs: list[dict[str, Any]]) -> Counter[str]:
 
 
 def _known_skills(request_data: dict[str, Any]) -> set[str]:
+    """Normalize student-reported current skills.
+
+    These are reported starting-point inputs, not verified competence.
+    """
     raw = [str(skill).casefold().replace(" ", "") for skill in request_data.get("current_skills") or []]
     known: set[str] = set(raw)
     for canonical, variants in _SKILL_VARIANTS.items():
@@ -244,6 +248,29 @@ def _known_skills(request_data: dict[str, Any]) -> set[str]:
         if any(any(option and option in item for option in options) for item in raw):
             known.add(canonical.casefold().replace(" ", ""))
     return known
+
+
+def _supported_skills(evidence_snapshot: dict[str, Any] | None) -> set[str]:
+    raw = (evidence_snapshot or {}).get("supportable_tags") or []
+    return {
+        str(skill).casefold().replace(" ", "")
+        for skill in raw
+        if str(skill).strip()
+    }
+
+
+def _starting_point_status(
+    skill: str,
+    *,
+    reported: set[str],
+    supported: set[str],
+) -> str:
+    key = skill.casefold().replace(" ", "")
+    if key in supported:
+        return "evidence_backed"
+    if key in reported:
+        return "reported_only"
+    return "not_reported"
 
 
 def _phase_days(total: int) -> list[int]:
@@ -282,7 +309,11 @@ def _source_rows(jobs: list[dict[str, Any]]) -> list[dict[str, str]]:
     return output
 
 
-def build_public_market_roadmap(request_data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, str]], str]:
+def build_public_market_roadmap(
+    request_data: dict[str, Any],
+    *,
+    evidence_snapshot: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, str]], str]:
     """Build a cited roadmap from fresh public job feeds when AI research providers are unavailable."""
     jobs = _fetch_jobs(request_data)
     matched = _matched_jobs(request_data, jobs)
@@ -298,11 +329,23 @@ def build_public_market_roadmap(request_data: dict[str, Any]) -> tuple[dict[str,
     if len(sources) < MIN_MATCHED_JOBS:
         raise PublicMarketFallbackUnavailable("Insufficient verifiable public sources")
 
-    known = _known_skills(request_data)
-    gaps = [skill for skill in market_skills if skill.casefold().replace(" ", "") not in known]
-    # A valid sample may contain only three to seven distinct skills. Never
-    # wait for eight or invent extra signals to fill the plan.
-    priority = list(dict.fromkeys([*gaps, *market_skills]))[:8]
+    reported = _known_skills(request_data)
+    supported = _supported_skills(evidence_snapshot)
+    status_by_skill = {
+        skill: _starting_point_status(skill, reported=reported, supported=supported)
+        for skill in market_skills
+    }
+    # Start with skills that have no student starting point, then validate
+    # reported-only skills, then deepen evidence-backed skills. All ordering is
+    # still constrained to skills observed in the fresh public-market sample.
+    priority = sorted(
+        market_skills,
+        key=lambda skill: (
+            {"not_reported": 0, "reported_only": 1, "evidence_backed": 2}[status_by_skill[skill]],
+            -counts[skill],
+            skill.casefold(),
+        ),
+    )[:8]
 
     target = _role_phrase(request_data)
     region = _clean_text(request_data.get("market_region"), 120) or "the selected market"
@@ -347,14 +390,28 @@ def build_public_market_roadmap(request_data: dict[str, Any]) -> tuple[dict[str,
         (priority[6:8] + market_skills[:2])[:4],
         market_skills[:4],
     ]
+
+    def starting_point_action(skill: str) -> str:
+        status = status_by_skill.get(skill, "not_reported")
+        if status == "evidence_backed":
+            return (
+                f"Deepen and transfer {skill}; PlaceAI has narrow supportable evidence for related work, "
+                "but this does not establish broad mastery."
+            )
+        if status == "reported_only":
+            return (
+                f"Validate your self-reported {skill} starting point with a reproducible project, assessment "
+                "or other reviewable evidence before treating the skill as proven."
+            )
+        return f"Learn {skill} through focused practice, then build and verify one reviewable artifact."
     phases = [
         {
             "phase": 1,
-            "name": "Close the highest-priority market gaps",
+            "name": "Learn, validate and deepen the highest-priority market skills",
             "days": days[0],
             "outcomes": [
-                f"Reach working proficiency in {', '.join(phase_skills[0])}.",
-                "Create small exercises that prove each skill independently.",
+                *(starting_point_action(skill) for skill in phase_skills[0]),
+                "Create reviewable evidence for each priority skill before treating it as established capability.",
             ],
             "skills": _skill_objects(phase_skills[0], counts, sampled),
             "projects": [{
@@ -447,7 +504,8 @@ def build_public_market_roadmap(request_data: dict[str, Any]) -> tuple[dict[str,
             "market_notes": [
                 "This emergency fallback uses fresh public job feeds rather than an AI research provider.",
                 f"The requested market is {region}; public feeds may include remote/global listings, so treat the sample as directional rather than a complete regional labour-market census.",
-                "Refresh the roadmap periodically because job listings and skill demand change.",
+                "Student-entered current skills are treated as self-reported starting points; only explicit current PlaceAI evidence mappings are evidence-backed.",
+                "Refresh the roadmap periodically because job listings, evidence and skill demand change.",
             ],
         },
         "estimated_days": sum(days),
