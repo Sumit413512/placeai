@@ -31,7 +31,7 @@ from app.services import application_out, create_notification, drive_out, evalua
 from app.student_entitlements import require_student_premium_access
 from app.storage import DB_PREFIX, delete_file, file_download_response, save_file, safe_upload_filename, validate_upload_signature
 from app.storage import read_file_bytes
-from app import resume_ats, resume_evidence
+from app import resume_ats, resume_evidence, skill_passport
 from app.rate_limit import enforce_rate_limit
 from app.ai_rate_limit import student_ai_guard
 
@@ -197,6 +197,11 @@ def resume_review(include_preparation: bool = True, current_user: User = Depends
     return {'review': resume_evidence.saved_review(profile), 'alignment': resume_evidence.alignment(profile),
             'target': resume_evidence.target_config(profile), 'presets': resume_evidence.PRESETS,
             'preparation': resume_evidence.preparation_context(profile, current_user, db) if include_preparation else None,
+            'passport_evidence': skill_passport.resume_evidence_context(db, current_user, limit=6),
+            'passport_evidence_notice': (
+                'Private PlaceAI evidence does not change the Resume/ATS score. '
+                'Only evidence documented in the current resume PDF can affect that score.'
+            ),
             'upload_limit_bytes': RESUME_LIMIT_BYTES}
 
 
