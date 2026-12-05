@@ -198,8 +198,31 @@ Verified:
 This integration does not change ATS scoring, interview weighting, hiring decisions, employer validation or public credentials. See `docs/plans/2026-12-05-mock-interview-evidence-defence.md` and `docs/reviews/2026-12-05-mock-interview-evidence-defence-review.md`.
 
 ### CHUNK 7 — Resume/ATS evidence alignment
-**Status:** Next controlled integration; implementation not started  
-Goal: connect the existing resume workflow to supportable Skill Passport evidence **without changing the ATS/document score**. The first slice should show which resume claims have independent/simulated/project evidence available, which claims remain document-only/self-reported, and what stronger evidence action is available. No Passport record may silently increase ATS score or fabricate resume content.
+**Status:** Verified preview slice at functional SHA `119a8053de820d0b249cedfd9005d1422acfe2d3`; not production-promoted  
+Verified:
+- existing ATS/document scoring remains the source of `role_score`,
+- valid Passport evidence changes only the separate `passport_alignment` block,
+- identical resume/target remains 66/100 before and after adding a valid Python independent assessment,
+- unchanged revised PDF remains 66/100; Passport evidence never enters revised-PDF scoring,
+- Python/Variables may map only through explicit supportable concept tags,
+- simulation inherits tags only from the explicit scenario-to-concept map,
+- Builder contribution inherits tags only from its linked concept and remains labelled student-recorded,
+- SQL, FastAPI and cloud remain unsupported unless an explicit evidence mapping exists,
+- self-reported skills, assisted practice and degraded historical provenance do not count as stronger resume evidence,
+- cross-student evidence is excluded,
+- safe alignment output excludes source IDs, digests, raw code and hidden evaluator data,
+- the workspace shows categorical evidence states only—no second score, percentage, employability badge or hiring recommendation,
+- real browser flow preserves the existing upload → 66/100 ATS → revised PDF 100/100 journey while showing Python evidence and leaving Redis unsupported,
+- Resume evidence endpoints now fail closed with private/no-store/noindex cache policy,
+- protected production bootstrap remains distinct from mirrored app-core runtime,
+- exact preview/runtime/error-log verification is clean,
+- PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed through verification mirror PR #361.
+
+This is evidence alignment, not resume verification, broad skill mastery or employer validation. See `docs/plans/2026-12-05-resume-passport-evidence-alignment.md` and `docs/reviews/2026-12-05-resume-passport-evidence-alignment-review.md`.
+
+### CHUNK 8 — Career Roadmap evidence-aware starting point
+**Status:** Audited next phase; implementation not started  
+Goal: keep self-reported `current_skills` visible as student input while adding a separate bounded Skill Passport evidence snapshot to roadmap generation and display. Evidence may help PlaceAI avoid treating unsupported profile claims as proven capability, but it must not silently rewrite the student's input, guarantee market readiness or create a mastery/employability score. Public-market research and source citations remain independent requirements.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
