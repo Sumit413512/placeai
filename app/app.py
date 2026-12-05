@@ -242,7 +242,15 @@ async def security_headers(request: Request, call_next):
         if "no-store" not in response.headers.get("Cache-Control", "").lower():
             response.headers["Cache-Control"] = "private, no-store"
         response.headers["Pragma"] = "no-cache"
-    if path.startswith(("/learning-hub", "/coding-lab", "/builder-lab")):
+    if path.startswith((
+        "/learning-hub",
+        "/coding-lab",
+        "/builder-lab",
+        "/virtual-company",
+        "/skill-passport",
+        "/students/resume",
+        "/roadmap",
+    )):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if path == "/health" or path.startswith("/auth/") or path in {
@@ -355,6 +363,8 @@ learning_hub = _import_router("learning_hub")
 study_tracker = _import_router("study_tracker")
 coding_lab = _import_router("coding_lab")
 builder_lab = _import_router("builder_lab")
+virtual_company = _import_router("virtual_company")
+skill_passport = _import_router("skill_passport")
 learning_video = _import_router("learning_video")
 array_readiness = _import_router("array_readiness")
 institution_readiness = _import_router("institution_readiness")
@@ -435,6 +445,8 @@ _include_router(learning_hub)
 _include_router(study_tracker)
 _include_router(coding_lab)
 _include_router(builder_lab)
+_include_router(virtual_company)
+_include_router(skill_passport)
 _include_router(product_intelligence)
 _include_router(opportunity_intelligence)
 
@@ -499,7 +511,7 @@ def root(request: Request):
         '<script src="/static/integration-readiness.js" defer></script>\n'
         '<script src="/static/ai-readiness.js" defer></script>\n'
         '<script src="/static/workspace-experience.js?v=20261123-student-guidance1" defer></script>\n'
-        '<script src="/static/career-roadmap.js?v=20261123-student-guidance1" defer></script>\n'
+        '<script src="/static/career-roadmap.js?v=20261205-evidence-start1" defer></script>\n'
         '<script src="/static/legal-links.js?v=20261202-account-routing" defer></script>\n'
     )
     if "/static/access-portal.js" not in html:
