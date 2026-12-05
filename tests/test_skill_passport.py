@@ -423,3 +423,26 @@ def test_interview_evidence_context_excludes_degraded_historical_assessment(pass
         db.commit()
         owner = db.get(User, passport.owner_id)
         assert skill_passport_service.interview_evidence_context(db, owner) == []
+
+
+def test_resume_evidence_context_is_non_scoring_and_documentation_safe(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        owner = db.get(User, passport.owner_id)
+        context = skill_passport_service.resume_evidence_context(db, owner, limit=6)
+
+    assert [item["evidence_class"] for item in context] == [
+        "independently_assessed", "simulated_workplace", "project_contribution"
+    ]
+    assert all(item["ats_score_effect"] == "none_until_documented_in_resume_pdf" for item in context)
+    assert "not broad" in context[0]["limitation"].lower()
+    assert "specific assessment or learning record" in context[0]["documentation_guidance"]
+    assert "simulated engineering task" in context[1]["documentation_guidance"]
+    assert "student-recorded" in context[2]["documentation_guidance"]
+
+    serialized = str(context).lower()
+    for forbidden in (
+        "source_id", "submission_digest", "initial_patch_digest",
+        "final_patch_digest", "workspace_source", "raw code"
+    ):
+        assert forbidden not in serialized

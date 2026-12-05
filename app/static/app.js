@@ -755,6 +755,26 @@
     </section>`;
   }
 
+  const resumeEvidenceClassLabels = {
+    independently_assessed:'Independent assessment',
+    simulated_workplace:'Simulated workplace',
+    project_contribution:'Builder contribution'
+  };
+
+  function resumePassportMarkup(items, notice) {
+    const evidence = Array.isArray(items) ? items : [];
+    const copy = esc(notice || 'Private PlaceAI evidence does not change your Resume/ATS score. Only evidence documented in your resume PDF can affect the match.');
+    return `<section class="form-panel" data-resume-passport aria-labelledby="resume-passport-title">
+      <div class="panel-head"><div><h2 id="resume-passport-title">Evidence you can substantiate</h2><p>${copy}</p></div><button type="button" class="row-button" data-view="skill-passport">Open Skill Passport</button></div>
+      ${evidence.length ? `<div class="evidence-checks">${evidence.map(item => `<article class="ai-box" data-resume-passport-class="${esc(item.evidence_class)}">
+        <div class="ai-box-head"><span>${esc(resumeEvidenceClassLabels[item.evidence_class] || 'Private evidence')}</span><strong>${esc(item.title || '')}</strong></div>
+        <p>${esc(item.documentation_guidance || '')}</p>
+        <small>${esc(item.limitation || '')}</small>
+      </article>`).join('')}</div>` : `<div class="note-box"><strong>No supportable Passport evidence yet</strong><p>Independent assessments, simulated workplace tasks and Builder contributions can appear here after they have supportable provenance.</p></div>`}
+      <p class="muted-copy"><strong>Score boundary:</strong> these records add 0 ATS points by themselves and are never auto-inserted into your resume.</p>
+    </section>`;
+  }
+
   const downloadResumeDraft = encoded => {
     const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
@@ -829,6 +849,7 @@
         <p id="ats-upload-status" role="status"></p>
         <button type="button" class="row-button" id="ats-original" ${resume ? '' : 'hidden'}>Download original PDF</button>
       </section>
+      ${resumePassportMarkup(data.passport_evidence, data.passport_evidence_notice)}
       <div id="resume-evidence-panel">
         <section class="evidence-target"><h2>Target job</h2><form id="resume-target-form" class="form-stack">
           <label>Target role<input name="role" value="${esc(target.role || '')}" maxlength="160" minlength="2" required placeholder="e.g. Graduate data analyst"></label>
