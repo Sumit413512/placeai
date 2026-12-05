@@ -55,6 +55,17 @@ with engine.connect() as conn:
     version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     inspector = inspect(conn)
 
+    if STATE == "planning_downgraded":
+        assert version == "20261206_0041", version
+        assert inspector.has_table("builder_lab_mvp_brief_revisions")
+        assert not inspector.has_table("builder_lab_requirement_revisions")
+        assert not inspector.has_table("builder_lab_architecture_decision_revisions")
+        assert not inspector.has_table("builder_lab_architecture_decision_requirements")
+        task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
+        assert "requirement_revision_id" not in task_columns
+        print("PlaceAI migration verification: Builder planning downgrade to 0041 OK")
+        raise SystemExit(0)
+
     if STATE == "brief_downgraded":
         assert version == "20261206_0040", version
         assert inspector.has_table("builder_lab_discovery_revisions")
@@ -81,7 +92,7 @@ with engine.connect() as conn:
         raise SystemExit(0)
 
     assert STATE == "head", STATE
-    assert version == "20261206_0041", version
+    assert version == "20261206_0042", version
 
     # Existing independent-assessment boundary remains intact.
     assert inspector.has_table("coding_lab_assessment_attempts")
@@ -263,4 +274,119 @@ with engine.connect() as conn:
         allowed_privileges=("SELECT", "INSERT"),
     )
 
-print("PlaceAI migration verification: head 0041 OK")
+    assert inspector.has_table("builder_lab_requirement_revisions")
+    requirement_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_requirement_revisions")
+    }
+    assert {
+        "id", "project_id", "mvp_brief_revision_id", "requirement_key", "request_id",
+        "source_must_have", "title", "description", "acceptance_criteria_json", "priority", "created_at",
+    } <= requirement_columns
+    requirement_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_requirement_revisions")
+    }
+    assert "uq_builder_requirement_request" in requirement_uniques
+    requirement_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_requirement_revisions")
+    }
+    assert "ix_builder_requirement_project_brief_key" in requirement_indexes
+    requirement_checks = {
+        item["name"] for item in inspector.get_check_constraints("builder_lab_requirement_revisions")
+    }
+    assert "ck_builder_requirement_priority" in requirement_checks
+    requirement_fks = inspector.get_foreign_keys("builder_lab_requirement_revisions")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in requirement_fks
+    ), requirement_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_mvp_brief_revisions"
+        and item.get("constrained_columns") == ["mvp_brief_revision_id"]
+        for item in requirement_fks
+    ), requirement_fks
+    assert_runtime_security(
+        conn,
+        "builder_lab_requirement_revisions",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    assert inspector.has_table("builder_lab_architecture_decision_revisions")
+    architecture_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_architecture_decision_revisions")
+    }
+    assert {
+        "id", "project_id", "mvp_brief_revision_id", "decision_key", "request_id",
+        "decision_type", "decision", "rationale", "alternatives_json", "risks_json", "created_at",
+    } <= architecture_columns
+    architecture_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_architecture_decision_revisions")
+    }
+    assert "uq_builder_architecture_request" in architecture_uniques
+    architecture_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_architecture_decision_revisions")
+    }
+    assert "ix_builder_architecture_project_brief_key" in architecture_indexes
+    architecture_checks = {
+        item["name"] for item in inspector.get_check_constraints("builder_lab_architecture_decision_revisions")
+    }
+    assert "ck_builder_architecture_type" in architecture_checks
+    architecture_fks = inspector.get_foreign_keys("builder_lab_architecture_decision_revisions")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in architecture_fks
+    ), architecture_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_mvp_brief_revisions"
+        and item.get("constrained_columns") == ["mvp_brief_revision_id"]
+        for item in architecture_fks
+    ), architecture_fks
+    assert_runtime_security(
+        conn,
+        "builder_lab_architecture_decision_revisions",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    assert inspector.has_table("builder_lab_architecture_decision_requirements")
+    link_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_architecture_decision_requirements")
+    }
+    assert {"id", "decision_revision_id", "requirement_revision_id", "created_at"} <= link_columns
+    link_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_architecture_decision_requirements")
+    }
+    assert "uq_builder_architecture_requirement_pair" in link_uniques
+    link_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_architecture_decision_requirements")
+    }
+    assert "ix_builder_architecture_requirement_decision" in link_indexes
+    link_fks = inspector.get_foreign_keys("builder_lab_architecture_decision_requirements")
+    assert any(
+        item.get("referred_table") == "builder_lab_architecture_decision_revisions"
+        and item.get("constrained_columns") == ["decision_revision_id"]
+        for item in link_fks
+    ), link_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_requirement_revisions"
+        and item.get("constrained_columns") == ["requirement_revision_id"]
+        for item in link_fks
+    ), link_fks
+    assert_runtime_security(
+        conn,
+        "builder_lab_architecture_decision_requirements",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
+    assert "requirement_revision_id" in task_columns
+    task_indexes = {item["name"] for item in inspector.get_indexes("builder_lab_tasks")}
+    assert "ix_builder_task_requirement_revision" in task_indexes
+    task_fks = inspector.get_foreign_keys("builder_lab_tasks")
+    assert any(
+        item.get("referred_table") == "builder_lab_requirement_revisions"
+        and item.get("constrained_columns") == ["requirement_revision_id"]
+        for item in task_fks
+    ), task_fks
+
+print("PlaceAI migration verification: head 0042 OK")

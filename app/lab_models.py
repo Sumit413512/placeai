@@ -54,13 +54,20 @@ class BuilderProject(Base):
 
 class BuilderTask(Base):
     __tablename__ = "builder_lab_tasks"
-    __table_args__ = (UniqueConstraint("project_id", "request_id", name="uq_builder_task_request"),
-                     Index("ix_builder_task_project", "project_id", "created_at"))
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_task_request"),
+        Index("ix_builder_task_project", "project_id", "created_at"),
+        Index("ix_builder_task_requirement_revision", "requirement_revision_id"),
+    )
     id = Column(String, primary_key=True, default=generate_uuid)
     project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
     request_id = Column(String(36), nullable=False)
     title = Column(String(160), nullable=False)
     concept_id = Column(String(80))
+    requirement_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_requirement_revisions.id", ondelete="SET NULL"),
+    )
     completed = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
 
@@ -149,4 +156,101 @@ class BuilderMvpBriefRevision(Base):
     non_goals_json = Column(Text, nullable=False)
     success_measure = Column(Text, nullable=False)
     constraints_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderRequirementRevision(Base):
+    __tablename__ = "builder_lab_requirement_revisions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_requirement_request"),
+        Index(
+            "ix_builder_requirement_project_brief_key",
+            "project_id",
+            "mvp_brief_revision_id",
+            "requirement_key",
+            "created_at",
+        ),
+        CheckConstraint(
+            "priority IN ('must','should','could')",
+            name="ck_builder_requirement_priority",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    mvp_brief_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_mvp_brief_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    requirement_key = Column(String(32), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    source_must_have = Column(Text, nullable=False)
+    title = Column(String(160), nullable=False)
+    description = Column(Text, nullable=False)
+    acceptance_criteria_json = Column(Text, nullable=False)
+    priority = Column(String(20), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderArchitectureDecisionRevision(Base):
+    __tablename__ = "builder_lab_architecture_decision_revisions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_architecture_request"),
+        Index(
+            "ix_builder_architecture_project_brief_key",
+            "project_id",
+            "mvp_brief_revision_id",
+            "decision_key",
+            "created_at",
+        ),
+        CheckConstraint(
+            "decision_type IN ('architecture','data','api','security')",
+            name="ck_builder_architecture_type",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    mvp_brief_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_mvp_brief_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    decision_key = Column(String(32), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    decision_type = Column(String(20), nullable=False)
+    decision = Column(Text, nullable=False)
+    rationale = Column(Text, nullable=False)
+    alternatives_json = Column(Text, nullable=False)
+    risks_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderArchitectureDecisionRequirement(Base):
+    __tablename__ = "builder_lab_architecture_decision_requirements"
+    __table_args__ = (
+        UniqueConstraint(
+            "decision_revision_id",
+            "requirement_revision_id",
+            name="uq_builder_architecture_requirement_pair",
+        ),
+        Index(
+            "ix_builder_architecture_requirement_decision",
+            "decision_revision_id",
+            "requirement_revision_id",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    decision_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_architecture_decision_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    requirement_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_requirement_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     created_at = Column(DateTime, nullable=False, default=utcnow)

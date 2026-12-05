@@ -8,6 +8,37 @@ from playwright.sync_api import expect
 from test_browser_smoke import BASE_URL, browser, local_server  # noqa: F401
 
 
+def assert_no_horizontal_overflow(page):
+    result = page.evaluate("""() => {
+      const viewport = innerWidth;
+      const documentWidth = document.documentElement.scrollWidth;
+      const offenders = [...document.querySelectorAll('body *')].map(el => {
+        const rect = el.getBoundingClientRect();
+        return {
+          tag: el.tagName,
+          cls: typeof el.className === 'string' ? el.className : '',
+          marker: [...el.attributes]
+            .filter(a => a.name.startsWith('data-builder') || a.name.startsWith('data-lab'))
+            .map(a => a.name + '=' + a.value).join(' '),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        };
+      }).filter(item =>
+        item.right > viewport + 1 ||
+        item.left < -1 ||
+        item.scrollWidth > item.clientWidth + 1
+      ).sort((a,b) =>
+        Math.max(b.right-viewport,b.scrollWidth-b.clientWidth) -
+        Math.max(a.right-viewport,a.scrollWidth-a.clientWidth)
+      ).slice(0, 12);
+      return {viewport, documentWidth, offenders};
+    }""")
+    assert result["documentWidth"] <= result["viewport"] + 1, result
+
+
 @pytest.fixture(scope="module", autouse=True)
 def enable_local_labs():
     with pytest.MonkeyPatch.context() as patch:
@@ -114,7 +145,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator('[data-lab-action="verify-exit"]').click()
     expect(page.locator("[data-lab-assessment]")).to_be_hidden()
@@ -124,7 +155,7 @@ def test_labs_learning_to_project(browser, local_server):
 
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator("[data-lab-lesson]").select_option("python.functions.v1")
     expect(page.locator("[data-lab-title]")).to_have_text("Functions and parameters")
@@ -169,7 +200,7 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator(".vc-complete")).to_contain_text("not employment history")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
 
     # Completed evidence remains viewable after refresh through /virtual-company/latest.
     page.set_viewport_size({"width":1440,"height":1000})
@@ -257,14 +288,66 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-builder-mvp-badge]")).to_have_attribute("data-state", "brief_current")
     expect(page.locator("[data-builder-mvp-history] .builder-mvp-history-item")).to_have_count(2)
 
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "requirements_needed")
+    requirement=page.locator("[data-builder-requirement]")
+    requirement.locator('[name="source_must_have"]').select_option(label="Create one shared plan")
+    requirement.locator('[name="title"]').fill("Create one private shared plan")
+    requirement.locator('[name="description"]').fill("An organizer can create a private shared plan with explicit handoff status.")
+    requirement.locator('[name="acceptance_criteria"]').fill("A valid plan is saved\nThe plan remains visible after refresh")
+    requirement.locator('[name="priority"]').select_option("must")
+    requirement.get_by_role("button", name="Save requirement revision").click()
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "architecture_needed")
+    expect(page.locator("[data-builder-requirement-current]")).to_contain_text("Create one private shared plan")
+    expect(page.locator("[data-builder-requirement-current]")).to_contain_text("MVP must-have: Create one shared plan")
+
+    decision=page.locator("[data-builder-decision]")
+    decision.locator('[name="decision_type"]').select_option("architecture")
+    decision.locator('[name="decision"]').fill("Use one server-owned project API and private relational state.")
+    decision.locator('[name="rationale"]').fill("The first MVP needs explicit ownership and recoverable state.")
+    decision.locator('[name="alternatives"]').fill("Store only local browser state")
+    decision.locator('[name="risks"]').fill("Server persistence adds request latency and storage cost")
+    decision.locator("[data-builder-decision-requirements] input").first.check()
+    decision.get_by_role("button", name="Save decision revision").click()
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "planning_current")
+    expect(page.locator("[data-builder-decision-current]")).to_contain_text("server-owned project API")
+    expect(page.locator("[data-builder-planning-state]")).not_to_contain_text("scalable")
+
+    # A new MVP revision invalidates current engineering planning until the student
+    # explicitly reviews/carries requirement and decision history forward.
+    mvp=page.locator("[data-builder-mvp]")
+    mvp.locator('[name="value_proposition"]').fill("Keep the shared plan, handoff and scope boundary explicit.")
+    mvp.get_by_role("button", name="Save MVP brief revision").click()
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "planning_stale_after_mvp_change")
+    expect(page.locator("[data-builder-requirement-current]")).to_contain_text("No current requirements yet")
+
+    req_history=page.locator("[data-builder-requirement-history] details")
+    req_history.locator("summary").click()
+    req_history.get_by_role("button", name="Revise requirement").first.click()
+    requirement=page.locator("[data-builder-requirement]")
+    expect(requirement.locator('[name="source_must_have"]')).to_have_value("Create one shared plan")
+    requirement.locator('[name="description"]').fill("An organizer can create a private shared plan reviewed against the revised MVP.")
+    requirement.get_by_role("button", name="Save requirement revision").click()
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "architecture_needed")
+
+    decision_history=page.locator("[data-builder-decision-history] details")
+    decision_history.locator("summary").click()
+    decision_history.get_by_role("button", name="Revise decision").first.click()
+    decision=page.locator("[data-builder-decision]")
+    decision.locator('[name="rationale"]').fill("Re-reviewed against the revised MVP and current requirement.")
+    decision.locator("[data-builder-decision-requirements] input").first.check()
+    decision.get_by_role("button", name="Save decision revision").click()
+    expect(page.locator("[data-builder-planning-badge]")).to_have_attribute("data-state", "planning_current")
+
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
     task=page.locator("[data-builder-task]")
     task.locator('[name="title"]').fill("Calculate total")
     task.locator('[name="concept"]').select_option("python.loops.v1")
+    task.locator('[name="requirement_revision_id"]').select_option(index=1)
     task.locator("button").click()
+    expect(page.locator(".builder-task-requirement")).to_contain_text("Create one private shared plan")
     page.get_by_role("button",name="Learn: Loops and running totals").click()
     expect(page.locator("[data-lab-title]")).to_have_text("Loops and running totals")
     page.locator("[data-lab-return]").click()
@@ -291,10 +374,10 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator('[data-passport-class="project_contribution"] .passport-provenance')).to_contain_text("Task created")
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_no_horizontal_overflow(page)
 
     page.set_viewport_size({"width":390,"height":844})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert_no_horizontal_overflow(page)
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})
