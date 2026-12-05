@@ -270,3 +270,32 @@ Never write "production verified" without exact-deployment post-release checks.
 - CI migration evidence: PostgreSQL `0036 → 0037 → 0038 → 0039`, downgrade `0039 → 0038`, then re-upgrade to `0039` all verified.
 - Browser/static evidence includes `tests/test_workspace_content_browser.py: OK`; critical static analysis reported `All checks passed!`; release hygiene reported `RELEASE CHECK PASSED`.
 - Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-06 PR #366 Builder Lab discovery and validation evidence
+- Draft PR: #366.
+- Branch: `feat/builder-discovery-validation-20261206`.
+- Base: Chunk 8 tracking head `c7c1178a7401abd99fe776cd7002bef908e24c7f`.
+- Initial functional commit: `e416972f62dfcbf59d30f2ffcdce27af7f566be1`.
+- Independent review changed validation from project-level evidence to evidence linked to the exact discovery revision tested.
+- Preview head `925791d78cec1ae102483d0d15dcb454ee1acb1a` exposed stale embedded-shell asset cache keys; template/public/embedded parity was restored.
+- CI on `925791d...` failed because `tests/test_ui_shell_regressions.py` still hard-coded the prior Resume/Passport bootstrap cache key.
+- The stale assertion was updated to require `app-core.js?v=20261206-builder-discovery1`; product behavior was unchanged.
+- Final functional SHA: `72a61891e09688bc2c4f6765c3f7d952b76358f0`.
+- Exact preview: `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f` — READY.
+- Preview health: HTTP 200; release SHA exactly `72a61891...`.
+- Preview DB: temporary SQLite by design.
+- Anonymous `/builder-lab/projects`: HTTP 401, `private, no-store`, `noindex, nofollow`.
+- Root shell / protected bootstrap / core / Lab CSS all use the `20261206-builder-discovery1` cache version.
+- Runtime core contains discovery, validation and tested-assumption UI.
+- Runtime warning/error/fatal scan: clean.
+- Vercel pre-optimization bundle: ~269.99 MB; KI-016 remains open.
+- Isolated PostgreSQL chain: `0036 → 0037 → 0038 → 0039 → 0040`, rollback to 0039, rollback to 0038, then re-upgrade to 0040.
+- Migration verifier checks columns, uniqueness, project/discovery FKs, enum checks, indexes, RLS, runtime policy and direct browser-role denial.
+- Security Audit: success.
+- Release Integrity: success.
+- Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Release hygiene: success.
+- Production impact: none.
+- Production recheck: `placeai.in` remains on `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv` at `d61baa79a4e3763e625aa79ce60182578facc1c3`.

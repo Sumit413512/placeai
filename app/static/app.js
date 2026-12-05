@@ -1478,15 +1478,15 @@
   }
 
 
-  // Preview project workspace. Student-owned tasks; no public sharing or fabricated collaborators.
+  // Private founder/product foundation. Student-authored evidence; no fabricated demand or collaborators.
   async function renderBuilderLab() {
-    setPage('Builder Lab','Project workspace');setContextAction();
+    setPage('Builder Lab','Founder and product workspace');setContextAction();
     const data=await api('/builder-lab/projects');
     const lessons=(await api('/coding-lab/lessons')).lessons;
     if(state.view!=='builder-lab')return;
     const root=document.createElement('section');root.className='lab-workspace builder-workspace';
-    root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
-      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p><div class="lab-builder-loop" aria-label="Builder Lab working loop"><span>Define</span><span>Plan</span><span>Learn</span><span>Build</span><span>Prove</span></div>'+
+    root.innerHTML='<div class="panel-head"><div><h2>Build from evidence, not assumptions</h2><p>Frame the problem, record what you actually learn, then plan and build.</p></div></div>'+
+      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Validation records are student-authored and are not independent market proof. Do not enter participant names, contact details or other sensitive information. Teams, reviews and pilots are not enabled yet.</p><div class="lab-builder-loop" aria-label="Builder Lab working loop"><span>Define</span><span>Validate</span><span>Learn</span><span>Build</span><span>Prove</span></div>'+
       '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
       '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
     document.querySelector('#app-content').replaceChildren(root);
@@ -1503,7 +1503,7 @@
     }
     async function work(fn){
       if(busy)return;busy=true;status.textContent='Working…';
-      try{await fn();if(root.isConnected)status.textContent='Done.';}
+      try{await fn();if(root.isConnected)status.textContent='Saved.';}
       catch(e){if(root.isConnected)status.textContent=e.message||'Could not complete the request.';}
       finally{busy=false;}
     }
@@ -1511,12 +1511,70 @@
       const project=await api('/builder-lab/projects/'+encodeURIComponent(id));
       if(!root.isConnected||state.view!=='builder-lab')return;
       selected=id;state.builderProjectId=id;
-      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div><h4>Tasks</h4><div data-task-list></div>'+
-        '<form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
+      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div>'+
+        '<div class="builder-foundation-grid"><section class="builder-stage-panel"><h4>Problem discovery</h4><p data-builder-discovery-current></p><form data-builder-discovery><label>Target customer segment <input name="customer_segment" minlength="3" maxlength="240" required></label><label>Current alternative or workaround <textarea name="current_alternative" minlength="3" maxlength="1200" rows="2" required></textarea></label><label>Riskiest assumption <textarea name="riskiest_assumption" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Observable success signal <textarea name="success_signal" minlength="5" maxlength="1200" rows="2" required></textarea></label><button class="button button-primary">Save discovery revision</button></form></section>'+
+        '<section class="builder-stage-panel"><h4>Validation evidence</h4><p data-builder-validation-state class="lab-evidence"></p><p class="builder-evidence-note">Record only evidence you actually gathered. Use participant type, not a person&rsquo;s name or contact details.</p><form data-builder-validation><label>Method <select name="method" required><option value="interview">Interview</option><option value="observation">Observation</option><option value="survey">Survey response</option><option value="usability_test">Usability test</option></select></label><label>Participant type <select name="participant_type" required><option value="student">Student</option><option value="faculty">Faculty</option><option value="professional">Professional</option><option value="business_owner">Business owner</option><option value="other">Other</option></select></label><label>Date observed <input name="observed_on" type="date" required></label><label>What did you observe? <textarea name="finding" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Effect on the assumption <select name="outcome" required><option value="supports">Supports it</option><option value="mixed">Mixed signal</option><option value="challenges">Challenges it</option></select></label><button class="button button-primary">Add validation evidence</button></form><div data-builder-validation-list class="builder-validation-records"></div></section></div>'+
+        '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
-      const evidence=project.evidence;q('[data-project-evidence]').textContent='Verified project evidence: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. This is contribution and assessment evidence, not employment experience or broad mastery.';
-      const stages=[['Idea captured',true],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      const evidence=project.evidence;
+      q('[data-project-evidence]').textContent='Project evidence snapshot: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. Task activity and student-recorded validation are not employment experience or broad mastery.';
+      const discovery=project.discovery||{}, discoveryCurrent=discovery.current||null;
+      const validation=project.validation||{}, validationSummary=validation.summary||{record_count:0,message:'No validation state available.',next_action:''};
+      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
       q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
+
+      const discoveryCurrentEl=q('[data-builder-discovery-current]');
+      const discoveryForm=q('[data-builder-discovery]');
+      if(discoveryCurrent){
+        discoveryCurrentEl.textContent='Current decision: '+discoveryCurrent.customer_segment+' · assumption: '+discoveryCurrent.riskiest_assumption+' · success signal: '+discoveryCurrent.success_signal+'. Revision '+String(discovery.revision_count||1)+'.';
+        discoveryForm.elements.customer_segment.value=discoveryCurrent.customer_segment;
+        discoveryForm.elements.current_alternative.value=discoveryCurrent.current_alternative;
+        discoveryForm.elements.riskiest_assumption.value=discoveryCurrent.riskiest_assumption;
+        discoveryForm.elements.success_signal.value=discoveryCurrent.success_signal;
+      } else {
+        discoveryCurrentEl.textContent='No discovery brief yet. Start with who has the problem and what must be true before you build more.';
+      }
+      let discoveryRequestId=crypto.randomUUID();
+      discoveryForm.oninput=()=>{discoveryRequestId=crypto.randomUUID();};
+      discoveryForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        await api('/builder-lab/projects/'+encodeURIComponent(id)+'/discovery',{method:'POST',body:JSON.stringify({
+          request_id:discoveryRequestId,
+          customer_segment:discoveryForm.elements.customer_segment.value,
+          current_alternative:discoveryForm.elements.current_alternative.value,
+          riskiest_assumption:discoveryForm.elements.riskiest_assumption.value,
+          success_signal:discoveryForm.elements.success_signal.value
+        })});
+        await open(id);
+      });};
+
+      q('[data-builder-validation-state]').textContent=validationSummary.message+' Next: '+validationSummary.next_action;
+      const validationList=q('[data-builder-validation-list]');
+      const validationRecords=Array.isArray(validation.records)?validation.records:[];
+      for(const record of validationRecords){
+        const item=document.createElement('article');item.className='builder-validation-record';
+        const meta=document.createElement('strong');
+        meta.textContent=record.method.replaceAll('_',' ')+' · '+record.participant_type.replaceAll('_',' ')+' · '+record.observed_on+' · '+record.outcome;
+        const tested=document.createElement('small');
+        tested.textContent='Tested assumption: '+(record.tested_assumption||'Historical assumption unavailable');
+        const finding=document.createElement('p');finding.textContent=record.finding;
+        item.append(meta,tested,finding);validationList.append(item);
+      }
+      if(!validationRecords.length)validationList.textContent='No validation evidence recorded yet.';
+      const validationForm=q('[data-builder-validation]');
+      let validationRequestId=crypto.randomUUID();
+      validationForm.oninput=()=>{validationRequestId=crypto.randomUUID();};
+      validationForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        await api('/builder-lab/projects/'+encodeURIComponent(id)+'/validation-records',{method:'POST',body:JSON.stringify({
+          request_id:validationRequestId,
+          method:validationForm.elements.method.value,
+          participant_type:validationForm.elements.participant_type.value,
+          observed_on:validationForm.elements.observed_on.value,
+          finding:validationForm.elements.finding.value,
+          outcome:validationForm.elements.outcome.value
+        })});
+        await open(id);
+      });};
+
       const form=q('[data-builder-task]');
       for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
       const taskList=q('[data-task-list]');
@@ -1551,6 +1609,7 @@
     });};
     if(state.builderProjectId&&data.items.some(p=>p.id===state.builderProjectId))await open(state.builderProjectId);
   }
+
 
   async function renderStudent(view) {
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();

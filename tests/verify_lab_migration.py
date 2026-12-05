@@ -1,4 +1,4 @@
-"""Verify current private-Lab/Virtual-Company Alembic revisions on isolated PostgreSQL."""
+"""Verify current private Lab, Builder and Virtual Company Alembic revisions on isolated PostgreSQL."""
 from __future__ import annotations
 
 import os
@@ -49,6 +49,15 @@ with engine.connect() as conn:
     version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     inspector = inspect(conn)
 
+    if STATE == "builder_downgraded":
+        assert version == "20261205_0039", version
+        assert inspector.has_table("virtual_company_sessions")
+        assert inspector.has_table("virtual_company_events")
+        assert not inspector.has_table("builder_lab_discovery_revisions")
+        assert not inspector.has_table("builder_lab_validation_records")
+        print("PlaceAI migration verification: Builder discovery downgrade to 0039 OK")
+        raise SystemExit(0)
+
     if STATE == "downgraded":
         assert version == "20261205_0038", version
         assert inspector.has_table("coding_lab_assessment_attempts")
@@ -58,7 +67,7 @@ with engine.connect() as conn:
         raise SystemExit(0)
 
     assert STATE == "head", STATE
-    assert version == "20261205_0039", version
+    assert version == "20261206_0040", version
 
     # Existing independent-assessment boundary remains intact.
     assert inspector.has_table("coding_lab_assessment_attempts")
@@ -145,4 +154,65 @@ with engine.connect() as conn:
         assert inspector.has_table(table)
         assert_runtime_security(conn, table)
 
-print("PlaceAI migration verification: head 0039 OK")
+    assert inspector.has_table("builder_lab_discovery_revisions")
+    discovery_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_discovery_revisions")
+    }
+    assert {
+        "id", "project_id", "request_id", "customer_segment", "current_alternative",
+        "riskiest_assumption", "success_signal", "created_at",
+    } <= discovery_columns
+    discovery_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_discovery_revisions")
+    }
+    assert "uq_builder_discovery_request" in discovery_uniques
+    discovery_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_discovery_revisions")
+    }
+    assert "ix_builder_discovery_project" in discovery_indexes
+    discovery_fks = inspector.get_foreign_keys("builder_lab_discovery_revisions")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in discovery_fks
+    ), discovery_fks
+    assert_runtime_security(conn, "builder_lab_discovery_revisions")
+
+    assert inspector.has_table("builder_lab_validation_records")
+    validation_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_validation_records")
+    }
+    assert {
+        "id", "project_id", "discovery_revision_id", "request_id", "method",
+        "participant_type", "observed_on", "finding", "outcome", "created_at",
+    } <= validation_columns
+    validation_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_validation_records")
+    }
+    assert "uq_builder_validation_request" in validation_uniques
+    validation_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_validation_records")
+    }
+    assert "ix_builder_validation_project_revision" in validation_indexes
+    validation_checks = {
+        item["name"] for item in inspector.get_check_constraints("builder_lab_validation_records")
+    }
+    assert {
+        "ck_builder_validation_method",
+        "ck_builder_validation_participant_type",
+        "ck_builder_validation_outcome",
+    } <= validation_checks
+    validation_fks = inspector.get_foreign_keys("builder_lab_validation_records")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in validation_fks
+    ), validation_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_discovery_revisions"
+        and item.get("constrained_columns") == ["discovery_revision_id"]
+        for item in validation_fks
+    ), validation_fks
+    assert_runtime_security(conn, "builder_lab_validation_records")
+
+print("PlaceAI migration verification: head 0040 OK")

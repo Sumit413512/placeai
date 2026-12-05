@@ -1,6 +1,6 @@
 # PlaceAI architecture
 
-**Last verified:** 2026-12-05  
+**Last verified:** 2026-12-06  
 **Repository:** `Sumit413512/placeai`
 
 ## Verified current production topology
@@ -10,14 +10,16 @@
 - Production database: Supabase PostgreSQL (documented in repository README).
 - Vercel auto-promotion is intentionally controlled/frozen; source green status does not itself prove production promotion.
 - Production at the start of this continuation: commit `d61baa79a4e3763e625aa79ce60182578facc1c3`.
-- Labs production release is an early-access foundation. The deeper evidence/function slice remains on PR #350 and must not be conflated with production.
+- Labs production release is an early-access foundation. Later evidence, Virtual Company, Skill Passport, Career Roadmap and Builder discovery slices remain preview-only and must not be conflated with production.
 
-## Verified preview architecture for PR #350
-- Branch: `feat/placeai-labs-evidence-slice-20261204`.
-- Preview uses Vercel and a deliberately isolated SQLite test database.
-- Preview health exposes its exact release SHA and reports `preview_student_ready=true`.
-- Labs remain auth protected.
-- Preview SQLite is ephemeral and must not be represented as durable production learning evidence.
+## Verified preview architecture for current Builder slice / PR #366
+- Branch: `feat/builder-discovery-validation-20261206`.
+- Verified functional SHA: `72a61891e09688bc2c4f6765c3f7d952b76358f0`.
+- Exact Vercel preview: `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f`.
+- Preview uses Vercel and temporary SQLite storage by design; durable schema semantics are verified separately in isolated PostgreSQL CI.
+- Labs remain authentication protected and private routes use no-store/noindex response policy.
+- Builder discovery revisions are append-only and validation evidence is linked to the exact discovery revision/assumption tested.
+- Preview SQLite is ephemeral and must not be represented as durable production founder/learning evidence.
 
 ## Existing application pattern
 The repository is currently a FastAPI application with server-side routes, SQLAlchemy persistence, static JS/CSS UI, Alembic migrations and GitHub Actions release/security gates.
@@ -68,7 +70,12 @@ Current status: **partial foundation**. Coding Lab deterministic challenge check
 ### Interactive Simulation Engine — target
 Versioned scenario definitions, state, valid actions, event triggers, consequences, objectives, checkpoints and recovery.
 
-Current status: **not implemented as Virtual Company**.
+Current status: **partial foundation**. One stateful, versioned software-engineering simulation is preview-verified with persistent session/event state and explicit simulated-workplace evidence. Multi-role departments, team collaboration, repository integration and broader scenario authoring remain incomplete.
+
+### Builder Product Evidence Engine — target
+Persistent discovery assumptions, real-world validation records, product requirements, architecture decisions, tasks, source/test/deployment evidence, feedback and launch history.
+
+Current status: **partial founder-workspace foundation**. Private projects/tasks plus append-only discovery revisions and revision-linked student-recorded validation evidence are preview-verified. Evidence gathered for an old assumption cannot silently become evidence for a newer assumption. MVP/product brief, requirements traceability, architecture/data/API decisions, repository workflows, deployment records, mentor/pilot verification, collaboration and launch/growth remain incomplete.
 
 ### Secure Execution Engine — target
 Isolated execution jobs with language runtimes, input/output, traces, tests, resource limits, timeouts, persistent workspace and cleanup.
@@ -78,7 +85,7 @@ Current status: **bounded educational Python-subset interpreter only**. It does 
 ### Evidence and Credential Engine — target
 Evidence provenance, assessment version, verification state, public credential verification and revocation.
 
-Current status: **partial private practice evidence** plus existing certificate features elsewhere in PlaceAI. The lab evidence is not public verification/mastery.
+Current status: **partial private evidence foundation** spanning assisted practice, one versioned independent assessment, one simulated-workplace scenario, student-recorded Builder contribution, private Skill Passport evidence, and evidence-aware Mock Interview/Resume/Roadmap integrations. This is not public credential verification, broad mastery, employer validation or government recognition.
 
 ### AI Orchestration Engine — target
 Model routing, versioned prompts, structured validation, retrieval/context, tool permissions, cost/latency, fallbacks, evals and privacy.

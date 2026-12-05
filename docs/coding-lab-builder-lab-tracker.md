@@ -36,3 +36,25 @@ This follow-up extends the same restricted Python interpreter with one-parameter
 
 ## Canonical PlaceAI governance — 2026-12-05
 This feature tracker is subordinate to the repository-wide control files: `AGENTS.md`, `docs/PLACEAI_MASTER_REQUIREMENTS.md`, `docs/PLACEAI_ARCHITECTURE.md`, `docs/PLACEAI_DESIGN_SYSTEM.md`, `docs/PLACEAI_DEVELOPMENT_TRACKER.md`, `docs/PLACEAI_TEST_MATRIX.md`, `docs/PLACEAI_REGRESSION_CHECKLIST.md`, `docs/PLACEAI_KNOWN_ISSUES.md` and `docs/PLACEAI_DEPLOYMENT_LOG.md`. Future lab work must update the canonical tracker and must distinguish implemented, verified, deployed and production-verified states.
+
+
+## Builder discovery and validation evidence — 2026-12-06
+The earlier statement that Builder had no market-validation workflow is superseded by a narrower, truthful first stage. Builder still does **not** claim independent market validation or a complete founder system.
+
+- Added append-only discovery revisions for customer segment, current alternative, riskiest assumption and observable success signal.
+- Added student-recorded validation evidence for interview/observation/survey/usability-test methods with bounded participant type and supports/mixed/challenges outcome.
+- Every validation record is permanently linked to the discovery revision/assumption it tested.
+- A new discovery revision resets the current-revision evidence state while retaining historical validation and its tested assumption.
+- Validation cannot be recorded before discovery; future-dated evidence is rejected.
+- No participant names/contact fields are required; UI warns against names/contact details/sensitive information.
+- Evidence is explicitly student-recorded and not independent market proof, product-market fit, employment, mentor approval or investor approval.
+- Retry idempotency, cross-student isolation, nonstudent denial, bounded project/revision/record counts and deterministic next-action semantics are covered.
+- Alembic `20261206_0040` adds durable discovery/validation tables with project/discovery FKs, uniqueness/check constraints, indexes, RLS and least-privilege grants.
+- Isolated PostgreSQL CI verifies upgrade through 0040, downgrade to 0039, downgrade to 0038 and re-upgrade.
+- Browser regression covers Coding Lab → independent assessment → Virtual Company → Builder discovery → validation → learning-linked task → Skill Passport and mobile widths.
+- Exact functional head: `72a61891e09688bc2c4f6765c3f7d952b76358f0`.
+- Exact preview: `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f`; preview DB remains temporary SQLite.
+- Production is unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+### Next Builder slice
+MVP/product brief revisions linked to the exact discovery revision. This begins the planning stage but still excludes team/repository/pilot/mentor/launch functionality.

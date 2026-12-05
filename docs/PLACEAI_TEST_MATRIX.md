@@ -1,6 +1,6 @@
 # PlaceAI test matrix
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-06  
 **Purpose:** requirement-to-verification traceability. A row is not proof of completion unless its exact-head test result is recorded.
 
 ## Current lab slice
@@ -295,3 +295,30 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Cross-feature regression | full CI | PlaceAI CI, Security Audit, Release Integrity and Capacity Guard all pass on the functional head |
 
 **Scope note:** this improves roadmap starting-point evidence. It does not verify every skill claim, change public-market research into private evidence, or create a mastery/employability/hiring score.
+
+
+## Builder Lab discovery and validation evidence
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| RQ-BUILD-001 discovery/validation partial | API + browser | customer segment, current alternative, riskiest assumption, success signal and real-world finding persist |
+| RQ-BUILD-002 evolving assumptions | API + model | discovery is append-only; current revision is explicit and history remains |
+| Evidence revision integrity | API + PostgreSQL | each validation record has a required FK to the exact discovery revision it tested |
+| Stale-evidence protection | API + browser | new discovery revision resets current evidence counts; history retains its tested assumption |
+| Truthful evidence meaning | API + UI + review | student-recorded findings never become independent market validation, PMF, employment, mentor or investor approval |
+| Validation ordering/time | API | validation requires discovery; future-dated evidence is rejected |
+| Bounded semantics | Pydantic + DB | method, participant type and outcome are constrained |
+| Retry safety | API + DB | request IDs are idempotent per project; conflicting retries are rejected |
+| Non-scoring guidance | API + UI | discovery-missing / evidence-needed / evidence-recorded only |
+| Owner isolation | API | cross-student access is hidden; nonstudent role denied |
+| Durable schema | migration + PostgreSQL | revision 0040 adds discovery/validation tables with FKs, checks, indexes, RLS and least privilege |
+| Rollback | migration | 0040→0039 removes Builder discovery tables while retaining Virtual Company; 0039→0038 then re-upgrades |
+| Browser journey | Playwright | project → discovery → validation → learning task → Skill Passport stays green |
+| Responsive UI | 768/390/320 browser widths | no horizontal overflow in Builder discovery/validation path |
+| XSS-safe rendering | code review | student-entered assumptions/findings render via `textContent` |
+| Serverless shell | static + runtime | app/public/embedded shell align; bootstrap/core use `20261206-builder-discovery1` |
+| Private preview | runtime | anonymous Builder route is 401 + private/no-store + noindex/nofollow |
+| Exact preview | runtime | `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f` health matches `72a61891...`; error scan clean |
+| Cross-feature regression | full CI | CI, Security Audit, Release Integrity, Capacity Guard and release hygiene pass |
+
+**Scope note:** first founder-workspace evidence stage only. KI-007 remains open.

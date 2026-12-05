@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 import pytest
@@ -236,6 +237,122 @@ def test_builder_project_task_and_owner_isolation(lab):
                                   "basis":"Owner task records, server-checked Coding Lab practice, and versioned independent assessment evidence."}
 
 
+
+def test_builder_discovery_validation_is_private_versioned_idempotent_and_truthful(lab):
+    c, h = lab.client, lab.owner
+    project = c.post(
+        "/builder-lab/projects",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Campus meal planning",
+            "problem": "Students struggle to coordinate affordable group meals.",
+        },
+    ).json()
+    path = f"/builder-lab/projects/{project['id']}"
+
+    premature = {
+        "request_id": str(uuid4()),
+        "method": "interview",
+        "participant_type": "student",
+        "observed_on": date.today().isoformat(),
+        "finding": "This should not be accepted before an assumption exists.",
+        "outcome": "mixed",
+    }
+    assert c.post(path + "/validation-records", headers=h, json=premature).status_code == 409
+
+    first = {
+        "request_id": str(uuid4()),
+        "customer_segment": "Students coordinating shared meals",
+        "current_alternative": "Group chats and manual expense notes",
+        "riskiest_assumption": "Students will change their planning workflow to reduce coordination effort",
+        "success_signal": "A student completes a shared plan without returning to the group chat",
+    }
+    saved = c.post(path + "/discovery", headers=h, json=first)
+    assert saved.status_code == 201, saved.text
+    assert c.post(path + "/discovery", headers=h, json=first).json() == saved.json()
+    assert c.post(
+        path + "/discovery",
+        headers=h,
+        json={**first, "customer_segment": "Different segment"},
+    ).status_code == 409
+    assert c.post(path + "/discovery", headers=lab.other, json=first).status_code == 404
+
+    second = {
+        **first,
+        "request_id": str(uuid4()),
+        "riskiest_assumption": "Students will invite at least one peer into the shared plan",
+        "success_signal": "One invited peer adds an item to the same plan",
+    }
+    second_saved = c.post(path + "/discovery", headers=h, json=second)
+    assert second_saved.status_code == 201
+
+    evidence = {
+        "request_id": str(uuid4()),
+        "method": "interview",
+        "participant_type": "student",
+        "observed_on": date.today().isoformat(),
+        "finding": "The student wanted one shared list but did not want to expose personal payment details.",
+        "outcome": "mixed",
+    }
+    recorded = c.post(path + "/validation-records", headers=h, json=evidence)
+    assert recorded.status_code == 201, recorded.text
+    assert recorded.json()["discovery_revision_id"] == second_saved.json()["id"]
+    assert recorded.json()["tested_assumption"] == second["riskiest_assumption"]
+    assert c.post(path + "/validation-records", headers=h, json=evidence).json() == recorded.json()
+    assert c.post(
+        path + "/validation-records",
+        headers=h,
+        json={**evidence, "finding": "Different finding"},
+    ).status_code == 409
+    assert c.post(path + "/validation-records", headers=lab.other, json=evidence).status_code == 404
+    assert c.post(path + "/validation-records", headers=lab.recruiter, json=evidence).status_code == 403
+    assert c.post(
+        path + "/validation-records",
+        headers=h,
+        json={**evidence, "request_id": str(uuid4()), "method": "fabricated"},
+    ).status_code == 422
+    assert c.post(
+        path + "/validation-records",
+        headers=h,
+        json={
+            **evidence,
+            "request_id": str(uuid4()),
+            "observed_on": (date.today() + timedelta(days=1)).isoformat(),
+        },
+    ).status_code == 422
+
+    before_revision = c.get(path, headers=h).json()
+    assert before_revision["discovery"]["revision_count"] == 2
+    summary = before_revision["validation"]["summary"]
+    assert summary["state"] == "evidence_recorded"
+    assert summary["record_count"] == 1
+    assert summary["historical_record_count"] == 1
+    assert summary["counts"] == {"supports": 0, "mixed": 1, "challenges": 0}
+    assert "not independent market validation" in summary["message"].lower()
+    assert "does not independently" in summary["basis"].lower()
+
+    third = {
+        **second,
+        "request_id": str(uuid4()),
+        "riskiest_assumption": "Students will invite a peer before creating a second plan",
+        "success_signal": "A peer joins the first plan before a second plan is created",
+    }
+    assert c.post(path + "/discovery", headers=h, json=third).status_code == 201
+    after_revision = c.get(path, headers=h).json()
+    assert after_revision["discovery"]["revision_count"] == 3
+    assert after_revision["discovery"]["current"]["riskiest_assumption"] == third["riskiest_assumption"]
+    assert after_revision["validation"]["records"][0]["tested_assumption"] == second["riskiest_assumption"]
+    reset = after_revision["validation"]["summary"]
+    assert reset["state"] == "evidence_needed"
+    assert reset["record_count"] == 0
+    assert reset["historical_record_count"] == 1
+    assert reset["counts"] == {"supports": 0, "mixed": 0, "challenges": 0}
+    replay = c.post(path + "/validation-records", headers=h, json=evidence)
+    assert replay.status_code == 201
+    assert replay.json()["discovery_revision_id"] == second_saved.json()["id"]
+
+
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
     settings = SimpleNamespace(is_production=True, database_url="postgresql+psycopg://unused")
     monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
@@ -258,6 +375,8 @@ def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.setenv("VERCEL_ENV", "preview")
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-evidence-slice-20261204")
+    assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-discovery-validation-20261206")
     assert coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-unreviewed")
     assert not coding_lab.enabled()

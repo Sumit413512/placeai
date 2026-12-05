@@ -1,5 +1,5 @@
 """Private coding practice, independent assessment and single-owner builder records."""
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from app.database import Base
 from app.models import generate_uuid, utcnow
 
@@ -62,4 +62,62 @@ class BuilderTask(Base):
     title = Column(String(160), nullable=False)
     concept_id = Column(String(80))
     completed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderDiscoveryRevision(Base):
+    __tablename__ = "builder_lab_discovery_revisions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_discovery_request"),
+        Index("ix_builder_discovery_project", "project_id", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    customer_segment = Column(String(240), nullable=False)
+    current_alternative = Column(Text, nullable=False)
+    riskiest_assumption = Column(Text, nullable=False)
+    success_signal = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderValidationRecord(Base):
+    __tablename__ = "builder_lab_validation_records"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_validation_request"),
+        Index(
+            "ix_builder_validation_project_revision",
+            "project_id",
+            "discovery_revision_id",
+            "observed_on",
+            "created_at",
+        ),
+        CheckConstraint(
+            "method IN ('interview','observation','survey','usability_test')",
+            name="ck_builder_validation_method",
+        ),
+        CheckConstraint(
+            "participant_type IN ('student','faculty','professional','business_owner','other')",
+            name="ck_builder_validation_participant_type",
+        ),
+        CheckConstraint(
+            "outcome IN ('supports','mixed','challenges')",
+            name="ck_builder_validation_outcome",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    discovery_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_discovery_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    request_id = Column(String(36), nullable=False)
+    method = Column(String(30), nullable=False)
+    participant_type = Column(String(30), nullable=False)
+    observed_on = Column(Date, nullable=False)
+    finding = Column(Text, nullable=False)
+    outcome = Column(String(20), nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
