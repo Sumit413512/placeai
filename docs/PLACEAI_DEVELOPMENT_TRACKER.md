@@ -259,17 +259,72 @@ Exact functional-head verification:
 This slice does not create a mastery score, employability score, hiring-readiness score, public credential or employer validation. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`. See `docs/plans/2026-12-05-career-roadmap-evidence-starting-point.md` and `docs/reviews/2026-12-06-career-roadmap-evidence-starting-point-review.md`.
 
 ### CHUNK 9 — Builder Lab problem discovery and validation evidence
-**Status:** Next verified-slice target; implementation starts only from the verified Chunk 8 base  
-Goal: evolve Builder Lab from private projects/tasks into the first persistent founder-workspace stage by recording the target customer/problem context, current alternative, riskiest assumption, explicit success signal and student-recorded real-world validation evidence. The system must preserve an evidence trail, owner isolation and retry safety while avoiding fabricated demand, fabricated customers or automatic claims that an idea is “validated.”
+**Status:** Verified preview slice at corrected functional SHA `72a61891e09688bc2c4f6765c3f7d952b76358f0`; not production-promoted  
+**Draft PR:** #366 — *Add Builder Lab discovery and validation evidence*
+
+Verified:
+- append-only discovery revisions record target customer segment, current alternative/workaround, riskiest assumption and observable success signal,
+- validation evidence records bounded method, participant type, observed date, finding and supports/mixed/challenges outcome,
+- validation cannot be recorded before discovery exists and future-dated evidence is rejected,
+- every validation record is permanently linked to the exact discovery revision/assumption it tested,
+- changing discovery resets the **current** evidence state while preserving historical evidence and its tested assumption,
+- per-project request IDs provide retry idempotency and conflicting retry rejection,
+- server guidance is deterministic and non-scoring: discovery missing / evidence needed / evidence recorded,
+- supporting-only evidence asks for disconfirming evidence instead of declaring validation,
+- student-recorded evidence is explicitly not independent market validation, product-market fit, employment, mentor approval or investor approval,
+- no participant name/contact field is required; the UI warns against names, contact details and other sensitive information,
+- project/discovery/validation reads and mutations remain student-only and owner-scoped,
+- student-entered assumptions/findings render through text content rather than injected HTML,
+- existing Coding Lab-linked Builder tasks and Skill Passport contribution evidence remain intact.
+
+Database/release controls:
+- Alembic revision `20261206_0040` adds discovery and revision-linked validation tables,
+- migration verification covers columns, project/discovery FKs, uniqueness, checks, indexes, RLS, runtime policy and browser-role denial,
+- CI verifies `0036 → 0037 → 0038 → 0039 → 0040`, downgrade `0040 → 0039`, downgrade `0039 → 0038`, then re-upgrade to `0040`,
+- production Lab storage readiness includes the new tables,
+- app/public core JS and Lab CSS remain mirrored,
+- app template, public index and embedded serverless fallback remain aligned,
+- cache key is `20261206-builder-discovery1`.
+
+Independent-review corrections:
+- project-level validation was rejected before the first PR commit in favor of revision-linked evidence so old evidence cannot support a changed assumption,
+- preview verification on `925791d78cec1ae102483d0d15dcb454ee1acb1a` exposed stale cache keys in the embedded serverless shell; shell parity was restored,
+- full CI on `925791d...` correctly failed because `tests/test_ui_shell_regressions.py` still hard-coded the prior Resume/Passport bootstrap cache key,
+- that stale contract was updated to require the new Builder key without weakening cache-busting coverage, producing `72a61891e09688bc2c4f6765c3f7d952b76358f0`.
+
+Exact-head evidence:
+- exact preview `dpl_9kd2E7HKVu3UQqFuD2ptGYPTAP8f` — READY,
+- `/health`: HTTP 200, release SHA exactly `72a61891...`,
+- anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store` and `noindex, nofollow`,
+- root shell and protected bootstrap serve the `20261206-builder-discovery1` asset versions,
+- served core contains discovery, validation and tested-assumption UI,
+- runtime warning/error/fatal scan is clean,
+- pre-optimization bundle remains ~269.99 MB; KI-016 remains open,
+- PlaceAI Security Audit: success,
+- PlaceAI Release Integrity: success,
+- PlaceAI Assessment Capacity Guard: success,
+- PlaceAI CI: success,
+- release hygiene: success.
+
+**Scope verdict:** RQ-BUILD-001 discovery/validation and RQ-BUILD-002 persistent evolving evidence are materially advanced, but KI-007 remains open/in progress because product brief/requirements, architecture/data/API decisions, repository workflows, deployment evidence, feedback/pilots, collaboration and launch/growth are still incomplete.
+
+Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`. See `docs/plans/2026-12-06-builder-discovery-validation.md` and `docs/reviews/2026-12-06-builder-discovery-validation-review.md`.
+
+### CHUNK 10 — Builder Lab MVP product brief
+**Status:** Next verified-slice target; implementation must branch from the recorded Chunk 9 base  
+Goal: add append-only MVP/product-brief revisions linked to the exact discovery revision they were based on, converting evidence into a bounded build hypothesis without a startup/readiness score or fabricated customer/market facts.
 
 First-slice boundary:
-- append-only discovery revisions rather than a giant prompt form,
-- structured validation records with bounded method/outcome categories,
-- no names/contact details required for participants,
-- deterministic evidence summary and next action,
-- student-recorded evidence is explicitly not independent market proof,
-- no AI-generated customer interviews/data,
-- no public sharing, team collaboration, mentor approval, pilot marketplace or funding claims in this slice.
+- cannot create a brief without discovery,
+- capture user outcome, value proposition, 1–7 must-haves, explicit non-goals, success measure and build constraints,
+- every brief is permanently linked to its source discovery revision,
+- a changed discovery revision makes an older brief visibly stale rather than silently rewriting it,
+- historical briefs remain visible,
+- no AI-generated customer needs, demand, market size, investor approval or product-market-fit claim,
+- deterministic state only: discovery required / brief needed / brief current / brief stale after discovery change,
+- owner isolation, retry safety, PostgreSQL/Alembic verification, browser journey and responsive layout are mandatory.
+
+Prepared plan: `docs/plans/2026-12-06-builder-mvp-product-brief.md`.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

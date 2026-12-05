@@ -1,6 +1,6 @@
 # PlaceAI architecture
 
-**Last verified:** 2026-12-05  
+**Last verified:** 2026-12-06  
 **Repository:** `Sumit413512/placeai`
 
 ## Verified current production topology
@@ -68,7 +68,12 @@ Current status: **partial foundation**. Coding Lab deterministic challenge check
 ### Interactive Simulation Engine — target
 Versioned scenario definitions, state, valid actions, event triggers, consequences, objectives, checkpoints and recovery.
 
-Current status: **not implemented as Virtual Company**.
+Current status: **partial foundation**. One stateful, versioned software-engineering simulation is preview-verified with persistent session/event state and explicit simulated-workplace evidence. Multi-role departments, team collaboration, repository integration and broader scenario authoring remain incomplete.
+
+### Builder Product Evidence Engine — target
+Persistent discovery assumptions, real-world validation records, product requirements, architecture decisions, tasks, source/test/deployment evidence, feedback and launch history.
+
+Current status: **partial founder-workspace foundation**. Private projects/tasks plus append-only discovery revisions and revision-linked student-recorded validation evidence are preview-verified. Evidence gathered for an old assumption cannot silently become evidence for a newer assumption. MVP/product brief, requirements traceability, architecture/data/API decisions, repository workflows, deployment records, mentor/pilot verification, collaboration and launch/growth remain incomplete.
 
 ### Secure Execution Engine — target
 Isolated execution jobs with language runtimes, input/output, traces, tests, resource limits, timeouts, persistent workspace and cleanup.
@@ -78,7 +83,7 @@ Current status: **bounded educational Python-subset interpreter only**. It does 
 ### Evidence and Credential Engine — target
 Evidence provenance, assessment version, verification state, public credential verification and revocation.
 
-Current status: **partial private practice evidence** plus existing certificate features elsewhere in PlaceAI. The lab evidence is not public verification/mastery.
+Current status: **partial private evidence foundation** spanning assisted practice, one versioned independent assessment, one simulated-workplace scenario, student-recorded Builder contribution, private Skill Passport evidence, and evidence-aware Mock Interview/Resume/Roadmap integrations. This is not public credential verification, broad mastery, employer validation or government recognition.
 
 ### AI Orchestration Engine — target
 Model routing, versioned prompts, structured validation, retrieval/context, tool permissions, cost/latency, fallbacks, evals and privacy.
