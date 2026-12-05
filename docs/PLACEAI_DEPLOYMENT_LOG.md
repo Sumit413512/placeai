@@ -242,3 +242,31 @@ Never write "production verified" without exact-deployment post-release checks.
 - Score-separation regression evidence: the same PDF/target remains 66/100 before and after adding valid Python assessment evidence; an unchanged revised PDF also remains 66/100. The existing browser flow still reaches revised PDF 100/100 only after the resume text itself adds the missing Redis evidence.
 - Explicit-mapping evidence: Python/Variables may map through current supported concept provenance; SQL/FastAPI/cloud do not receive PlaceAI evidence without an explicit mapping.
 - Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-06 PR #363 Career Roadmap evidence-aware starting-point verification
+- Draft PR: #363.
+- Branch: `feat/career-roadmap-evidence-starting-point-20261205`.
+- First reviewed functional head: `ae599f011649ca9f2ad94fac9276061fab5e40c8`.
+- First exact preview: `dpl_39xuMWM9P1RmnhGzthbNaXcj5Dfm` — READY.
+- Release Integrity, Security Audit and Capacity Guard were green on that head, but full PlaceAI CI correctly failed.
+- CI finding: the new starting-evidence UI reused `.roadmap-cover-chips`, so the existing saved-roadmap browser contract saw four chips instead of the expected three.
+- Correction: self-reported starting skills now use `.roadmap-starting-skill-chips`; the original three-chip assertion remains unchanged and a new assertion covers the starting-skill group.
+- Governance finding: `.github/workflows/ci.yml` and `.github/workflows/security.yml` still limited push runs to `main` and an old Skill Passport branch. Their push triggers now cover all branches so exact stacked heads receive both gates.
+- Corrected verified functional SHA: `1f72928bfc2cf29c43a8fad4b15ed148c4f0c59b`.
+- Exact preview deployment: `dpl_D39kZTgy44qii8AhyaZHawYQURF4`.
+- Preview state: READY.
+- Preview health: HTTP 200; release SHA exactly `1f72928b...`.
+- Preview database: SQLite, temporary by design; no durable-preview claim.
+- Anonymous `/roadmap/status`: HTTP 401 with `private, no-store` and `noindex, nofollow`.
+- Served roadmap runtime uses `.roadmap-starting-skill-chips`; served theme contains the matching style rule.
+- Protected production bootstrap remains present.
+- Runtime warning/error/fatal scan: no entries in the verification window.
+- Vercel build reported a 269.95 MB pre-optimization bundle; this remains the existing bundle-size known issue rather than a new release claim.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success, including the 100-concurrent-submission admission check.
+- PlaceAI CI: success.
+- CI migration evidence: PostgreSQL `0036 → 0037 → 0038 → 0039`, downgrade `0039 → 0038`, then re-upgrade to `0039` all verified.
+- Browser/static evidence includes `tests/test_workspace_content_browser.py: OK`; critical static analysis reported `All checks passed!`; release hygiene reported `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
