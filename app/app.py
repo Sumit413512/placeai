@@ -510,7 +510,7 @@ def root(request: Request):
         '<script src="/static/integration-readiness.js" defer></script>\n'
         '<script src="/static/ai-readiness.js" defer></script>\n'
         '<script src="/static/workspace-experience.js?v=20261123-student-guidance1" defer></script>\n'
-        '<script src="/static/career-roadmap.js?v=20261123-student-guidance1" defer></script>\n'
+        '<script src="/static/career-roadmap.js?v=20261205-evidence-start1" defer></script>\n'
         '<script src="/static/legal-links.js?v=20261202-account-routing" defer></script>\n'
     )
     if "/static/access-portal.js" not in html:
