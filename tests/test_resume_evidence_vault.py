@@ -1,9 +1,11 @@
 import io
 import json
 import pytest
+from uuid import uuid4
 from reportlab.pdfgen.canvas import Canvas
 from app import resume_evidence
-from app.models import Organization, StudentProfile, User, UserRole, Resume, StudentDocument
+from app.lab_models import CodingAssessmentAttempt
+from app.models import Organization, StudentProfile, User, UserRole, Resume, StudentDocument, utcnow
 from app.routers import students, enterprise
 from app.storage import save_file
 from test_learning_hub import hub  # noqa: F401
@@ -266,3 +268,75 @@ def test_ats_scoring_does_not_credit_links_or_unrelated_actions(evidence):
                      'Portfolio https://example.org/work/SQL', 'Built a JavaScript service.'])
     result = resume_evidence.analyze(raw, profile)
     assert [item['status'] for item in result['requirements']] == ['not_found','partial','not_found']
+
+
+def test_passport_evidence_alignment_never_changes_resume_or_draft_score(evidence):
+    api = evidence.client
+    raw = pdf_bytes([
+        'Education: Bachelor of Engineering',
+        'Projects',
+        'Built Python pipelines for 100 records',
+        'Skills: Python, SQL',
+    ])
+    target = {
+        'role': 'Data engineer',
+        'requirements': [
+            {'label': 'Python', 'priority': 'required'},
+            {'label': 'Redis', 'priority': 'preferred'},
+        ],
+    }
+    assert api.post('/students/resume', files={'file': ('resume.pdf', raw, 'application/pdf')}).status_code == 201
+    before = api.post('/students/resume/evidence', json=target)
+    assert before.status_code == 200, before.text
+    assert before.json()['role_score'] == 66
+    assert before.json()['passport_alignment']['ats_score_effect'] == 'none'
+    assert {
+        item['label']: item['status']
+        for item in before.json()['passport_alignment']['requirements']
+    } == {
+        'Python': 'no_supportable_placeai_evidence',
+        'Redis': 'no_supportable_placeai_evidence',
+    }
+
+    evidence.db.add(CodingAssessmentAttempt(
+        user_id=evidence.owner.id,
+        request_id=str(uuid4()),
+        concept_id='python.variables.v1',
+        assessment_id='python.variables.verify.v1',
+        assessment_version='1',
+        evaluator_version='variables-product-v1',
+        variant_id='cart-total',
+        state='submitted',
+        passed=True,
+        submission_digest='6' * 64,
+        submitted_at=utcnow(),
+    ))
+    evidence.db.commit()
+
+    after = api.get('/students/resume/evidence?include_preparation=false')
+    assert after.status_code == 200, after.text
+    payload = after.json()
+    assert payload['alignment']['score'] == 66
+    assert payload['review']['role_score'] == 66
+    by_label = {item['label']: item for item in payload['passport_alignment']['requirements']}
+    assert by_label['Python']['status'] == 'independent_or_simulated'
+    assert by_label['Redis']['status'] == 'no_supportable_placeai_evidence'
+    assert payload['passport_alignment']['ats_score_effect'] == 'none'
+
+    serialized = str(payload['passport_alignment']).lower()
+    for forbidden in ('source_id', 'submission_digest', 'evaluator_version', 'workspace_source'):
+        assert forbidden not in serialized
+
+    draft = api.get('/students/resume/draft')
+    assert draft.status_code == 200, draft.text
+    d = draft.json()
+    checked = api.post('/students/resume/draft', json={
+        'text': d['text'],
+        'content_hash': d['content_hash'],
+        'target_hash': d['target_hash'],
+        'confirmed': True,
+    })
+    assert checked.status_code == 200, checked.text
+    assert checked.json()['original_score'] == 66
+    assert checked.json()['draft_score'] == 66
+    assert 'passport_alignment' not in checked.json()

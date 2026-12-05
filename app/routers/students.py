@@ -31,7 +31,7 @@ from app.services import application_out, create_notification, drive_out, evalua
 from app.student_entitlements import require_student_premium_access
 from app.storage import DB_PREFIX, delete_file, file_download_response, save_file, safe_upload_filename, validate_upload_signature
 from app.storage import read_file_bytes
-from app import resume_ats, resume_evidence
+from app import resume_ats, resume_evidence, skill_passport
 from app.rate_limit import enforce_rate_limit
 from app.ai_rate_limit import student_ai_guard
 
@@ -194,8 +194,12 @@ class RoleTarget(BaseModel):
 @router.get('/resume/evidence')
 def resume_review(include_preparation: bool = True, current_user: User = Depends(require_student_premium_access), db: Session = Depends(get_db)):
     profile = get_or_create_profile(current_user, db)
+    target = resume_evidence.target_config(profile)
     return {'review': resume_evidence.saved_review(profile), 'alignment': resume_evidence.alignment(profile),
-            'target': resume_evidence.target_config(profile), 'presets': resume_evidence.PRESETS,
+            'target': target, 'presets': resume_evidence.PRESETS,
+            'passport_alignment': skill_passport.resume_evidence_alignment(
+                db, current_user, target.get('requirements', []), target_role=target.get('role')
+            ),
             'preparation': resume_evidence.preparation_context(profile, current_user, db) if include_preparation else None,
             'upload_limit_bytes': RESUME_LIMIT_BYTES}
 
@@ -240,7 +244,14 @@ def run_resume_review(request: Request, data: RoleTarget | None = None, current_
     result = resume_evidence.analyze(raw, profile)
     resume.evidence_review_json = json.dumps(result)
     db.commit()
-    return result
+    response = dict(result)
+    response['passport_alignment'] = skill_passport.resume_evidence_alignment(
+        db,
+        current_user,
+        resume_evidence.target_config(profile).get('requirements', []),
+        target_role=profile.target_role,
+    )
+    return response
 
 
 class JobDescription(BaseModel):

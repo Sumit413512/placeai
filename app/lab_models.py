@@ -1,4 +1,4 @@
-"""Private coding practice and single-owner builder project records."""
+"""Private coding practice, independent assessment and single-owner builder records."""
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from app.database import Base
 from app.models import generate_uuid, utcnow
@@ -16,6 +16,28 @@ class CodingEvidence(Base):
     correct = Column(Boolean, nullable=False)
     payload_digest = Column(String(64), nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class CodingAssessmentAttempt(Base):
+    __tablename__ = "coding_lab_assessment_attempts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_id", name="uq_lab_assessment_request"),
+        Index("ix_lab_assessment_owner_concept", "user_id", "concept_id", "started_at"),
+        Index("ix_lab_assessment_owner_state", "user_id", "state", "started_at"),
+    )
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    concept_id = Column(String(80), nullable=False)
+    assessment_id = Column(String(100), nullable=False)
+    assessment_version = Column(String(20), nullable=False)
+    evaluator_version = Column(String(40), nullable=False)
+    variant_id = Column(String(60), nullable=False)
+    state = Column(String(20), nullable=False, default="started")
+    passed = Column(Boolean)
+    submission_digest = Column(String(64))
+    started_at = Column(DateTime, nullable=False, default=utcnow)
+    submitted_at = Column(DateTime)
 
 
 class BuilderProject(Base):

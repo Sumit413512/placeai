@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.ai_rate_limit import student_ai_guard
+from app import skill_passport
 from app.database import get_db
 from app.dependencies import require_student
 from app.models import AuditEvent, StudentProfile, User
@@ -115,7 +116,9 @@ def _record_generation_failure(
 
 
 def _serialize(row: CareerRoadmap) -> dict[str, Any]:
-    roadmap = row.roadmap
+    stored = row.roadmap
+    roadmap = dict(stored)
+    evidence_snapshot = roadmap.pop("_placeai_evidence_snapshot", None)
     return {
         "id": row.id,
         "title": row.title,
@@ -125,6 +128,7 @@ def _serialize(row: CareerRoadmap) -> dict[str, Any]:
         "input": row.request_input,
         "market_snapshot": row.market_snapshot,
         "roadmap": roadmap,
+        "evidence_snapshot": evidence_snapshot,
         "sources": row.sources,
         "estimated_days": roadmap.get("estimated_days"),
         "weekly_hours": roadmap.get("weekly_hours"),
@@ -207,6 +211,7 @@ def generate_roadmap(
     access = ensure_roadmap_access(current_user, db)
     profile = _profile(current_user, db)
     request_data = request.model_dump()
+    evidence_snapshot = skill_passport.roadmap_evidence_snapshot(db, current_user, limit=8)
     provider_diagnostics: dict[str, Any] = {}
     LOGGER.info(
         "Career roadmap generation started access_source=%s region=%s target_role_present=%s",
@@ -219,6 +224,7 @@ def generate_roadmap(
             db=db,
             profile=profile,
             request_data=request_data,
+            evidence_snapshot=evidence_snapshot,
             gateway_token=http_request.headers.get("x-vercel-oidc-token"),
             provider_diagnostics=provider_diagnostics,
         )
@@ -308,6 +314,7 @@ def generate_roadmap(
         "target_role": row.target_role,
         "target_field": row.target_field,
         "source_count": len(sources),
+        "evidence_record_count": int(evidence_snapshot.get("record_count") or 0),
         "access_source": access["access_source"],
         **safe_gateway_diagnostics(provider_diagnostics),
     }
