@@ -159,8 +159,8 @@ def test_resume_passport_alignment_keeps_workspace_mirrors_and_bootstrap_contrac
     assert "app-core.js?v=20261205-resume-passport1" in loader
     assert "app.js?v=20261205-resume-passport1" in html
     assert "app.js?v=20261205-resume-passport1" in embedded
-    assert "/static/app.css?v=20261205-resume-passport1" in html
-    assert "/static/app.css?v=20261205-resume-passport1" in embedded
+    assert "/static/app.css?v=20261205-roadmap-evidence1" in html
+    assert "/static/app.css?v=20261205-roadmap-evidence1" in embedded
 
     assert 'id="resume-passport-alignment"' in core
     assert "PlaceAI evidence alignment" in core
@@ -172,6 +172,32 @@ def test_resume_passport_alignment_keeps_workspace_mirrors_and_bootstrap_contrac
 
 def test_resume_private_surface_is_never_publicly_cacheable() -> None:
     response = client.get("/students/resume/evidence?include_preparation=false")
+    assert response.status_code in {401, 403}
+    assert response.headers.get("cache-control") == "private, no-store"
+    assert response.headers.get("x-robots-tag") == "noindex, nofollow"
+
+
+def test_roadmap_evidence_starting_point_keeps_shell_mirrors_and_private_cache() -> None:
+    roadmap = (ROOT / "app/static/career-roadmap.js").read_text(encoding="utf-8")
+    public_roadmap = (ROOT / "public/static/career-roadmap.js").read_text(encoding="utf-8")
+    css = (ROOT / "app/static/app.css").read_text(encoding="utf-8")
+    public_css = (ROOT / "public/static/app.css").read_text(encoding="utf-8")
+    loader = (ROOT / "public/static/app.js").read_text(encoding="utf-8")
+    html = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
+    public_html = (ROOT / "public/index.html").read_text(encoding="utf-8")
+    embedded = (ROOT / "app/embedded_pages.py").read_text(encoding="utf-8")
+
+    assert roadmap == public_roadmap
+    assert css == public_css
+    assert html == public_html
+    assert "__PLACEAI_PRODUCTION_BOOTSTRAP__" in loader
+    assert "career-roadmap.js?v=20261205-evidence-start1" in loader
+    assert "/static/app.css?v=20261205-roadmap-evidence1" in html
+    assert "/static/app.css?v=20261205-roadmap-evidence1" in embedded
+    assert ".roadmap-starting-evidence" in css
+    assert ".roadmap-evidence-records" in css
+
+    response = client.get("/roadmap/status")
     assert response.status_code in {401, 403}
     assert response.headers.get("cache-control") == "private, no-store"
     assert response.headers.get("x-robots-tag") == "noindex, nofollow"
