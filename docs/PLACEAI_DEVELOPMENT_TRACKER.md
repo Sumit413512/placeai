@@ -177,9 +177,29 @@ Verified:
 
 This is a private evidence foundation, not a public credential. Public sharing, QR verification, revocation, employer validation, government recognition and interoperable credentials remain future slices. See `docs/reviews/2026-12-05-skill-passport-private-evidence-review.md`.
 
-### CHUNK 6 — existing feature evidence integration
-**Status:** Designed next phase; implementation not started  
-Goal: make existing PlaceAI features consume verified evidence rather than remain disconnected tools. Start with one small end-to-end integration chosen after code audit—preferably role-targeted mock interview or resume/ATS evidence consumption—while preserving Study Tracker and current UX contracts. No feature may translate a Skill Passport record into an unsupported mastery, employability or placement score.
+### CHUNK 6 — Mock Interview evidence-grounded defence integration
+**Status:** Verified preview slice at functional SHA `3c04f7b420011d744a78c44a44d42628e2105367`; not production-promoted  
+Verified:
+- only supportable private Skill Passport evidence is eligible for interview grounding,
+- safe interview context excludes source IDs, digests, raw code, hidden evaluator rules and degraded historical provenance,
+- standardized 50-item assessment remains exactly 50 questions,
+- Resume & Project Defence remains exactly 4 questions,
+- exactly one server-owned resume-defence item is replaced when eligible evidence exists,
+- prior evidence chooses what is challenged but grants zero score credit,
+- grader-facing normalization strips evidence-grounding metadata before scoring,
+- AI generation receives bounded context for contradiction avoidance but is explicitly forbidden from creating extra evidence-based questions,
+- ordinary practice and curated Zensar practice remain outside this first evidence-integration slice,
+- compact preflight disclosure explains that evidence does not add points,
+- app/public Mock Interview assets remain mirrored and cache-versioned,
+- provider-outage fallback generation was corrected from an unbounded semantic-dedup loop to bounded deterministic continuity prompts with a hard termination contract,
+- exact preview/runtime/error-log checks are clean,
+- PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed on the corrected exact head.
+
+This integration does not change ATS scoring, interview weighting, hiring decisions, employer validation or public credentials. See `docs/plans/2026-12-05-mock-interview-evidence-defence.md` and `docs/reviews/2026-12-05-mock-interview-evidence-defence-review.md`.
+
+### CHUNK 7 — Resume/ATS evidence alignment
+**Status:** Next controlled integration; implementation not started  
+Goal: connect the existing resume workflow to supportable Skill Passport evidence **without changing the ATS/document score**. The first slice should show which resume claims have independent/simulated/project evidence available, which claims remain document-only/self-reported, and what stronger evidence action is available. No Passport record may silently increase ATS score or fabricate resume content.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
