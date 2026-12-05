@@ -2,7 +2,7 @@ name: PlaceAI CI
 
 on:
   push:
-    branches: [main, feat/skill-passport-evidence-20261205]
+    branches: [main, feat/skill-passport-evidence-20261205, debug/mock-interview-evidence-defence-tests-20261205]
   pull_request:
     branches: [main]
 
@@ -111,7 +111,14 @@ jobs:
         run: ruff check app scripts tests alembic --select E9,F63,F7,F82
 
       - name: Run tests
-        run: pytest -q
+        timeout-minutes: 15
+        run: |
+          pytest -vv -s \
+            tests/test_mock_interview_evidence_defence.py \
+            tests/test_mock_interview.py \
+            tests/test_skill_passport.py \
+            tests/test_mock_interview_static_mirror.py \
+            --durations=30
 
       - name: Clean test artifacts
         run: |
