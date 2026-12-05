@@ -1793,6 +1793,8 @@ body :is(h1, h2, h3, h4, h5),
 #app-shell .roadmap-first-step p{margin:0;color:#554d47;line-height:1.5;font-size:13px}
 #app-shell .roadmap-cover-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 #app-shell .roadmap-cover-chips span{padding:7px 11px;border-radius:9px;background:#f6eee7;border:1px solid #eadbca;font-size:12px;font-weight:650;color:#543c31;overflow-wrap:anywhere}
+#app-shell .roadmap-starting-skill-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+#app-shell .roadmap-starting-skill-chips span{padding:7px 11px;border-radius:9px;background:#f6eee7;border:1px solid #eadbca;font-size:12px;font-weight:650;color:#543c31;overflow-wrap:anywhere}
 #app-shell .roadmap-cover-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:13px;border-top:1px solid #eaded2;color:#78675e;font-size:11px}
 #app-shell .roadmap-detail-intro{margin:0 0 17px}
 #app-shell .roadmap-detail-intro h2{margin:7px 0 5px;font-size:27px;color:#3c2925;line-height:1.25}
@@ -1867,7 +1869,7 @@ body :is(h1, h2, h3, h4, h5),
   body.roadmap-printing #app-shell :is(.roadmap-first-step,.roadmap-cover-skills){padding:11px!important;border-radius:9px!important;break-inside:avoid!important}
   body.roadmap-printing #app-shell .roadmap-first-step strong{font-size:11pt!important}
   body.roadmap-printing #app-shell .roadmap-first-step p{font-size:9pt!important}
-  body.roadmap-printing #app-shell .roadmap-cover-chips span{font-size:8pt!important;padding:5px 7px!important}
+  body.roadmap-printing #app-shell :is(.roadmap-cover-chips,.roadmap-starting-skill-chips) span{font-size:8pt!important;padding:5px 7px!important}
   body.roadmap-printing #app-shell .roadmap-eyebrow{font-size:8pt!important}
   body.roadmap-printing #app-shell .roadmap-cover-footer{font-size:8pt!important}
   body.roadmap-printing #app-shell .roadmap-detail-report{display:block!important;position:static!important;margin:0!important;padding:0!important}
