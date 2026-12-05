@@ -314,20 +314,64 @@ Exact-head evidence:
 Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`. See `docs/plans/2026-12-06-builder-discovery-validation.md` and `docs/reviews/2026-12-06-builder-discovery-validation-review.md`.
 
 ### CHUNK 10 — Builder Lab MVP product brief
-**Status:** Next verified-slice target; implementation must branch from the recorded Chunk 9 base  
-Goal: add append-only MVP/product-brief revisions linked to the exact discovery revision they were based on, converting evidence into a bounded build hypothesis without a startup/readiness score or fabricated customer/market facts.
+**Status:** Implemented and GitHub-verified at functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`; exact Vercel preview blocked by daily deployment quota, so this is **not yet a verified preview slice**  
+**Draft PR:** #367 — *Add evidence-linked Builder MVP product brief*
 
-First-slice boundary:
-- cannot create a brief without discovery,
-- capture user outcome, value proposition, 1–7 must-haves, explicit non-goals, success measure and build constraints,
-- every brief is permanently linked to its source discovery revision,
-- a changed discovery revision makes an older brief visibly stale rather than silently rewriting it,
-- historical briefs remain visible,
-- no AI-generated customer needs, demand, market size, investor approval or product-market-fit claim,
-- deterministic state only: discovery required / brief needed / brief current / brief stale after discovery change,
-- owner isolation, retry safety, PostgreSQL/Alembic verification, browser journey and responsive layout are mandatory.
+Implemented and GitHub-verified:
+- append-only MVP product brief revisions store intended user outcome, value proposition, 1–7 must-haves, explicit non-goals, observable success measure and bounded build constraints,
+- every brief is permanently linked server-side to the exact discovery revision active at creation; client-supplied discovery provenance is rejected,
+- a current discovery must have recorded validation evidence before a new MVP brief can be created,
+- new validation evidence recorded after the current brief produces `brief_review_after_new_evidence` instead of silently treating the plan as current,
+- changing the discovery assumption produces `brief_stale_after_discovery_change`; prior briefs remain historical,
+- current brief is returned and rendered separately from historical revisions,
+- history excludes current, filters before the 10-record response cap, and preserves older current-revision/discovery-revision briefs,
+- retry IDs are idempotent and conflicting retries are rejected,
+- deterministic planning states only: discovery required / validation required / brief needed / brief current / new-evidence review / stale after discovery change,
+- no startup/readiness score, market-demand inference, product-market-fit claim, mentor/investor approval or generated customer facts,
+- existing Builder tasks remain additive; requirements→task traceability is deferred to the next slice rather than breaking task creation.
 
-Prepared plan: `docs/plans/2026-12-06-builder-mvp-product-brief.md`.
+Database/release controls:
+- Alembic revision `20261206_0041` adds `builder_lab_mvp_brief_revisions`,
+- project/discovery FKs, request uniqueness, project/discovery index, RLS and direct browser-role denial are verified,
+- runtime/service roles receive append-only `SELECT, INSERT` privileges for this evidence table,
+- CI verifies `0036 → 0037 → 0038 → 0039 → 0040 → 0041`, downgrade `0041 → 0040 → 0039 → 0038`, then re-upgrade to `0041`,
+- production Lab storage readiness includes the new MVP brief table,
+- app/public core JS and Lab CSS remain byte-identical,
+- app/public/embedded shell HTML is aligned,
+- final candidate cache key is `20261206-builder-mvp-brief2`.
+
+Independent-review corrections:
+- original PR #367 CI exposed that `mvp_brief.history` included the separately returned current revision; serializer semantics were corrected,
+- client-controlled `discovery_revision_id` rejection was added as explicit regression coverage,
+- the branch was merged with final recorded Chunk 9 tracking head `80dceded94bc86c435fe766ce915658cae208274`,
+- history filtering was moved before the 10-item cap so ten historical records remain available when current is newest,
+- UI/browser semantics were corrected so current/latest brief has its own summary container and history contains only older revisions,
+- asset cache advanced from `builder-mvp-brief1` to `builder-mvp-brief2`,
+- superseded CI on `5b4fe6d...` failed exactly one browser assertion that still looked for current inside history; final candidate `bc6333d...` fixed that contract.
+
+Exact-head GitHub evidence at `bc6333d...`:
+- PlaceAI CI: success,
+- full browser regression: success,
+- PostgreSQL/Alembic migration chain through `0041`: success,
+- Python compile: success,
+- frontend JavaScript syntax: success,
+- critical static analysis: success,
+- release hygiene: success,
+- Security Audit: success,
+- Release Integrity: success,
+- Assessment Capacity Guard: success.
+
+Runtime evidence:
+- prior feature preview `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at SHA `3c5e075c68f5d2d836d766eaa11b30ef4b0b57f6` is READY and showed the MVP validation/review/stale states, correct privacy headers/assets and a clean recent runtime warning/error/fatal scan,
+- that preview is superseded by later history/UI/cache corrections and is **not** exact-head release evidence,
+- Vercel currently refuses new deployments because the Free-plan daily deployment/API quota has been reached; a one-time sandbox/CLI fallback was attempted but did not have reusable Vercel CLI authorization and was removed rather than bypassing quota controls,
+- therefore no deployment currently exists for `bc6333d...`.
+
+**Scope verdict:** RQ-BUILD-001 planning and RQ-BUILD-002 persistent evolving evidence advance materially; RQ-BUILD-003 begins with a versioned product brief, but requirements/task traceability, architecture/data/API decisions, code/repository workflow, testing/deployment evidence, feedback/pilots, collaboration and launch/growth remain incomplete.
+
+**Release verdict:** keep PR #367 draft. Do not mark Chunk 10 preview-verified or promote production until Vercel can create an exact deployment for the final head and runtime/privacy/log/browser checks are repeated there.
+
+Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

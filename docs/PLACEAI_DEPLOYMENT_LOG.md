@@ -299,3 +299,25 @@ Never write "production verified" without exact-deployment post-release checks.
 - Release hygiene: success.
 - Production impact: none.
 - Production recheck: `placeai.in` remains on `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv` at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-06 PR #367 Builder MVP product brief
+- Draft PR: #367 — *Add evidence-linked Builder MVP product brief*.
+- Branch: `feat/builder-mvp-product-brief-20261206`.
+- Final recorded Chunk 9 base contained in branch: `80dceded94bc86c435fe766ce915658cae208274`.
+- Current GitHub-verified functional SHA: `bc6333d2a730332b9ecde8b47e8182036e805705`.
+- Alembic revision: `20261206_0041`.
+- Migration chain through 0041, staged downgrade to 0038 and re-upgrade: success.
+- MVP table access verifier confirms RLS, direct browser-role denial and append-only runtime/service privileges (`SELECT, INSERT`).
+- Security Audit: success.
+- Release Integrity: success.
+- Assessment Capacity Guard: success.
+- PlaceAI CI/full browser suite: success.
+- Release hygiene: success.
+- Prior feature preview: `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at `3c5e075...` — READY; verified MVP runtime baseline and privacy headers, but superseded by later history/UI/cache corrections.
+- Current asset version: `20261206-builder-mvp-brief2`.
+- No exact deployment exists for `bc6333d...`: Vercel Free-plan daily deployment/API quota is exhausted.
+- A one-time Vercel sandbox/CLI fallback was attempted; no reusable CLI auth was available, so the sandbox was deleted and quota controls were not bypassed.
+- Preview verification status: **blocked externally / incomplete**.
+- Production impact: none. Production remains `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+- Future deployment-efficiency rule: finish GitHub/migration/browser gates first, then request one exact Vercel preview for the final functional head rather than deploying each intermediate correction.
