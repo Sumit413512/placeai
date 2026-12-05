@@ -266,7 +266,7 @@ def test_generate_market_roadmap_recovers_from_all_provider_failure(monkeypatch)
     monkeypatch.setattr(
         roadmap_service,
         "build_public_market_roadmap",
-        lambda request_data: (public_payload, public_sources, "public_market:remote_feeds_v1"),
+        lambda request_data, evidence_snapshot=None: (public_payload, public_sources, "public_market:remote_feeds_v1"),
     )
 
     diagnostics = {}
@@ -304,3 +304,64 @@ def test_explicit_no_billing_research_skips_all_ai_providers(monkeypatch):
         roadmap_service.generate_market_roadmap(db=None, profile=None, request_data=_request())
     assert error.value.status_code == 503
     assert error.value.detail["code"] == "CURRENT_MARKET_RESEARCH_UNAVAILABLE"
+
+
+def test_public_market_fallback_distinguishes_learn_validate_and_deepen(monkeypatch):
+    request = _request()
+    request["current_skills"] = ["Python", "SQL"]
+    jobs = [{
+        "title": "Data Analyst",
+        "description": "Python SQL Excel",
+        "url": f"https://example.com/evidence-start/{index}",
+        "source": "Test feed",
+        "location": "India",
+    } for index in range(3)]
+    monkeypatch.setattr(roadmap_public_market, "_fetch_jobs", lambda request_data: jobs)
+
+    snapshot = {
+        "version": "placeai-roadmap-evidence-1",
+        "records": [{
+            "evidence_class": "independently_assessed",
+            "title": "Variables and expressions",
+            "verification": "specific_placeai_assessment",
+            "limitation": "Specific assessment evidence; not broad skill mastery.",
+            "tags": ["python", "variables", "expressions"],
+        }],
+        "supportable_tags": ["python", "variables", "expressions"],
+        "record_count": 1,
+        "scoring": False,
+    }
+    payload, sources, model = roadmap_public_market.build_public_market_roadmap(
+        request,
+        evidence_snapshot=snapshot,
+    )
+
+    assert model == "public_market:remote_feeds_v1"
+    assert len(sources) == 3
+    assert payload["market_snapshot"]["in_demand_skills"][:3] == ["SQL", "Python", "Excel"] or set(
+        payload["market_snapshot"]["in_demand_skills"][:3]
+    ) == {"SQL", "Python", "Excel"}
+    first = payload["phases"][0]
+    combined = " ".join(first["outcomes"])
+    assert "Learn Excel" in combined
+    assert "Validate your self-reported SQL" in combined
+    assert "Deepen and transfer Python" in combined
+    assert "does not establish broad mastery" in combined
+    assert any(
+        "self-reported starting points" in note
+        for note in payload["market_snapshot"]["market_notes"]
+    )
+
+
+def test_public_market_starting_point_status_never_upgrades_self_report_without_evidence():
+    reported = roadmap_public_market._known_skills({"current_skills": ["Python", "SQL"]})
+    supported = {"python"}
+    assert roadmap_public_market._starting_point_status(
+        "Python", reported=reported, supported=supported
+    ) == "evidence_backed"
+    assert roadmap_public_market._starting_point_status(
+        "SQL", reported=reported, supported=supported
+    ) == "reported_only"
+    assert roadmap_public_market._starting_point_status(
+        "Excel", reported=reported, supported=supported
+    ) == "not_reported"
