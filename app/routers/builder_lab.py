@@ -2,7 +2,7 @@
 from datetime import date
 import json
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
@@ -12,9 +12,12 @@ from app.coding_lab_engine import public_lesson
 from app.database import get_db
 from app.dependencies import require_student
 from app.lab_models import (
+    BuilderArchitectureDecisionRequirement,
+    BuilderArchitectureDecisionRevision,
     BuilderDiscoveryRevision,
     BuilderMvpBriefRevision,
     BuilderProject,
+    BuilderRequirementRevision,
     BuilderTask,
     BuilderValidationRecord,
     CodingAssessmentAttempt,
@@ -41,6 +44,7 @@ class TaskInput(Input):
     request_id: UUID
     title: str = Field(min_length=2, max_length=160)
     concept_id: str | None = Field(default=None, max_length=80)
+    requirement_revision_id: str | None = Field(default=None, max_length=80)
 
 
 class TaskUpdate(Input):
@@ -99,17 +103,90 @@ class MvpBriefInput(Input):
         return cleaned
 
 
+class RequirementInput(Input):
+    request_id: UUID
+    source_must_have: str = Field(min_length=2, max_length=240)
+    title: str = Field(min_length=3, max_length=160)
+    description: str = Field(min_length=5, max_length=1600)
+    acceptance_criteria: list[str] = Field(min_length=1, max_length=7)
+    priority: Literal["must", "should", "could"]
+
+    @field_validator("acceptance_criteria")
+    @classmethod
+    def bounded_acceptance_criteria(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        seen = set()
+        for item in values:
+            if not isinstance(item, str):
+                raise ValueError("Acceptance criteria must be text.")
+            value = item.strip()
+            if len(value) < 3 or len(value) > 300:
+                raise ValueError("Each acceptance criterion must be between 3 and 300 characters.")
+            folded = value.casefold()
+            if folded in seen:
+                raise ValueError("Duplicate acceptance criteria are not allowed.")
+            seen.add(folded)
+            cleaned.append(value)
+        return cleaned
+
+
+class ArchitectureDecisionInput(Input):
+    request_id: UUID
+    decision_type: Literal["architecture", "data", "api", "security"]
+    decision: str = Field(min_length=5, max_length=1600)
+    rationale: str = Field(min_length=5, max_length=1600)
+    alternatives: list[str] = Field(min_length=1, max_length=7)
+    risks: list[str] = Field(min_length=1, max_length=7)
+    requirement_revision_ids: list[str] = Field(min_length=1, max_length=7)
+
+    @field_validator("alternatives", "risks")
+    @classmethod
+    def bounded_decision_lists(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        seen = set()
+        for item in values:
+            if not isinstance(item, str):
+                raise ValueError("Decision list items must be text.")
+            value = item.strip()
+            if len(value) < 2 or len(value) > 300:
+                raise ValueError("Decision list items must be between 2 and 300 characters.")
+            folded = value.casefold()
+            if folded in seen:
+                raise ValueError("Duplicate decision list items are not allowed.")
+            seen.add(folded)
+            cleaned.append(value)
+        return cleaned
+
+    @field_validator("requirement_revision_ids")
+    @classmethod
+    def unique_requirement_revision_ids(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        seen = set()
+        for item in values:
+            value = str(item).strip()
+            if not value or len(value) > 80:
+                raise ValueError("Requirement revision IDs are invalid.")
+            if value in seen:
+                raise ValueError("Duplicate requirement references are not allowed.")
+            seen.add(value)
+            cleaned.append(value)
+        return cleaned
+
+
 def project_data(row):
     return {"id": row.id, "title": row.title, "problem": row.problem}
 
 
-def task_data(row):
+def task_data(row, requirement=None):
     return {
         "id": row.id,
         "title": row.title,
         "completed": row.completed,
         "concept_id": row.concept_id,
         "concept_title": public_lesson(row.concept_id)["title"] if row.concept_id else None,
+        "requirement_revision_id": row.requirement_revision_id,
+        "requirement_key": requirement.requirement_key if requirement else None,
+        "requirement_title": requirement.title if requirement else None,
     }
 
 
@@ -262,6 +339,189 @@ def validation_summary(discovery, records, historical_record_count=0):
     }
 
 
+def requirement_data(row):
+    return {
+        "id": row.id,
+        "requirement_key": row.requirement_key,
+        "mvp_brief_revision_id": row.mvp_brief_revision_id,
+        "source_must_have": row.source_must_have,
+        "title": row.title,
+        "description": row.description,
+        "acceptance_criteria": json.loads(row.acceptance_criteria_json),
+        "priority": row.priority,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def architecture_decision_data(row, requirements):
+    return {
+        "id": row.id,
+        "decision_key": row.decision_key,
+        "mvp_brief_revision_id": row.mvp_brief_revision_id,
+        "decision_type": row.decision_type,
+        "decision": row.decision,
+        "rationale": row.rationale,
+        "alternatives": json.loads(row.alternatives_json),
+        "risks": json.loads(row.risks_json),
+        "requirements": [
+            {
+                "id": item.id,
+                "requirement_key": item.requirement_key,
+                "title": item.title,
+            }
+            for item in requirements
+        ],
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def latest_by_key(rows, key_name):
+    result = {}
+    for row in rows:
+        key = getattr(row, key_name)
+        if key not in result:
+            result[key] = row
+    return result
+
+
+def current_mvp_context(db, project_id):
+    discovery = latest_discovery(db, project_id)
+    validation_rows = (
+        db.query(BuilderValidationRecord).filter_by(
+            project_id=project_id,
+            discovery_revision_id=discovery.id,
+        ).order_by(
+            BuilderValidationRecord.created_at.desc(),
+            BuilderValidationRecord.id.desc(),
+        ).limit(50).all()
+        if discovery else []
+    )
+    brief_rows = db.query(BuilderMvpBriefRevision).filter_by(project_id=project_id).order_by(
+        BuilderMvpBriefRevision.created_at.desc(),
+        BuilderMvpBriefRevision.id.desc(),
+    ).limit(25).all()
+    state = mvp_brief_state(discovery, brief_rows, current_validation_rows=validation_rows)
+    return discovery, state
+
+
+def require_current_mvp_brief(db, project_id):
+    _, state = current_mvp_context(db, project_id)
+    if state["state"] != "brief_current" or state["current"] is None:
+        raise HTTPException(
+            409,
+            "Review and save a current MVP brief before editing engineering planning.",
+        )
+    return state["current"]
+
+
+def validate_requirement_must_have(current_mvp, source_must_have):
+    must_haves = json.loads(current_mvp.must_have_json)
+    if source_must_have not in must_haves:
+        raise HTTPException(
+            422,
+            "Requirement source must match one must-have from the current MVP brief.",
+        )
+
+
+def current_requirement_revisions(db, project_id, mvp_brief_revision_id):
+    rows = db.query(BuilderRequirementRevision).filter_by(project_id=project_id).order_by(
+        BuilderRequirementRevision.created_at.desc(),
+        BuilderRequirementRevision.id.desc(),
+    ).limit(100).all()
+    latest = latest_by_key(rows, "requirement_key")
+    return [
+        item
+        for item in latest.values()
+        if item.mvp_brief_revision_id == mvp_brief_revision_id
+    ]
+
+
+def requirement_rows_by_ids(db, project_id, revision_ids):
+    rows = db.query(BuilderRequirementRevision).filter(
+        BuilderRequirementRevision.project_id == project_id,
+        BuilderRequirementRevision.id.in_(revision_ids),
+    ).all()
+    by_id = {item.id: item for item in rows}
+    if set(by_id) != set(revision_ids):
+        raise HTTPException(422, "One or more requirement revisions do not belong to this project.")
+    return [by_id[item] for item in revision_ids]
+
+
+def validate_current_requirement_ids(db, project_id, mvp_brief_revision_id, revision_ids):
+    rows = requirement_rows_by_ids(db, project_id, revision_ids)
+    latest = {
+        item.requirement_key: item
+        for item in current_requirement_revisions(db, project_id, mvp_brief_revision_id)
+    }
+    for item in rows:
+        if item.mvp_brief_revision_id != mvp_brief_revision_id:
+            raise HTTPException(409, "Architecture decisions may reference only current MVP requirements.")
+        current = latest.get(item.requirement_key)
+        if current is None or current.id != item.id:
+            raise HTTPException(409, "Architecture decisions may reference only the latest requirement revision.")
+    return rows
+
+
+def decision_requirements(db, decision_ids):
+    result = {item: [] for item in decision_ids}
+    if not decision_ids:
+        return result
+    links = db.query(BuilderArchitectureDecisionRequirement).filter(
+        BuilderArchitectureDecisionRequirement.decision_revision_id.in_(decision_ids)
+    ).all()
+    requirement_ids = {item.requirement_revision_id for item in links}
+    requirements = {
+        item.id: item
+        for item in db.query(BuilderRequirementRevision).filter(
+            BuilderRequirementRevision.id.in_(requirement_ids or [""])
+        ).all()
+    }
+    for link in links:
+        requirement = requirements.get(link.requirement_revision_id)
+        if requirement is not None:
+            result.setdefault(link.decision_revision_id, []).append(requirement)
+    for values in result.values():
+        values.sort(key=lambda item: (item.requirement_key, item.id))
+    return result
+
+
+def planning_summary(mvp_state, requirement_rows, current_requirements, decision_rows, current_decisions):
+    if mvp_state["state"] != "brief_current":
+        return {
+            "state": "planning_blocked_by_mvp",
+            "message": "Engineering planning is paused until the MVP brief is current.",
+            "next_action": mvp_state["next_action"],
+            "can_edit": False,
+        }
+    if not current_requirements:
+        if requirement_rows or decision_rows:
+            return {
+                "state": "planning_stale_after_mvp_change",
+                "message": "Earlier requirements or decisions belong to an older MVP brief.",
+                "next_action": "Create current requirements from the revised MVP brief before adding architecture decisions.",
+                "can_edit": True,
+            }
+        return {
+            "state": "requirements_needed",
+            "message": "The current MVP brief has no engineering requirements yet.",
+            "next_action": "Write one must-have requirement with observable acceptance criteria.",
+            "can_edit": True,
+        }
+    if not current_decisions:
+        return {
+            "state": "architecture_needed",
+            "message": "Current requirements exist, but architecture/data/API/security decisions are not recorded yet.",
+            "next_action": "Record a decision, its rationale, alternatives, risks and the requirements it supports.",
+            "can_edit": True,
+        }
+    return {
+        "state": "planning_current",
+        "message": "Current requirements and architecture decisions are linked to the active MVP brief.",
+        "next_action": "Create implementation tasks linked to the exact requirement revisions they implement.",
+        "can_edit": True,
+    }
+
+
 def latest_discovery(db, project_id):
     return db.query(BuilderDiscoveryRevision).filter_by(project_id=project_id).order_by(
         BuilderDiscoveryRevision.created_at.desc(),
@@ -368,9 +628,78 @@ def detail(
             if historical_discovery is not None:
                 discovery_by_id[discovery_id] = historical_discovery
 
+    current_mvp = mvp_state["current"] if mvp_state["state"] == "brief_current" else None
+    requirement_rows = db.query(BuilderRequirementRevision).filter_by(project_id=row.id).order_by(
+        BuilderRequirementRevision.created_at.desc(),
+        BuilderRequirementRevision.id.desc(),
+    ).limit(100).all()
+    latest_requirements = latest_by_key(requirement_rows, "requirement_key")
+    priority_order = {"must": 0, "should": 1, "could": 2}
+    current_requirements = sorted(
+        [
+            item
+            for item in latest_requirements.values()
+            if current_mvp is not None and item.mvp_brief_revision_id == current_mvp.id
+        ],
+        key=lambda item: (priority_order.get(item.priority, 99), item.requirement_key),
+    )
+
+    decision_rows = db.query(BuilderArchitectureDecisionRevision).filter_by(project_id=row.id).order_by(
+        BuilderArchitectureDecisionRevision.created_at.desc(),
+        BuilderArchitectureDecisionRevision.id.desc(),
+    ).limit(50).all()
+    latest_decisions = latest_by_key(decision_rows, "decision_key")
+    latest_decision_candidates = [
+        item
+        for item in latest_decisions.values()
+        if current_mvp is not None and item.mvp_brief_revision_id == current_mvp.id
+    ]
+    candidate_links = decision_requirements(
+        db,
+        [item.id for item in latest_decision_candidates],
+    )
+    current_requirement_ids = {item.id for item in current_requirements}
+    current_decisions = sorted(
+        [
+            item
+            for item in latest_decision_candidates
+            if candidate_links.get(item.id)
+            and all(
+                requirement.id in current_requirement_ids
+                for requirement in candidate_links.get(item.id, [])
+            )
+        ],
+        key=lambda item: (item.decision_type, item.decision_key),
+    )
+    displayed_decisions = list(current_decisions)
+    current_decision_ids = {item.id for item in current_decisions}
+    for item in decision_rows:
+        if item.id not in current_decision_ids and len(displayed_decisions) < 20:
+            displayed_decisions.append(item)
+    requirement_links = decision_requirements(db, [item.id for item in displayed_decisions])
+
+    requirement_map = {item.id: item for item in requirement_rows}
+    for task in tasks:
+        if task.requirement_revision_id and task.requirement_revision_id not in requirement_map:
+            requirement = db.get(BuilderRequirementRevision, task.requirement_revision_id)
+            if requirement is not None:
+                requirement_map[requirement.id] = requirement
+
+    planning = planning_summary(
+        mvp_state,
+        requirement_rows,
+        current_requirements,
+        decision_rows,
+        current_decisions,
+    )
+    current_decision_ids = {item.id for item in current_decisions}
+
     return {
         **project_data(row),
-        "tasks": [task_data(task) for task in tasks],
+        "tasks": [
+            task_data(task, requirement_map.get(task.requirement_revision_id))
+            for task in tasks
+        ],
         "evidence": {
             "tasks_total": len(tasks),
             "tasks_completed": sum(1 for task in tasks if task.completed),
@@ -432,6 +761,33 @@ def detail(
             "basis": (
                 "Student-authored planning revisions linked to discovery provenance; "
                 "PlaceAI does not infer product-market fit, investor approval or market demand."
+            ),
+        },
+        "engineering_planning": {
+            **planning,
+            "mvp_brief_revision_id": current_mvp.id if current_mvp else None,
+            "requirements": {
+                "current": [requirement_data(item) for item in current_requirements],
+                "history": [
+                    requirement_data(item)
+                    for item in requirement_rows
+                    if item.id not in current_requirement_ids
+                ][:10],
+            },
+            "architecture_decisions": {
+                "current": [
+                    architecture_decision_data(item, requirement_links.get(item.id, []))
+                    for item in current_decisions
+                ],
+                "history": [
+                    architecture_decision_data(item, requirement_links.get(item.id, []))
+                    for item in displayed_decisions
+                    if item.id not in current_decision_ids
+                ][:10],
+            },
+            "basis": (
+                "Student-authored requirement and engineering-decision revisions linked to the current MVP brief; "
+                "PlaceAI does not certify that these decisions are optimal, scalable or mentor-approved."
             ),
         },
     }
@@ -607,6 +963,247 @@ def add_mvp_brief(
     return mvp_brief_data(row, discovery)
 
 
+def requirement_payload_matches(row, body):
+    return (
+        row.source_must_have,
+        row.title,
+        row.description,
+        json.loads(row.acceptance_criteria_json),
+        row.priority,
+    ) == (
+        body.source_must_have,
+        body.title,
+        body.description,
+        body.acceptance_criteria,
+        body.priority,
+    )
+
+
+@router.post("/projects/{project_id}/requirements", status_code=201)
+def add_requirement(
+    project_id: str,
+    body: RequirementInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderRequirementRevision).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    if existing:
+        if not requirement_payload_matches(existing, body):
+            raise HTTPException(409, "Request already belongs to a different requirement revision.")
+        return requirement_data(existing)
+
+    current_mvp = require_current_mvp_brief(db, project.id)
+    validate_requirement_must_have(current_mvp, body.source_must_have)
+    if db.query(BuilderRequirementRevision).filter_by(project_id=project.id).count() >= 100:
+        raise HTTPException(409, "Requirement revision limit reached.")
+    row = BuilderRequirementRevision(
+        project_id=project.id,
+        mvp_brief_revision_id=current_mvp.id,
+        requirement_key="REQ-" + uuid4().hex[:12].upper(),
+        request_id=request_id,
+        source_must_have=body.source_must_have,
+        title=body.title,
+        description=body.description,
+        acceptance_criteria_json=json.dumps(body.acceptance_criteria, ensure_ascii=False),
+        priority=body.priority,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return requirement_data(row)
+
+
+@router.post("/projects/{project_id}/requirements/{requirement_key}/revisions", status_code=201)
+def revise_requirement(
+    project_id: str,
+    requirement_key: str,
+    body: RequirementInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderRequirementRevision).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    if existing:
+        if existing.requirement_key != requirement_key or not requirement_payload_matches(existing, body):
+            raise HTTPException(409, "Request already belongs to a different requirement revision.")
+        return requirement_data(existing)
+
+    prior = db.query(BuilderRequirementRevision).filter_by(
+        project_id=project.id, requirement_key=requirement_key
+    ).first()
+    if prior is None:
+        raise HTTPException(404, "Requirement not found.")
+    current_mvp = require_current_mvp_brief(db, project.id)
+    validate_requirement_must_have(current_mvp, body.source_must_have)
+    if db.query(BuilderRequirementRevision).filter_by(project_id=project.id).count() >= 100:
+        raise HTTPException(409, "Requirement revision limit reached.")
+    row = BuilderRequirementRevision(
+        project_id=project.id,
+        mvp_brief_revision_id=current_mvp.id,
+        requirement_key=requirement_key,
+        request_id=request_id,
+        source_must_have=body.source_must_have,
+        title=body.title,
+        description=body.description,
+        acceptance_criteria_json=json.dumps(body.acceptance_criteria, ensure_ascii=False),
+        priority=body.priority,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return requirement_data(row)
+
+
+def decision_payload_matches(row, body, requirement_ids):
+    return (
+        row.decision_type,
+        row.decision,
+        row.rationale,
+        json.loads(row.alternatives_json),
+        json.loads(row.risks_json),
+        sorted(requirement_ids),
+    ) == (
+        body.decision_type,
+        body.decision,
+        body.rationale,
+        body.alternatives,
+        body.risks,
+        sorted(body.requirement_revision_ids),
+    )
+
+
+def existing_decision_requirement_ids(db, decision_revision_id):
+    return [
+        item.requirement_revision_id
+        for item in db.query(BuilderArchitectureDecisionRequirement).filter_by(
+            decision_revision_id=decision_revision_id
+        ).all()
+    ]
+
+
+def create_decision_revision(db, project, current_mvp, decision_key, request_id, body):
+    requirements = validate_current_requirement_ids(
+        db,
+        project.id,
+        current_mvp.id,
+        body.requirement_revision_ids,
+    )
+    row = BuilderArchitectureDecisionRevision(
+        project_id=project.id,
+        mvp_brief_revision_id=current_mvp.id,
+        decision_key=decision_key,
+        request_id=request_id,
+        decision_type=body.decision_type,
+        decision=body.decision,
+        rationale=body.rationale,
+        alternatives_json=json.dumps(body.alternatives, ensure_ascii=False),
+        risks_json=json.dumps(body.risks, ensure_ascii=False),
+    )
+    db.add(row)
+    db.flush()
+    for requirement in requirements:
+        db.add(BuilderArchitectureDecisionRequirement(
+            decision_revision_id=row.id,
+            requirement_revision_id=requirement.id,
+        ))
+    db.commit()
+    db.refresh(row)
+    return architecture_decision_data(row, requirements)
+
+
+@router.post("/projects/{project_id}/architecture-decisions", status_code=201)
+def add_architecture_decision(
+    project_id: str,
+    body: ArchitectureDecisionInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderArchitectureDecisionRevision).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    if existing:
+        ids = existing_decision_requirement_ids(db, existing.id)
+        if not decision_payload_matches(existing, body, ids):
+            raise HTTPException(409, "Request already belongs to a different architecture decision revision.")
+        return architecture_decision_data(
+            existing,
+            requirement_rows_by_ids(db, project.id, ids),
+        )
+
+    current_mvp = require_current_mvp_brief(db, project.id)
+    if db.query(BuilderArchitectureDecisionRevision).filter_by(project_id=project.id).count() >= 50:
+        raise HTTPException(409, "Architecture decision revision limit reached.")
+    return create_decision_revision(
+        db,
+        project,
+        current_mvp,
+        "ADR-" + uuid4().hex[:12].upper(),
+        request_id,
+        body,
+    )
+
+
+@router.post("/projects/{project_id}/architecture-decisions/{decision_key}/revisions", status_code=201)
+def revise_architecture_decision(
+    project_id: str,
+    decision_key: str,
+    body: ArchitectureDecisionInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderArchitectureDecisionRevision).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    if existing:
+        ids = existing_decision_requirement_ids(db, existing.id)
+        if existing.decision_key != decision_key or not decision_payload_matches(existing, body, ids):
+            raise HTTPException(409, "Request already belongs to a different architecture decision revision.")
+        requirements = db.query(BuilderRequirementRevision).filter(
+            BuilderRequirementRevision.id.in_(ids or [""])
+        ).all()
+        return architecture_decision_data(existing, requirements)
+
+    prior = db.query(BuilderArchitectureDecisionRevision).filter_by(
+        project_id=project.id, decision_key=decision_key
+    ).first()
+    if prior is None:
+        raise HTTPException(404, "Architecture decision not found.")
+    current_mvp = require_current_mvp_brief(db, project.id)
+    if db.query(BuilderArchitectureDecisionRevision).filter_by(project_id=project.id).count() >= 50:
+        raise HTTPException(409, "Architecture decision revision limit reached.")
+    return create_decision_revision(
+        db,
+        project,
+        current_mvp,
+        decision_key,
+        request_id,
+        body,
+    )
+
+
 @router.post("/projects/{project_id}/tasks", status_code=201)
 def task(
     project_id: str,
@@ -624,9 +1221,32 @@ def task(
         project_id=row.id, request_id=str(body.request_id)
     ).first()
     if existing:
-        if (existing.title, existing.concept_id) != (body.title, body.concept_id):
+        if (
+            existing.title,
+            existing.concept_id,
+            existing.requirement_revision_id,
+        ) != (
+            body.title,
+            body.concept_id,
+            body.requirement_revision_id,
+        ):
             raise HTTPException(409, "Request already belongs to a different task.")
-        return task_data(existing)
+        requirement = (
+            db.get(BuilderRequirementRevision, existing.requirement_revision_id)
+            if existing.requirement_revision_id else None
+        )
+        return task_data(existing, requirement)
+
+    requirement = None
+    if body.requirement_revision_id:
+        current_mvp = require_current_mvp_brief(db, row.id)
+        requirements = validate_current_requirement_ids(
+            db,
+            row.id,
+            current_mvp.id,
+            [body.requirement_revision_id],
+        )
+        requirement = requirements[0]
     if db.query(BuilderTask).filter_by(project_id=row.id).count() >= 100:
         raise HTTPException(409, "Task limit reached.")
     item = BuilderTask(
@@ -634,11 +1254,12 @@ def task(
         request_id=str(body.request_id),
         title=body.title,
         concept_id=body.concept_id,
+        requirement_revision_id=body.requirement_revision_id,
     )
     db.add(item)
     db.commit()
     db.refresh(item)
-    return task_data(item)
+    return task_data(item, requirement)
 
 
 @router.patch("/projects/{project_id}/tasks/{task_id}")
@@ -658,4 +1279,8 @@ def update(
         raise HTTPException(404, "Task not found.")
     item.completed = body.completed
     db.commit()
-    return task_data(item)
+    requirement = (
+        db.get(BuilderRequirementRevision, item.requirement_revision_id)
+        if item.requirement_revision_id else None
+    )
+    return task_data(item, requirement)

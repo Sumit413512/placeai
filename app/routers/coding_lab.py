@@ -5,9 +5,12 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from app.lab_models import (
+    BuilderArchitectureDecisionRequirement,
+    BuilderArchitectureDecisionRevision,
     BuilderDiscoveryRevision,
     BuilderMvpBriefRevision,
     BuilderProject,
+    BuilderRequirementRevision,
     BuilderTask,
     BuilderValidationRecord,
     CodingAssessmentAttempt,
@@ -56,6 +59,9 @@ def storage_ready(db):
             BuilderDiscoveryRevision,
             BuilderValidationRecord,
             BuilderMvpBriefRevision,
+            BuilderRequirementRevision,
+            BuilderArchitectureDecisionRevision,
+            BuilderArchitectureDecisionRequirement,
         ):
             db.execute(select(model).limit(0))
         return True

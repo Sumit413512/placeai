@@ -8,9 +8,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.lab_models import (
+    BuilderArchitectureDecisionRequirement,
+    BuilderArchitectureDecisionRevision,
     BuilderDiscoveryRevision,
     BuilderMvpBriefRevision,
     BuilderProject,
+    BuilderRequirementRevision,
     BuilderTask,
     BuilderValidationRecord,
     CodingAssessmentAttempt,
@@ -35,10 +38,13 @@ def test_private_lab_records_persist_on_postgres():
                 CodingEvidence,
                 CodingAssessmentAttempt,
                 BuilderProject,
-                BuilderTask,
                 BuilderDiscoveryRevision,
                 BuilderValidationRecord,
                 BuilderMvpBriefRevision,
+                BuilderRequirementRevision,
+                BuilderArchitectureDecisionRevision,
+                BuilderArchitectureDecisionRequirement,
+                BuilderTask,
             ):
                 model.__table__.create(db)
         with Session(scoped) as db:
@@ -91,8 +97,44 @@ def test_private_lab_records_persist_on_postgres():
                 constraints_json=json.dumps(["No participant contact details"]),
             )
             db.add(brief)
+            db.flush()
+            requirement_request_id = str(uuid4())
+            requirement = BuilderRequirementRevision(
+                project_id=project_id,
+                mvp_brief_revision_id=brief.id,
+                requirement_key="REQ-POSTGRES",
+                request_id=requirement_request_id,
+                source_must_have="Shared plan",
+                title="Persist shared plan",
+                description="The shared plan survives a new database session.",
+                acceptance_criteria_json=json.dumps(["Reload returns the saved plan"]),
+                priority="must",
+            )
+            db.add(requirement)
+            db.flush()
+            decision_request_id = str(uuid4())
+            decision = BuilderArchitectureDecisionRevision(
+                project_id=project_id,
+                mvp_brief_revision_id=brief.id,
+                decision_key="ADR-POSTGRES",
+                request_id=decision_request_id,
+                decision_type="data",
+                decision="Persist the first plan in relational state",
+                rationale="The MVP needs recoverable owner-scoped state",
+                alternatives_json=json.dumps(["Browser-only state"]),
+                risks_json=json.dumps(["Additional database dependency"]),
+            )
+            db.add(decision)
+            db.flush()
+            link = BuilderArchitectureDecisionRequirement(
+                decision_revision_id=decision.id,
+                requirement_revision_id=requirement.id,
+            )
+            item.requirement_revision_id = requirement.id
+            db.add(link)
             db.commit()
             task_id, discovery_id, validation_id, brief_id = item.id, discovery.id, validation.id, brief.id
+            requirement_id, decision_id, link_id = requirement.id, decision.id, link.id
         with Session(scoped) as db:
             assert db.get(CodingEvidence, evidence_id).correct
             assert db.get(CodingAssessmentAttempt, assessment_id).passed
@@ -105,6 +147,14 @@ def test_private_lab_records_persist_on_postgres():
             stored_brief = db.get(BuilderMvpBriefRevision, brief_id)
             assert stored_brief.discovery_revision_id == discovery_id
             assert json.loads(stored_brief.must_have_json) == ["Shared plan", "Shared total"]
+            stored_requirement = db.get(BuilderRequirementRevision, requirement_id)
+            assert stored_requirement.mvp_brief_revision_id == brief_id
+            assert stored_requirement.source_must_have == "Shared plan"
+            stored_decision = db.get(BuilderArchitectureDecisionRevision, decision_id)
+            assert stored_decision.mvp_brief_revision_id == brief_id
+            stored_link = db.get(BuilderArchitectureDecisionRequirement, link_id)
+            assert stored_link.requirement_revision_id == requirement_id
+            assert db.get(BuilderTask, task_id).requirement_revision_id == requirement_id
             db.get(BuilderTask, task_id).completed = True
             db.commit()
         with Session(scoped) as db:
@@ -138,6 +188,41 @@ def test_private_lab_records_persist_on_postgres():
                 non_goals_json=json.dumps([]),
                 success_measure="Duplicate request",
                 constraints_json=json.dumps([]),
+            ))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+            db.add(BuilderRequirementRevision(
+                project_id=project_id,
+                mvp_brief_revision_id=brief_id,
+                requirement_key="REQ-DUPLICATE",
+                request_id=requirement_request_id,
+                source_must_have="Shared plan",
+                title="Duplicate",
+                description="Duplicate request",
+                acceptance_criteria_json=json.dumps(["Duplicate"]),
+                priority="must",
+            ))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+            db.add(BuilderArchitectureDecisionRevision(
+                project_id=project_id,
+                mvp_brief_revision_id=brief_id,
+                decision_key="ADR-DUPLICATE",
+                request_id=decision_request_id,
+                decision_type="data",
+                decision="Duplicate",
+                rationale="Duplicate request",
+                alternatives_json=json.dumps(["Alternative"]),
+                risks_json=json.dumps(["Risk"]),
+            ))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+            db.add(BuilderArchitectureDecisionRequirement(
+                decision_revision_id=decision_id,
+                requirement_revision_id=requirement_id,
             ))
             with pytest.raises(IntegrityError):
                 db.commit()
