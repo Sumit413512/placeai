@@ -139,6 +139,46 @@
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ');
   }
 
+  const evidenceClassLabel = {
+    independently_assessed:'Independent assessment',
+    simulated_workplace:'Simulated workplace',
+    project_contribution:'Builder contribution'
+  };
+
+  function evidenceStartingPointHtml(data, esc) {
+    const input = data?.input || {};
+    const reported = Array.isArray(input.current_skills) ? input.current_skills.filter(Boolean) : [];
+    const snapshot = data?.evidence_snapshot;
+    if (!snapshot || typeof snapshot !== 'object') {
+      return '<section class="roadmap-starting-evidence panel" aria-label="PlaceAI evidence starting point">' +
+        '<div class="roadmap-starting-evidence-head"><div><span class="roadmap-eyebrow">YOUR STARTING POINT</span><h2>PlaceAI evidence snapshot</h2></div></div>' +
+        '<p>This saved roadmap does not contain a generation-time PlaceAI evidence snapshot. Your original roadmap and market sources remain unchanged.</p></section>';
+    }
+    const tags = new Set((Array.isArray(snapshot.supportable_tags) ? snapshot.supportable_tags : []).map(normalizeSkill));
+    const records = Array.isArray(snapshot.records) ? snapshot.records : [];
+    const reportedBacked = reported.filter(skill => tags.has(normalizeSkill(skill)));
+    const reportedOnly = reported.filter(skill => !tags.has(normalizeSkill(skill)));
+    const chips = values => values.length
+      ? '<div class="roadmap-evidence-chips">' + values.map(value => '<span>' + esc(value) + '</span>').join('') + '</div>'
+      : '<p class="muted-copy">None recorded for this category.</p>';
+    const recordList = records.length
+      ? '<ul class="roadmap-evidence-records">' + records.map(record =>
+          '<li><strong>' + esc(evidenceClassLabel[record.evidence_class] || record.evidence_class || 'PlaceAI evidence') + '</strong>' +
+          '<span>' + esc(record.title || 'Evidence record') + '</span>' +
+          '<small>' + esc(record.limitation || '') + '</small></li>'
+        ).join('') + '</ul>'
+      : '<p class="muted-copy">No supportable PlaceAI evidence was available when this roadmap was generated.</p>';
+    return '<section class="roadmap-starting-evidence panel" aria-label="PlaceAI evidence starting point">' +
+      '<div class="roadmap-starting-evidence-head"><div><span class="roadmap-eyebrow">YOUR STARTING POINT</span><h2>Your PlaceAI evidence starting point</h2><p>Reported skills remain your input. Evidence-backed means PlaceAI has narrow related evidence, not broad mastery or hiring readiness.</p></div><button type="button" class="button button-secondary" data-view="skill-passport">Open Skill Passport</button></div>' +
+      '<div class="roadmap-starting-grid">' +
+        '<div><strong>Reported + related evidence</strong>' + chips(reportedBacked) + '<small>Use these skills for deepen, transfer and application work.</small></div>' +
+        '<div><strong>Reported only — validate next</strong>' + chips(reportedOnly) + '<small>Keep these as self-reported until you create reviewable evidence.</small></div>' +
+      '</div>' +
+      recordList +
+      '<p class="roadmap-starting-note">No score is generated. Simulation is not employment, and Builder contributions remain student-recorded.</p>' +
+    '</section>';
+  }
+
   function roadmapHtml(data, esc, fmtDate) {
     if (!data) return '';
     const roadmap = data.roadmap || {};
@@ -150,9 +190,14 @@
     const targets = Array.isArray(market.target_roles) && market.target_roles.length ? market.target_roles : (Array.isArray(input.target_roles) ? input.target_roles : []);
     const target = targets[0] || data.title || 'Your target role';
     const region = market.region || data.market_region || input.market_region || 'India';
-    const currentSkills = new Set((Array.isArray(input.current_skills) ? input.current_skills : []).map(normalizeSkill));
+    const hasEvidenceSnapshot = Boolean(data.evidence_snapshot && typeof data.evidence_snapshot === 'object');
+    const snapshot = hasEvidenceSnapshot ? data.evidence_snapshot : {};
+    const legacyReportedSkills = new Set((Array.isArray(input.current_skills) ? input.current_skills : []).map(normalizeSkill));
+    const supportableSkills = hasEvidenceSnapshot
+      ? new Set((Array.isArray(snapshot.supportable_tags) ? snapshot.supportable_tags : []).map(normalizeSkill))
+      : legacyReportedSkills;
     const priorityGaps = (Array.isArray(market.in_demand_skills) ? market.in_demand_skills : [])
-      .filter(skill => !currentSkills.has(normalizeSkill(skill))).slice(0, 6);
+      .filter(skill => !supportableSkills.has(normalizeSkill(skill))).slice(0, 6);
     const firstPhase = phases[0] || {};
     const marketSignals = Array.isArray(market.demand_signals) ? market.demand_signals.slice(0, 5) : [];
     const marketNotes = Array.isArray(market.market_notes) ? market.market_notes.slice(0, 4) : [];
@@ -249,6 +294,7 @@
           '<div class="roadmap-plan-toolbar-copy"><span class="section-kicker">YOUR SAVED PLAN</span><small>Updated ' + esc(fmtDate(latest.created_at)) + '</small></div>' +
           '<div class="roadmap-plan-toolbar-actions"><button class="button button-primary" type="button" data-study-roadmap="' + esc(latest.id) + '">Track this roadmap</button><button class="button button-secondary" type="button" data-action="roadmap-adjust">Adjust roadmap</button><button class="button button-secondary" type="button" data-action="roadmap-print">Print / save PDF</button></div>' +
         '</section>' +
+        evidenceStartingPointHtml(latest, esc) +
         roadmapHtml(latest, esc, fmtDate) +
         '<details class="roadmap-adjust-panel panel"><summary><span><strong>Adjust roadmap inputs</strong><small>Change your target, starting point or weekly pace, then rebuild with current market evidence.</small></span><span aria-hidden="true">+</span></summary><div class="roadmap-adjust-body">' + editor + '</div></details>';
     } else {

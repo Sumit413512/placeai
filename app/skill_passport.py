@@ -503,6 +503,47 @@ def _resume_alignment_records(db: Session, user: User) -> list[dict]:
     return records
 
 
+def roadmap_evidence_snapshot(db: Session, user: User, limit: int = 8) -> dict:
+    """Return a bounded server-owned evidence snapshot for career planning.
+
+    Self-reported profile skills and assisted practice are intentionally absent.
+    The snapshot is narrow evidence context, never a mastery/readiness score.
+    """
+    limit = max(0, min(int(limit), 12))
+    records = _resume_alignment_records(db, user)
+    safe_records: list[dict] = []
+    supportable_tags: set[str] = set()
+
+    for record in records:
+        tags = sorted(str(tag).casefold() for tag in record.get("tags", set()) if str(tag).strip())
+        if not tags:
+            continue
+        safe = {
+            key: value
+            for key, value in record.items()
+            if key != "tags" and value is not None
+        }
+        safe["tags"] = tags
+        safe_records.append(safe)
+        supportable_tags.update(tags)
+        if len(safe_records) >= limit:
+            break
+
+    return {
+        "version": "placeai-roadmap-evidence-1",
+        "records": safe_records,
+        "supportable_tags": sorted(supportable_tags),
+        "record_count": len(safe_records),
+        "scoring": False,
+        "limitations": [
+            "This snapshot contains narrow supportable PlaceAI evidence, not broad skill mastery.",
+            "Self-reported profile skills and assisted practice are not included as supportable evidence.",
+            "Simulated workplace evidence is not employment history.",
+            "Builder contribution evidence is student-recorded and not independent skill verification.",
+        ],
+    }
+
+
 def resume_evidence_alignment(
     db: Session,
     user: User,

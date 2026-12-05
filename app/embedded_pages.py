@@ -20,7 +20,7 @@ INDEX_HTML = '''<!doctype html>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=20261205-resume-passport1">
+  <link rel="stylesheet" href="/static/app.css?v=20261205-roadmap-evidence1">
   <link rel="stylesheet" href="/static/brand.css">
 <link rel="canonical" href="https://www.placeai.in/">
 <meta property="og:type" content="website">

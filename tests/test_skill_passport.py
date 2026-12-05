@@ -525,3 +525,66 @@ def test_resume_evidence_alignment_excludes_degraded_and_self_reported_only_reco
     assert row["status"] == "no_supportable_placeai_evidence"
     assert row["evidence"] == []
     assert alignment["stronger_evidence_requirement_count"] == 0
+
+
+def test_roadmap_evidence_snapshot_is_bounded_supportable_owner_private_and_non_scoring(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        owner = db.get(User, passport.owner_id)
+        snapshot = skill_passport_service.roadmap_evidence_snapshot(db, owner, limit=8)
+        other = db.get(User, passport.other_id)
+        other_snapshot = skill_passport_service.roadmap_evidence_snapshot(db, other, limit=8)
+
+    assert snapshot["version"] == "placeai-roadmap-evidence-1"
+    assert snapshot["scoring"] is False
+    assert snapshot["record_count"] == 3
+    assert [item["evidence_class"] for item in snapshot["records"]] == [
+        "independently_assessed", "simulated_workplace", "project_contribution"
+    ]
+    assert "python" in snapshot["supportable_tags"]
+    assert "variables" in snapshot["supportable_tags"]
+    assert any("not broad skill mastery" in item.lower() for item in snapshot["limitations"])
+    assert any("not employment history" in item.lower() for item in snapshot["limitations"])
+    assert any("student-recorded" in item.lower() for item in snapshot["limitations"])
+
+    serialized = str(snapshot).lower()
+    for forbidden in (
+        "source_id",
+        "request_id",
+        "submission_digest",
+        "initial_patch_digest",
+        "final_patch_digest",
+        "workspace_source",
+        "evaluator_version",
+        "payload_digest",
+    ):
+        assert forbidden not in serialized
+    assert "self_reported" not in serialized
+    assert "practice_observed" not in serialized
+
+    # The other student only has assisted practice in the shared fixture.
+    assert other_snapshot["record_count"] == 0
+    assert other_snapshot["supportable_tags"] == []
+
+
+def test_roadmap_evidence_snapshot_excludes_degraded_history_and_self_report_only(passport):
+    with passport.sessions() as db:
+        db.add(CodingAssessmentAttempt(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            concept_id="python.variables.v1",
+            assessment_id="python.variables.verify.v1",
+            assessment_version="missing-history",
+            evaluator_version="variables-product-v1",
+            variant_id="cart-total",
+            state="submitted",
+            passed=True,
+            submission_digest="3" * 64,
+            submitted_at=utcnow(),
+        ))
+        db.commit()
+        owner = db.get(User, passport.owner_id)
+        snapshot = skill_passport_service.roadmap_evidence_snapshot(db, owner)
+
+    assert snapshot["record_count"] == 0
+    assert snapshot["supportable_tags"] == []
