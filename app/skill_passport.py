@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 
 from sqlalchemy.orm import Session
 
@@ -420,6 +421,169 @@ def interview_evidence_context(db: Session, user: User, limit: int = 3) -> list[
         if len(context) >= limit:
             break
     return context
+
+
+
+_RESUME_TAG_STOPWORDS = {
+    "and", "the", "with", "for", "from", "skill", "skills", "experience",
+    "knowledge", "project", "projects", "software", "engineering", "engineer",
+    "development", "developer", "role", "work", "working", "using", "use",
+}
+
+
+def _resume_terms(value: str | None) -> set[str]:
+    return {
+        token
+        for token in re.findall(r"[a-z0-9+#]+", str(value or "").casefold())
+        if len(token) >= 2 and token not in _RESUME_TAG_STOPWORDS
+    }
+
+
+def _concept_resume_tags(concept_id: str | None) -> set[str]:
+    """Return only explicit, deterministic tags supported by the concept identity."""
+    if not concept_id:
+        return set()
+    concept_id = str(concept_id).strip().casefold()
+    tags = _resume_terms(concept_title(concept_id))
+    if concept_id.startswith("python."):
+        tags.add("python")
+    return tags
+
+
+def _resume_alignment_records(db: Session, user: User) -> list[dict]:
+    records: list[dict] = []
+
+    for item in _assessments(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        tags = _concept_resume_tags(source.get("concept_id"))
+        if not tags:
+            continue
+        records.append({
+            "evidence_class": "independently_assessed",
+            "title": item["title"],
+            "verification": "specific_placeai_assessment",
+            "limitation": "Specific PlaceAI assessment evidence; not broad skill mastery.",
+            "tags": tags,
+        })
+
+    for item in _simulations(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        tags: set[str] = set()
+        for concept_id in SCENARIO_CONCEPTS.get(source.get("scenario_id"), set()):
+            tags.update(_concept_resume_tags(concept_id))
+        if not tags:
+            continue
+        records.append({
+            "evidence_class": "simulated_workplace",
+            "title": item["title"],
+            "ticket_id": source.get("ticket_id"),
+            "verification": "placeai_simulation",
+            "limitation": "Simulated workplace evidence; not employment history or employer validation.",
+            "tags": tags,
+        })
+
+    for item in _builder(db, user):
+        source = item.get("source") or {}
+        tags = _concept_resume_tags(source.get("concept_id"))
+        if not tags:
+            continue
+        records.append({
+            "evidence_class": "project_contribution",
+            "title": item["title"],
+            "project_title": source.get("project_title"),
+            "verification": "student_recorded_contribution",
+            "limitation": "Student-recorded Builder contribution; not independent skill verification.",
+            "tags": tags,
+        })
+
+    return records
+
+
+def resume_evidence_alignment(
+    db: Session,
+    user: User,
+    requirements: list[dict] | None,
+    *,
+    target_role: str | None = None,
+) -> dict:
+    """Map selected resume requirements to related private PlaceAI evidence.
+
+    The result is deliberately categorical and separate from document/ATS scoring.
+    """
+    records = _resume_alignment_records(db, user)
+    rows = []
+    for raw in requirements or []:
+        label = " ".join(str((raw or {}).get("label") or "").split())[:100]
+        if len(label) < 2:
+            continue
+        priority = "preferred" if (raw or {}).get("priority") == "preferred" else "required"
+        requirement_terms = _resume_terms(label)
+        matched = []
+        for record in records:
+            matched_terms = sorted(requirement_terms & record["tags"])
+            if not matched_terms:
+                continue
+            safe = {
+                key: value
+                for key, value in record.items()
+                if key != "tags" and value is not None
+            }
+            safe["matched_terms"] = matched_terms
+            matched.append(safe)
+
+        matched.sort(
+            key=lambda item: (
+                0 if item["evidence_class"] == "independently_assessed"
+                else 1 if item["evidence_class"] == "simulated_workplace"
+                else 2,
+                item["title"].casefold(),
+            )
+        )
+        has_stronger = any(
+            item["evidence_class"] in {"independently_assessed", "simulated_workplace"}
+            for item in matched
+        )
+        has_project = any(item["evidence_class"] == "project_contribution" for item in matched)
+        status = (
+            "independent_or_simulated"
+            if has_stronger else
+            "student_recorded_project"
+            if has_project else
+            "no_supportable_placeai_evidence"
+        )
+        rows.append({
+            "label": label,
+            "priority": priority,
+            "status": status,
+            "evidence": matched[:3],
+            "note": (
+                "Related PlaceAI evidence exists for part of this requirement; it does not prove the full requirement."
+                if matched else
+                "No currently supportable PlaceAI evidence is mapped to this requirement."
+            ),
+        })
+
+    return {
+        "version": "placeai-resume-passport-alignment-1",
+        "target_role": " ".join(str(target_role or "").split())[:160],
+        "requirements": rows,
+        "stronger_evidence_requirement_count": sum(
+            row["status"] == "independent_or_simulated" for row in rows
+        ),
+        "student_recorded_requirement_count": sum(
+            row["status"] == "student_recorded_project" for row in rows
+        ),
+        "total_requirements": len(rows),
+        "ats_score_effect": "none",
+        "note": (
+            "PlaceAI evidence alignment is separate from ATS/document scoring. "
+            "Evidence does not add resume points, prove broad mastery, or create a hiring recommendation."
+        ),
+    }
 
 
 def build_passport(db: Session, user: User) -> dict:

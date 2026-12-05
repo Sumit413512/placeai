@@ -733,6 +733,41 @@
   const evidenceQuote = q => `<blockquote><p>${esc(q.quote)}</p><cite>Resume · page ${q.page}, extracted line ${q.line}</cite></blockquote>`;
   const atsStates = {documented:'Evidence found', partial:'Mention only', not_found:'No evidence found'};
 
+  const passportEvidenceStatus = {
+    independent_or_simulated:'Related assessed or simulated evidence',
+    student_recorded_project:'Student-recorded project evidence',
+    no_supportable_placeai_evidence:'No supportable PlaceAI evidence yet'
+  };
+  const passportEvidenceClass = {
+    independently_assessed:'Independent assessment',
+    simulated_workplace:'Simulated workplace',
+    project_contribution:'Builder contribution'
+  };
+
+  function passportAlignmentMarkup(alignment) {
+    if (!alignment || !Array.isArray(alignment.requirements) || !alignment.requirements.length) return '';
+    const rows = alignment.requirements.map(item => {
+      const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+      const cards = evidence.length ? evidence.map(record => {
+        const matched = Array.isArray(record.matched_terms) && record.matched_terms.length
+          ? ` · matched: ${record.matched_terms.map(esc).join(', ')}`
+          : '';
+        return `<li><strong>${esc(passportEvidenceClass[record.evidence_class] || record.evidence_class)}</strong><span>${esc(record.title || 'PlaceAI evidence')}${matched}</span><small>${esc(record.limitation || '')}</small></li>`;
+      }).join('') : '<li class="resume-passport-empty">No currently supportable PlaceAI evidence is mapped to this requirement.</li>';
+      return `<article class="resume-passport-row" data-passport-status="${esc(item.status)}">
+        <header><div><strong>${esc(item.label)}</strong><small>${esc(item.priority)}</small></div><span class="resume-passport-status ${esc(item.status)}">${esc(passportEvidenceStatus[item.status] || item.status)}</span></header>
+        <p>${esc(item.note || '')}</p>
+        <ul>${cards}</ul>
+      </article>`;
+    }).join('');
+    return `<section id="resume-passport-alignment" class="resume-passport-alignment" aria-labelledby="resume-passport-title">
+      <div class="resume-passport-head"><div><span>Private PlaceAI evidence</span><h2 id="resume-passport-title">PlaceAI evidence alignment</h2><p>Related evidence is shown separately from your PDF review. It does not change ATS score, revised-PDF score or hiring status.</p></div><button type="button" class="button button-secondary" data-view="skill-passport">Open Skill Passport</button></div>
+      <div class="resume-passport-summary"><strong>${alignment.stronger_evidence_requirement_count || 0}</strong><span>requirement(s) with assessed or simulated evidence</span><strong>${alignment.student_recorded_requirement_count || 0}</strong><span>with student-recorded project evidence</span></div>
+      <div class="resume-passport-grid">${rows}</div>
+      <p class="resume-passport-note">${esc(alignment.note || 'PlaceAI evidence alignment is separate from ATS/document scoring.')}</p>
+    </section>`;
+  }
+
   function atsResultMarkup(review) {
     if (!review || review.role_score == null) return '';
     const requirements = [...review.requirements].sort((a, b) => b.weight * (1 - b.credit) - a.weight * (1 - a.credit));
@@ -841,7 +876,7 @@
           <button type="submit" class="button button-primary" id="ats-check" ${resume ? '' : 'disabled'}>Check ATS match</button>
           <p id="ats-check-status" role="status">${resume ? '' : 'Upload a PDF to check your match.'}</p>
         </form></section>
-        <div id="ats-result">${atsResultMarkup(data.alignment?.current ? data.review : null)}</div>
+        <div id="ats-result">${atsResultMarkup(data.alignment?.current ? data.review : null)}${passportAlignmentMarkup(data.passport_alignment)}</div>
       </div></div>`;
     const host = $('#resume-workspace');
     const form = $('#resume-target-form', host), inputs = $('#evidence-requirements', host), result = $('#ats-result', host);
@@ -941,7 +976,7 @@
       try {
         const review = await api('/students/resume/evidence', {method:'POST',body:JSON.stringify({role,requirements})});
         if (!form.isConnected) return;
-        result.innerHTML = atsResultMarkup(review);
+        result.innerHTML = atsResultMarkup(review) + passportAlignmentMarkup(review.passport_alignment);
         formStatus.textContent = '';
         $('#resume-ats-result', result)?.focus();
       } catch (error) { formStatus.textContent = error.message; }

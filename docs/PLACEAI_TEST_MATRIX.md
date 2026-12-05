@@ -247,3 +247,27 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Cross-feature regression | full CI | pytest reaches 100%, Lab browser journey remains green, static analysis/release hygiene pass |
 
 **Scope note:** evidence changes the interview challenge, not the candidate's score, ATS score, hiring status or employability score.
+
+
+## Resume/ATS Skill Passport evidence alignment
+
+| Requirement | Verification | Verified behavior |
+|---|---|---|
+| ATS score isolation | API regression | same PDF/target remains 66/100 before and after adding valid Python independent assessment evidence |
+| Revised-PDF score isolation | API regression | unchanged draft remains 66/100; Passport evidence is absent from draft score response |
+| Explicit concept mapping | Skill Passport unit | Python/Variables map through explicit supported concept identity; simulation only through `SCENARIO_CONCEPTS`; Builder only through linked concept |
+| Unsupported skill safety | unit/API/browser | SQL, FastAPI, cloud and Redis receive no PlaceAI evidence without an explicit mapping |
+| Evidence-class truthfulness | unit/UI | independent/simulated evidence is distinct from student-recorded Builder evidence |
+| Degraded history exclusion | unit regression | unavailable/mismatched historical provenance cannot create stronger resume evidence alignment |
+| Self-report/practice exclusion | unit regression | profile claims and assisted practice alone do not create strong resume evidence |
+| Owner isolation | unit/API | another student's records never appear in alignment |
+| Safe response | unit/API | no source IDs, digests, raw code, workspace source or hidden evaluator metadata |
+| No second score | interface/static | UI is categorical only; no Passport percentage, ATS bonus or employability/hiring score |
+| Existing ATS quote contract | API/browser | document scoring and exact PDF quotes remain unchanged |
+| Existing revised PDF workflow | browser | 66/100 becomes 100/100 only after real Redis text is added to the revised PDF |
+| Workspace mirror | static contract | app JS == public app-core; app CSS == public CSS; protected public bootstrap remains separate |
+| Cache privacy | unit/preview | `/students/resume*` fails closed with private/no-store/noindex, including unauthenticated 401 |
+| Exact preview | runtime | health SHA matches functional head, resume-passport1 assets served, no error/fatal logs |
+| Cross-feature regression | full CI | isolated PostgreSQL migration gate, Lab browser, Resume browser, static analysis and release hygiene pass |
+
+**Scope note:** this aligns private PlaceAI evidence with selected resume requirements. It does not change ATS/document scoring, verify the entire resume claim, auto-write a resume, prove broad mastery, or create a hiring recommendation.

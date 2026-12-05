@@ -423,3 +423,105 @@ def test_interview_evidence_context_excludes_degraded_historical_assessment(pass
         db.commit()
         owner = db.get(User, passport.owner_id)
         assert skill_passport_service.interview_evidence_context(db, owner) == []
+
+
+def test_resume_evidence_alignment_uses_only_explicit_supportable_tags(passport):
+    seed_full_owner_evidence(passport)
+    with passport.sessions() as db:
+        project = BuilderProject(
+            owner_id=passport.owner_id,
+            request_id=str(uuid4()),
+            title="Loop practice project",
+            problem="Use a loop in a bounded student project.",
+        )
+        db.add(project)
+        db.flush()
+        db.add(BuilderTask(
+            project_id=project.id,
+            request_id=str(uuid4()),
+            title="Add a running total loop",
+            concept_id="python.loops.v1",
+            completed=True,
+        ))
+        db.commit()
+
+        owner = db.get(User, passport.owner_id)
+        alignment = skill_passport_service.resume_evidence_alignment(
+            db,
+            owner,
+            [
+                {"label": "Python", "priority": "required"},
+                {"label": "Variables", "priority": "required"},
+                {"label": "Loops", "priority": "preferred"},
+                {"label": "SQL", "priority": "required"},
+                {"label": "FastAPI", "priority": "preferred"},
+                {"label": "Cloud deployment", "priority": "preferred"},
+            ],
+            target_role="Backend intern",
+        )
+        other = db.get(User, passport.other_id)
+        other_alignment = skill_passport_service.resume_evidence_alignment(
+            db,
+            other,
+            [{"label": "Python", "priority": "required"}],
+            target_role="Backend intern",
+        )
+
+    rows = {item["label"]: item for item in alignment["requirements"]}
+    assert alignment["ats_score_effect"] == "none"
+    assert rows["Python"]["status"] == "independent_or_simulated"
+    assert rows["Variables"]["status"] == "independent_or_simulated"
+    assert rows["Loops"]["status"] == "student_recorded_project"
+    assert [item["evidence_class"] for item in rows["Loops"]["evidence"]] == ["project_contribution"]
+    assert rows["SQL"]["status"] == "no_supportable_placeai_evidence"
+    assert rows["FastAPI"]["status"] == "no_supportable_placeai_evidence"
+    assert rows["Cloud deployment"]["status"] == "no_supportable_placeai_evidence"
+    assert alignment["stronger_evidence_requirement_count"] == 2
+    assert alignment["student_recorded_requirement_count"] == 1
+    assert alignment["total_requirements"] == 6
+    assert "does not add resume points" in alignment["note"]
+
+    serialized = str(alignment).lower()
+    for forbidden in (
+        "source_id",
+        "submission_digest",
+        "initial_patch_digest",
+        "final_patch_digest",
+        "workspace_source",
+        "evaluator_version",
+    ):
+        assert forbidden not in serialized
+
+    # The other student only has assisted practice in the shared fixture.
+    assert other_alignment["requirements"][0]["status"] == "no_supportable_placeai_evidence"
+    assert other_alignment["stronger_evidence_requirement_count"] == 0
+
+
+def test_resume_evidence_alignment_excludes_degraded_and_self_reported_only_records(passport):
+    with passport.sessions() as db:
+        db.add(CodingAssessmentAttempt(
+            user_id=passport.owner_id,
+            request_id=str(uuid4()),
+            concept_id="python.variables.v1",
+            assessment_id="python.variables.verify.v1",
+            assessment_version="missing-history",
+            evaluator_version="variables-product-v1",
+            variant_id="cart-total",
+            state="submitted",
+            passed=True,
+            submission_digest="7" * 64,
+            submitted_at=utcnow(),
+        ))
+        db.commit()
+        owner = db.get(User, passport.owner_id)
+        alignment = skill_passport_service.resume_evidence_alignment(
+            db,
+            owner,
+            [{"label": "Python", "priority": "required"}],
+            target_role="Software engineer",
+        )
+
+    row = alignment["requirements"][0]
+    assert row["status"] == "no_supportable_placeai_evidence"
+    assert row["evidence"] == []
+    assert alignment["stronger_evidence_requirement_count"] == 0
