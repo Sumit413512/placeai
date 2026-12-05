@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import User, UserRole
-from app.lab_models import CodingAssessmentAttempt
+from app.lab_models import BuilderArchitectureDecisionRequirement, CodingAssessmentAttempt
 from app.utils import create_access_token
 from app.routers import coding_lab, builder_lab
 
@@ -689,6 +689,81 @@ def test_builder_requirements_architecture_and_task_traceability(lab):
     assert detail["state"] == "planning_current"
     assert detail["architecture_decisions"]["current"][0]["id"] == first_decision["id"]
     assert "does not certify" in detail["basis"].lower()
+
+    # Defense in depth: even deliberately corrupted stored association data must not
+    # expose another student's requirement or make it part of this project's decision.
+    other_project = c.post(
+        "/builder-lab/projects",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Other private project",
+            "problem": "This project belongs to the second student only.",
+        },
+    ).json()
+    other_path = f"/builder-lab/projects/{other_project['id']}"
+    assert c.post(
+        other_path + "/discovery",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "customer_segment": "Other student group",
+            "current_alternative": "Private notes",
+            "riskiest_assumption": "The other group needs a separate private workflow",
+            "success_signal": "One private workflow is completed",
+        },
+    ).status_code == 201
+    assert c.post(
+        other_path + "/validation-records",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "method": "observation",
+            "participant_type": "student",
+            "observed_on": date.today().isoformat(),
+            "finding": "The other student's evidence must remain isolated.",
+            "outcome": "supports",
+        },
+    ).status_code == 201
+    assert c.post(
+        other_path + "/mvp-briefs",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "user_outcome": "The other student keeps one private workflow.",
+            "value_proposition": "Keep the other project isolated.",
+            "must_haves": ["Other private scope"],
+            "non_goals": ["Cross-project sharing"],
+            "success_measure": "The other project remains private.",
+            "constraints": ["No cross-project disclosure"],
+        },
+    ).status_code == 201
+    other_requirement = c.post(
+        other_path + "/requirements",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "source_must_have": "Other private scope",
+            "title": "Foreign private requirement",
+            "description": "This requirement must never appear in the owner's project response.",
+            "acceptance_criteria": ["Only the other student can read it"],
+            "priority": "must",
+        },
+    )
+    assert other_requirement.status_code == 201, other_requirement.text
+    with lab.sessions() as db:
+        db.add(BuilderArchitectureDecisionRequirement(
+            decision_revision_id=first_decision["id"],
+            requirement_revision_id=other_requirement.json()["id"],
+        ))
+        db.commit()
+
+    isolated = c.get(path, headers=h).json()["engineering_planning"]
+    assert isolated["state"] == "planning_current"
+    current_decision = isolated["architecture_decisions"]["current"][0]
+    assert current_decision["id"] == first_decision["id"]
+    assert {item["id"] for item in current_decision["requirements"]} == {second_requirement["id"]}
+    assert "Foreign private requirement" not in str(isolated)
 
     task_payload = {
         "request_id": str(uuid4()),

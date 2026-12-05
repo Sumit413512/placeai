@@ -462,7 +462,7 @@ def validate_current_requirement_ids(db, project_id, mvp_brief_revision_id, revi
     return rows
 
 
-def decision_requirements(db, decision_ids):
+def decision_requirements(db, decision_ids, project_id):
     result = {item: [] for item in decision_ids}
     if not decision_ids:
         return result
@@ -473,7 +473,8 @@ def decision_requirements(db, decision_ids):
     requirements = {
         item.id: item
         for item in db.query(BuilderRequirementRevision).filter(
-            BuilderRequirementRevision.id.in_(requirement_ids or [""])
+            BuilderRequirementRevision.id.in_(requirement_ids or [""]),
+            BuilderRequirementRevision.project_id == project_id,
         ).all()
     }
     for link in links:
@@ -657,6 +658,7 @@ def detail(
     candidate_links = decision_requirements(
         db,
         [item.id for item in latest_decision_candidates],
+        row.id,
     )
     current_requirement_ids = {item.id for item in current_requirements}
     current_decisions = sorted(
@@ -676,7 +678,7 @@ def detail(
     for item in decision_rows:
         if item.id not in current_decision_ids and len(displayed_decisions) < 20:
             displayed_decisions.append(item)
-    requirement_links = decision_requirements(db, [item.id for item in displayed_decisions])
+    requirement_links = decision_requirements(db, [item.id for item in displayed_decisions], row.id)
 
     requirement_map = {item.id: item for item in requirement_rows}
     for task in tasks:
@@ -1181,10 +1183,10 @@ def revise_architecture_decision(
         ids = existing_decision_requirement_ids(db, existing.id)
         if existing.decision_key != decision_key or not decision_payload_matches(existing, body, ids):
             raise HTTPException(409, "Request already belongs to a different architecture decision revision.")
-        requirements = db.query(BuilderRequirementRevision).filter(
-            BuilderRequirementRevision.id.in_(ids or [""])
-        ).all()
-        return architecture_decision_data(existing, requirements)
+        return architecture_decision_data(
+            existing,
+            requirement_rows_by_ids(db, project.id, ids),
+        )
 
     prior = db.query(BuilderArchitectureDecisionRevision).filter_by(
         project_id=project.id, decision_key=decision_key
@@ -1232,7 +1234,7 @@ def task(
         ):
             raise HTTPException(409, "Request already belongs to a different task.")
         requirement = (
-            db.get(BuilderRequirementRevision, existing.requirement_revision_id)
+            requirement_rows_by_ids(db, row.id, [existing.requirement_revision_id])[0]
             if existing.requirement_revision_id else None
         )
         return task_data(existing, requirement)
@@ -1280,7 +1282,7 @@ def update(
     item.completed = body.completed
     db.commit()
     requirement = (
-        db.get(BuilderRequirementRevision, item.requirement_revision_id)
+        requirement_rows_by_ids(db, row.id, [item.requirement_revision_id])[0]
         if item.requirement_revision_id else None
     )
     return task_data(item, requirement)

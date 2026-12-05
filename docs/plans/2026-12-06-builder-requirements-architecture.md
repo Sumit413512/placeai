@@ -1,7 +1,7 @@
 # Builder Lab requirements and architecture decisions — proposed Chunk 11 plan
 
 **Prepared:** 2026-12-06  
-**Do not attach implementation until:** Chunk 10 has final exact-head CI and runtime verification recorded.
+**Stacking boundary:** implementation may be developed on a separate draft branch after Chunk 10's GitHub gates are green, but release/preview verification remains blocked until Chunk 10 and this slice have exact runtime verification.
 
 ## Requirement alignment
 
@@ -29,7 +29,10 @@ The workspace should answer:
 Every product requirement revision must be linked to:
 - project,
 - current MVP brief revision,
-- immutable requirement ID.
+- one exact must-have from that current MVP brief,
+- immutable logical requirement key.
+
+The server validates the must-have against the current MVP brief; the client cannot invent or override requirement provenance.
 
 Every architecture decision record must be linked to:
 - project,
@@ -46,13 +49,14 @@ A later MVP brief must make previous current planning records visibly stale. Not
 - mvp_brief_revision_id
 - requirement_key
 - request_id
+- source_must_have
 - title
 - description
 - acceptance_criteria_json
 - priority: must / should / could
 - created_at
 
-### builder_lab_architecture_decisions
+### builder_lab_architecture_decision_revisions
 - id
 - project_id
 - mvp_brief_revision_id
@@ -62,8 +66,15 @@ A later MVP brief must make previous current planning records visibly stale. Not
 - rationale
 - alternatives_json
 - risks_json
-- requirement_keys_json
 - created_at
+
+### builder_lab_architecture_decision_requirements
+- id
+- decision_revision_id
+- requirement_revision_id
+- created_at
+
+The normalized association table preserves exact requirement-revision provenance rather than storing mutable logical keys in JSON.
 
 ## Truthfulness / learning boundary
 
@@ -91,7 +102,7 @@ Suggested states:
 
 ## Task traceability
 
-Extend Builder tasks with an optional requirement key only after the requirement exists.
+Extend Builder tasks with an optional exact `requirement_revision_id` only after the requirement exists.
 
 Task evidence should then be able to say:
 - which requirement it implements,
@@ -128,9 +139,9 @@ Keep the founder workspace compact:
 
 API:
 - cannot create requirement without current MVP brief,
-- requirement server-bound to current brief,
-- same key supports append-only revisions,
-- decision cannot reference unknown requirement keys,
+- requirement server-bound to current brief and an exact current MVP must-have,
+- same logical key supports append-only revisions,
+- decision cannot reference unknown, stale or superseded requirement revisions,
 - client cannot override provenance,
 - cross-student and non-student denial,
 - idempotent retry/conflict rejection,
@@ -148,6 +159,8 @@ PostgreSQL:
 Browser:
 - discovery → validation → MVP brief → requirements → architecture decision → task traceability,
 - stale state after revised MVP brief,
+- revising a requirement moves decisions tied to its superseded revision out of current planning,
+- historical requirements/decisions can be explicitly reviewed and carried forward,
 - history remains visible,
 - no unsupported scalability/approval claims,
 - mobile overflow checks,
