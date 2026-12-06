@@ -355,6 +355,28 @@ def test_labs_learning_to_project(browser, local_server):
     page.get_by_label("Calculate total").check()
     expect(page.get_by_label("Calculate total")).to_be_checked()
 
+    engineering=page.locator("[data-builder-engineering-evidence]")
+    engineering.locator('[name="artifact_type"]').select_option("repository")
+    engineering.locator('[name="title"]').fill("Campus expense tracker repository")
+    engineering.locator('[name="reference_url"]').fill("https://github.com/example/campus-expense-tracker")
+    engineering.locator('[name="summary"]').fill("Student-recorded source reference for the requirement-linked implementation task.")
+    engineering.locator('[name="task_id"]').select_option(label="Calculate total")
+    engineering.locator('[name="requirement_revision_id"]').select_option(index=1)
+    engineering.get_by_role("button", name="Add engineering evidence").click()
+    evidence_list=page.locator("[data-builder-engineering-evidence-list]")
+    expect(evidence_list).to_contain_text("Campus expense tracker repository")
+    expect(evidence_list).to_contain_text("Verification: student-recorded")
+    expect(evidence_list).to_contain_text("PlaceAI has not independently verified this external reference")
+    expect(evidence_list).to_contain_text("Task: Calculate total")
+    expect(evidence_list).to_contain_text("Requirement:")
+    expect(evidence_list.get_by_role("link", name="Open HTTPS reference")).to_have_attribute(
+        "rel", "noopener noreferrer"
+    )
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert_no_horizontal_overflow(page)
+    page.set_viewport_size({"width":1440,"height":1000})
+
     page.locator('#app-nav [data-view="skill-passport"]').click()
     expect(page.get_by_role("heading", name="Your evidence, with its source attached")).to_be_visible()
     expect(page.locator(".passport-private")).to_contain_text("Private · not a score")
