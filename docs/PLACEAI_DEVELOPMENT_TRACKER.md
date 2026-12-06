@@ -442,6 +442,13 @@ Hosted-preview status:
 
 **Release verdict:** Chunk 11 now satisfies its requested GitHub + exact hosted-preview verification boundary. Keep PR #368 draft and do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
+Stack reconciliation after Chunk 10 hosted verification:
+- PR #367 advanced only by documentation tracking to `8b0b95092a9d99606e5c9dfd893e4ade799b3c5c`, recording the exact `bc6333d...` preview evidence,
+- PR #368 was reconciled with that updated base through merge commit `2a1ac5b453d15c82938fc2374212c5d6368c08df`; the reconciliation changed only tracker documentation relative to the previously verified Chunk 11 head,
+- PR #368 is mergeable again and remains draft/open/unmerged,
+- fresh GitHub gates on the reconciled head passed: PlaceAI CI `47681397140`, Security Audit `47681397145`, Release Integrity `47681397135`, Assessment Capacity Guard `47681397164`,
+- no Chunk 11 functional code, Vercel production alias, production database, or production deployment changed during reconciliation.
+
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
