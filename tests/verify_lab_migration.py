@@ -55,6 +55,14 @@ with engine.connect() as conn:
     version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     inspector = inspect(conn)
 
+    if STATE == "engineering_downgraded":
+        assert version == "20261206_0043", version
+        assert inspector.has_table("builder_lab_requirement_revisions")
+        assert inspector.has_table("builder_lab_architecture_decision_revisions")
+        assert not inspector.has_table("builder_lab_engineering_artifacts")
+        print("PlaceAI migration verification: Builder engineering evidence downgrade to 0042 OK")
+        raise SystemExit(0)
+
     if STATE == "planning_downgraded":
         assert version == "20261206_0041", version
         assert inspector.has_table("builder_lab_mvp_brief_revisions")
@@ -375,6 +383,51 @@ with engine.connect() as conn:
     assert_runtime_security(
         conn,
         "builder_lab_architecture_decision_requirements",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    assert inspector.has_table("builder_lab_engineering_artifacts")
+    artifact_columns = {
+        item["name"] for item in inspector.get_columns("builder_lab_engineering_artifacts")
+    }
+    assert {
+        "id", "project_id", "request_id", "artifact_type", "title", "reference_url",
+        "summary", "task_id", "requirement_revision_id", "verification_state", "created_at",
+    } <= artifact_columns
+    artifact_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("builder_lab_engineering_artifacts")
+    }
+    assert "uq_builder_engineering_artifact_request" in artifact_uniques
+    artifact_indexes = {
+        item["name"] for item in inspector.get_indexes("builder_lab_engineering_artifacts")
+    }
+    assert "ix_builder_engineering_artifact_project_type" in artifact_indexes
+    artifact_checks = {
+        item["name"] for item in inspector.get_check_constraints("builder_lab_engineering_artifacts")
+    }
+    assert {
+        "ck_builder_engineering_artifact_type",
+        "ck_builder_engineering_artifact_verification",
+    } <= artifact_checks
+    artifact_fks = inspector.get_foreign_keys("builder_lab_engineering_artifacts")
+    assert any(
+        item.get("referred_table") == "builder_lab_projects"
+        and item.get("constrained_columns") == ["project_id"]
+        for item in artifact_fks
+    ), artifact_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_tasks"
+        and item.get("constrained_columns") == ["task_id"]
+        for item in artifact_fks
+    ), artifact_fks
+    assert any(
+        item.get("referred_table") == "builder_lab_requirement_revisions"
+        and item.get("constrained_columns") == ["requirement_revision_id"]
+        for item in artifact_fks
+    ), artifact_fks
+    assert_runtime_security(
+        conn,
+        "builder_lab_engineering_artifacts",
         allowed_privileges=("SELECT", "INSERT"),
     )
 
