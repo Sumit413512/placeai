@@ -442,4 +442,4 @@ with engine.connect() as conn:
         for item in task_fks
     ), task_fks
 
-print("PlaceAI migration verification: head 0042 OK")
+print("PlaceAI migration verification: head 0043 OK")
