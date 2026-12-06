@@ -9,6 +9,7 @@ APPROVED_PREVIEW_BRANCHES = frozenset({
     "feat/skill-passport-evidence-20261205",
     "feat/builder-discovery-validation-20261206",
     "feat/builder-mvp-product-brief-20261206",
+    "feat/builder-requirements-architecture-20261206",
 })
 
 

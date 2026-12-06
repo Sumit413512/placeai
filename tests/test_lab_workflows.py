@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import User, UserRole
-from app.lab_models import CodingAssessmentAttempt
+from app.lab_models import BuilderArchitectureDecisionRequirement, CodingAssessmentAttempt
 from app.utils import create_access_token
 from app.routers import coding_lab, builder_lab
 
@@ -514,6 +514,339 @@ def test_builder_mvp_brief_is_revision_linked_idempotent_and_stale_after_discove
     }
 
 
+
+def test_builder_requirements_architecture_and_task_traceability(lab):
+    c, h = lab.client, lab.owner
+    project = c.post(
+        "/builder-lab/projects",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Evidence-linked planning",
+            "problem": "Student founders need to turn a validated assumption into explicit engineering decisions.",
+        },
+    ).json()
+    path = f"/builder-lab/projects/{project['id']}"
+
+    requirement = {
+        "request_id": str(uuid4()),
+        "source_must_have": "Create a shared plan",
+        "title": "Create one shared plan",
+        "description": "An organizer can create one private shared activity plan.",
+        "acceptance_criteria": [
+            "A valid plan is saved for the project",
+            "The saved plan is visible after project refresh",
+        ],
+        "priority": "must",
+    }
+    assert c.post(path + "/requirements", headers=h, json=requirement).status_code == 409
+
+    discovery = c.post(
+        path + "/discovery",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "customer_segment": "Student event organizers",
+            "current_alternative": "Group chat and spreadsheet",
+            "riskiest_assumption": "Organizers will replace repeated coordination messages with one shared plan",
+            "success_signal": "One plan is completed without returning to group chat",
+        },
+    )
+    assert discovery.status_code == 201
+    validation = c.post(
+        path + "/validation-records",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "method": "interview",
+            "participant_type": "student",
+            "observed_on": date.today().isoformat(),
+            "finding": "The student wanted one shared plan and explicit handoff status.",
+            "outcome": "mixed",
+        },
+    )
+    assert validation.status_code == 201
+    brief_payload = {
+        "request_id": str(uuid4()),
+        "user_outcome": "An organizer completes one shared activity plan without switching tools.",
+        "value_proposition": "Keep the minimum plan and handoff status in one private workspace.",
+        "must_haves": ["Create a shared plan", "Track handoff status"],
+        "non_goals": ["Payments"],
+        "success_measure": "One organizer completes the plan without returning to group chat.",
+        "constraints": ["No participant contact details"],
+    }
+    brief = c.post(path + "/mvp-briefs", headers=h, json=brief_payload)
+    assert brief.status_code == 201, brief.text
+
+    planning = c.get(path, headers=h).json()["engineering_planning"]
+    assert planning["state"] == "requirements_needed"
+    assert planning["can_edit"] is True
+
+    saved = c.post(path + "/requirements", headers=h, json=requirement)
+    assert saved.status_code == 201, saved.text
+    first_requirement = saved.json()
+    assert first_requirement["mvp_brief_revision_id"] == brief.json()["id"]
+    assert first_requirement["source_must_have"] == "Create a shared plan"
+    assert first_requirement["requirement_key"].startswith("REQ-")
+    assert c.post(path + "/requirements", headers=h, json=requirement).json() == first_requirement
+    assert c.post(
+        path + "/requirements",
+        headers=h,
+        json={**requirement, "title": "Different requirement"},
+    ).status_code == 409
+    assert c.post(path + "/requirements", headers=lab.other, json=requirement).status_code == 404
+    assert c.post(path + "/requirements", headers=lab.recruiter, json=requirement).status_code == 403
+    assert c.post(
+        path + "/requirements",
+        headers=h,
+        json={
+            **requirement,
+            "request_id": str(uuid4()),
+            "mvp_brief_revision_id": "client-controlled-provenance",
+        },
+    ).status_code == 422
+    assert c.post(
+        path + "/requirements",
+        headers=h,
+        json={
+            **requirement,
+            "request_id": str(uuid4()),
+            "acceptance_criteria": ["Duplicate", "duplicate"],
+        },
+    ).status_code == 422
+
+    assert c.post(
+        path + "/requirements",
+        headers=h,
+        json={
+            **requirement,
+            "request_id": str(uuid4()),
+            "source_must_have": "Invented scope item",
+        },
+    ).status_code == 422
+
+    detail = c.get(path, headers=h).json()
+    assert detail["engineering_planning"]["state"] == "architecture_needed"
+    assert detail["engineering_planning"]["requirements"]["current"][0]["id"] == first_requirement["id"]
+
+    revised_requirement_payload = {
+        **requirement,
+        "request_id": str(uuid4()),
+        "description": "An organizer can create one private plan with explicit handoff status.",
+    }
+    revised = c.post(
+        path + f"/requirements/{first_requirement['requirement_key']}/revisions",
+        headers=h,
+        json=revised_requirement_payload,
+    )
+    assert revised.status_code == 201, revised.text
+    second_requirement = revised.json()
+    assert second_requirement["requirement_key"] == first_requirement["requirement_key"]
+    detail = c.get(path, headers=h).json()["engineering_planning"]
+    assert detail["requirements"]["current"][0]["id"] == second_requirement["id"]
+    assert first_requirement["id"] in {item["id"] for item in detail["requirements"]["history"]}
+
+    decision_payload = {
+        "request_id": str(uuid4()),
+        "decision_type": "architecture",
+        "decision": "Use one server-owned project API and a private relational record for the first plan.",
+        "rationale": "The first MVP needs explicit ownership and simple recoverable state.",
+        "alternatives": ["Store only local browser state"],
+        "risks": ["The server path adds request latency and persistence cost"],
+        "requirement_revision_ids": [first_requirement["id"]],
+    }
+    assert c.post(path + "/architecture-decisions", headers=h, json=decision_payload).status_code == 409
+
+    decision_payload = {
+        **decision_payload,
+        "request_id": str(uuid4()),
+        "requirement_revision_ids": [second_requirement["id"]],
+    }
+    decision = c.post(path + "/architecture-decisions", headers=h, json=decision_payload)
+    assert decision.status_code == 201, decision.text
+    first_decision = decision.json()
+    assert first_decision["decision_key"].startswith("ADR-")
+    assert first_decision["requirements"][0]["id"] == second_requirement["id"]
+    assert c.post(path + "/architecture-decisions", headers=h, json=decision_payload).json() == first_decision
+    assert c.post(
+        path + "/architecture-decisions",
+        headers=h,
+        json={**decision_payload, "decision": "Different decision"},
+    ).status_code == 409
+    assert c.post(
+        path + "/architecture-decisions",
+        headers=h,
+        json={
+            **decision_payload,
+            "request_id": str(uuid4()),
+            "mvp_brief_revision_id": "client-controlled-provenance",
+        },
+    ).status_code == 422
+    assert c.post(path + "/architecture-decisions", headers=lab.other, json=decision_payload).status_code == 404
+    assert c.post(path + "/architecture-decisions", headers=lab.recruiter, json=decision_payload).status_code == 403
+
+    detail = c.get(path, headers=h).json()["engineering_planning"]
+    assert detail["state"] == "planning_current"
+    assert detail["architecture_decisions"]["current"][0]["id"] == first_decision["id"]
+    assert "does not certify" in detail["basis"].lower()
+
+    # Defense in depth: even deliberately corrupted stored association data must not
+    # expose another student's requirement or make it part of this project's decision.
+    other_project = c.post(
+        "/builder-lab/projects",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Other private project",
+            "problem": "This project belongs to the second student only.",
+        },
+    ).json()
+    other_path = f"/builder-lab/projects/{other_project['id']}"
+    assert c.post(
+        other_path + "/discovery",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "customer_segment": "Other student group",
+            "current_alternative": "Private notes",
+            "riskiest_assumption": "The other group needs a separate private workflow",
+            "success_signal": "One private workflow is completed",
+        },
+    ).status_code == 201
+    assert c.post(
+        other_path + "/validation-records",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "method": "observation",
+            "participant_type": "student",
+            "observed_on": date.today().isoformat(),
+            "finding": "The other student's evidence must remain isolated.",
+            "outcome": "supports",
+        },
+    ).status_code == 201
+    assert c.post(
+        other_path + "/mvp-briefs",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "user_outcome": "The other student keeps one private workflow.",
+            "value_proposition": "Keep the other project isolated.",
+            "must_haves": ["Other private scope"],
+            "non_goals": ["Cross-project sharing"],
+            "success_measure": "The other project remains private.",
+            "constraints": ["No cross-project disclosure"],
+        },
+    ).status_code == 201
+    other_requirement = c.post(
+        other_path + "/requirements",
+        headers=lab.other,
+        json={
+            "request_id": str(uuid4()),
+            "source_must_have": "Other private scope",
+            "title": "Foreign private requirement",
+            "description": "This requirement must never appear in the owner's project response.",
+            "acceptance_criteria": ["Only the other student can read it"],
+            "priority": "must",
+        },
+    )
+    assert other_requirement.status_code == 201, other_requirement.text
+    with lab.sessions() as db:
+        db.add(BuilderArchitectureDecisionRequirement(
+            decision_revision_id=first_decision["id"],
+            requirement_revision_id=other_requirement.json()["id"],
+        ))
+        db.commit()
+
+    isolated = c.get(path, headers=h).json()["engineering_planning"]
+    assert isolated["state"] == "planning_current"
+    current_decision = isolated["architecture_decisions"]["current"][0]
+    assert current_decision["id"] == first_decision["id"]
+    assert {item["id"] for item in current_decision["requirements"]} == {second_requirement["id"]}
+    assert "Foreign private requirement" not in str(isolated)
+
+    task_payload = {
+        "request_id": str(uuid4()),
+        "title": "Implement private shared plan",
+        "concept_id": "python.loops.v1",
+        "requirement_revision_id": second_requirement["id"],
+    }
+    task = c.post(path + "/tasks", headers=h, json=task_payload)
+    assert task.status_code == 201, task.text
+    assert task.json()["requirement_revision_id"] == second_requirement["id"]
+    assert task.json()["requirement_key"] == second_requirement["requirement_key"]
+    assert task.json()["requirement_title"] == second_requirement["title"]
+
+    later_requirement = c.post(
+        path + f"/requirements/{first_requirement['requirement_key']}/revisions",
+        headers=h,
+        json={
+            **revised_requirement_payload,
+            "request_id": str(uuid4()),
+            "description": "A newer requirement revision after the decision was recorded.",
+        },
+    )
+    assert later_requirement.status_code == 201
+    after_requirement_revision = c.get(path, headers=h).json()["engineering_planning"]
+    assert after_requirement_revision["state"] == "architecture_needed"
+    assert after_requirement_revision["architecture_decisions"]["current"] == []
+    assert first_decision["id"] in {
+        item["id"] for item in after_requirement_revision["architecture_decisions"]["history"]
+    }
+    # Retry remains stable even when its requirement is historical and even if corrupt
+    # cross-project association rows exist in storage; foreign links are ignored.
+    replay = c.post(path + "/architecture-decisions", headers=h, json=decision_payload)
+    assert replay.status_code == 201, replay.text
+    assert replay.json() == first_decision
+
+    new_brief = c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={
+            **brief_payload,
+            "request_id": str(uuid4()),
+            "value_proposition": "Keep the first plan, handoff and scope boundary explicit.",
+        },
+    )
+    assert new_brief.status_code == 201
+    stale = c.get(path, headers=h).json()["engineering_planning"]
+    assert stale["state"] == "planning_stale_after_mvp_change"
+    assert stale["requirements"]["current"] == []
+    assert stale["architecture_decisions"]["current"] == []
+
+    carried_requirement = c.post(
+        path + f"/requirements/{first_requirement['requirement_key']}/revisions",
+        headers=h,
+        json={
+            **revised_requirement_payload,
+            "request_id": str(uuid4()),
+            "description": "Current requirement reviewed against the revised MVP brief.",
+        },
+    )
+    assert carried_requirement.status_code == 201
+    assert carried_requirement.json()["mvp_brief_revision_id"] == new_brief.json()["id"]
+    assert c.get(path, headers=h).json()["engineering_planning"]["state"] == "architecture_needed"
+
+    carried_decision = c.post(
+        path + f"/architecture-decisions/{first_decision['decision_key']}/revisions",
+        headers=h,
+        json={
+            **decision_payload,
+            "request_id": str(uuid4()),
+            "rationale": "Re-reviewed against the revised MVP brief and current requirement.",
+            "requirement_revision_ids": [carried_requirement.json()["id"]],
+        },
+    )
+    assert carried_decision.status_code == 201, carried_decision.text
+    final = c.get(path, headers=h).json()
+    assert final["engineering_planning"]["state"] == "planning_current"
+    assert final["engineering_planning"]["requirements"]["current"][0]["id"] == carried_requirement.json()["id"]
+    assert final["engineering_planning"]["architecture_decisions"]["current"][0]["id"] == carried_decision.json()["id"]
+    old_task = next(item for item in final["tasks"] if item["id"] == task.json()["id"])
+    assert old_task["requirement_revision_id"] == second_requirement["id"]
+
+
+
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
     settings = SimpleNamespace(is_production=True, database_url="postgresql+psycopg://unused")
     monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
@@ -540,6 +873,8 @@ def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-discovery-validation-20261206")
     assert coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-mvp-product-brief-20261206")
+    assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/builder-requirements-architecture-20261206")
     assert coding_lab.enabled()
     monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-unreviewed")
     assert not coding_lab.enabled()

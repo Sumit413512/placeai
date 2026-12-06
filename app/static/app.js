@@ -1517,14 +1517,20 @@
         '<section class="builder-mvp-panel"><div class="builder-mvp-head"><div><h4>MVP product brief</h4><p>Turn the current assumption into the smallest testable build plan.</p></div><span data-builder-mvp-badge class="builder-mvp-badge"></span></div><p data-builder-mvp-state class="lab-evidence" role="status" aria-live="polite"></p><p class="builder-evidence-note">This is student-authored planning evidence, not proof of market demand, product-market fit, mentor approval or investor approval.</p>'+
         '<div data-builder-mvp-current class="builder-mvp-current"></div><form data-builder-mvp><label>Intended user outcome <textarea name="user_outcome" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Value proposition <textarea name="value_proposition" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Must-have MVP scope <textarea name="must_haves" rows="4" required placeholder="One item per line · 1–7 items"></textarea></label><label>Explicit non-goals <textarea name="non_goals" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><label>Observable success measure <textarea name="success_measure" minlength="5" maxlength="1200" rows="2" required></textarea></label><label>Build constraints <textarea name="constraints" rows="3" placeholder="One item per line · up to 7 items"></textarea></label><button class="button button-primary">Save MVP brief revision</button></form>'+
         '<div data-builder-mvp-history class="builder-mvp-history"></div></section>'+
-        '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
+        '<section class="builder-planning-panel"><div class="builder-planning-head"><div><h4>Requirements & engineering decisions</h4><p>Translate the current MVP brief into testable requirements and explicit trade-offs before coding.</p></div><span data-builder-planning-badge class="builder-mvp-badge"></span></div><p data-builder-planning-state class="lab-evidence" role="status" aria-live="polite"></p><p class="builder-evidence-note">These are student-authored planning records. PlaceAI does not claim the architecture is optimal, scalable, secure or mentor-approved.</p>'+
+        '<div class="builder-planning-grid"><section><h5>Product requirements</h5><div data-builder-requirement-current class="builder-planning-records"></div><form data-builder-requirement><label>MVP must-have <select name="source_must_have" required><option value="">Select current MVP scope</option></select></label><label>Requirement title <input name="title" minlength="3" maxlength="160" required></label><label>Description <textarea name="description" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Acceptance criteria <textarea name="acceptance_criteria" rows="4" required placeholder="One observable criterion per line · 1–7 items"></textarea></label><label>Priority <select name="priority" required><option value="must">Must</option><option value="should">Should</option><option value="could">Could</option></select></label><button class="button button-primary">Save requirement revision</button><button class="button button-secondary" type="button" data-builder-requirement-cancel hidden>Cancel revision</button></form><div data-builder-requirement-history class="builder-planning-history"></div></section>'+
+        '<section><h5>Architecture / data / API / security decisions</h5><div data-builder-decision-current class="builder-planning-records"></div><form data-builder-decision><label>Decision type <select name="decision_type" required><option value="architecture">Architecture</option><option value="data">Data</option><option value="api">API</option><option value="security">Security</option></select></label><label>Decision <textarea name="decision" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Why this choice? <textarea name="rationale" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Alternatives considered <textarea name="alternatives" rows="3" required placeholder="One alternative per line · 1–7 items"></textarea></label><label>Risks / trade-offs <textarea name="risks" rows="3" required placeholder="One risk per line · 1–7 items"></textarea></label><fieldset><legend>Requirements supported</legend><div data-builder-decision-requirements class="builder-requirement-checks"></div></fieldset><button class="button button-primary">Save decision revision</button><button class="button button-secondary" type="button" data-builder-decision-cancel hidden>Cancel revision</button></form><div data-builder-decision-history class="builder-planning-history"></div></section></div></section>'+
+        '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><label>Product requirement <select name="requirement_revision_id"><option value="">No requirement linked</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
       const evidence=project.evidence;
       q('[data-project-evidence]').textContent='Project evidence snapshot: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. Task activity and student-recorded validation are not employment experience or broad mastery.';
       const discovery=project.discovery||{}, discoveryCurrent=discovery.current||null;
       const validation=project.validation||{}, validationSummary=validation.summary||{record_count:0,message:'No validation state available.',next_action:''};
       const mvp=project.mvp_brief||{state:'discovery_required',revision_count:0,can_create:false,current:null,latest:null,history:[],message:'Record discovery first.',next_action:''};
-      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['MVP brief current',mvp.state==='brief_current'],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      const planning=project.engineering_planning||{state:'planning_blocked_by_mvp',can_edit:false,requirements:{current:[],history:[]},architecture_decisions:{current:[],history:[]},message:'Planning unavailable.',next_action:''};
+      const currentRequirements=planning.requirements?.current||[];
+      const currentDecisions=planning.architecture_decisions?.current||[];
+      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['MVP brief current',mvp.state==='brief_current'],['Requirements ready',currentRequirements.length>0],['Decision recorded',currentDecisions.length>0],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
       q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
 
       const discoveryCurrentEl=q('[data-builder-discovery-current]');
@@ -1642,8 +1648,153 @@
         await open(id);
       });};
 
+      const planningState=q('[data-builder-planning-state]');
+      const planningBadge=q('[data-builder-planning-badge]');
+      const planningLabels={
+        planning_blocked_by_mvp:'MVP review required',
+        planning_stale_after_mvp_change:'Planning stale',
+        requirements_needed:'Requirements needed',
+        architecture_needed:'Decision needed',
+        planning_current:'Current'
+      };
+      planningBadge.textContent=planningLabels[planning.state]||'Planning';
+      planningBadge.dataset.state=planning.state;
+      planningState.textContent=planning.message+' Next: '+planning.next_action;
+
+      const reqCurrent=q('[data-builder-requirement-current]');
+      const reqHistory=q('[data-builder-requirement-history]');
+      const reqForm=q('[data-builder-requirement]');
+      const reqCancel=q('[data-builder-requirement-cancel]');
+      for(const item of mvp.current?.must_haves||[]){
+        reqForm.elements.source_must_have.add(new Option(item,item));
+      }
+      let requirementKey=null;
+      const renderRequirement=(host,item,label,editable=false)=>{
+        const card=document.createElement('article');card.className='builder-planning-card';
+        const title=document.createElement('strong');title.textContent=label+' · '+item.requirement_key+' · '+item.priority;
+        const source=document.createElement('small');source.textContent='MVP must-have: '+item.source_must_have;
+        const name=document.createElement('p');name.textContent=item.title;
+        const description=document.createElement('p');description.textContent=item.description;
+        const criteria=document.createElement('ul');
+        for(const value of item.acceptance_criteria||[]){const li=document.createElement('li');li.textContent=value;criteria.append(li);}
+        card.append(title,source,name,description,criteria);
+        if(editable){
+          const revise=document.createElement('button');revise.type='button';revise.className='button button-secondary';revise.textContent='Revise requirement';
+          revise.onclick=()=>{
+            requirementKey=item.requirement_key;
+            reqForm.elements.source_must_have.value=item.source_must_have;
+            reqForm.elements.title.value=item.title;
+            reqForm.elements.description.value=item.description;
+            reqForm.elements.acceptance_criteria.value=(item.acceptance_criteria||[]).join('\n');
+            reqForm.elements.priority.value=item.priority;
+            reqCancel.hidden=false;
+            reqForm.scrollIntoView({block:'nearest'});
+          };
+          card.append(revise);
+        }
+        host.append(card);
+      };
+      for(const item of currentRequirements)renderRequirement(reqCurrent,item,'Current requirement',planning.can_edit);
+      if(!currentRequirements.length)reqCurrent.textContent='No current requirements yet.';
+      const requirementHistory=planning.requirements?.history||[];
+      if(requirementHistory.length){
+        const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Earlier requirement revisions';details.append(summary);
+        for(const item of requirementHistory)renderRequirement(details,item,'Historical requirement',planning.can_edit);reqHistory.append(details);
+      }else reqHistory.textContent='No earlier requirement revisions.';
+      reqForm.hidden=!planning.can_edit;
+      reqCancel.onclick=()=>{requirementKey=null;reqForm.reset();reqCancel.hidden=true;};
+      let requirementRequestId=crypto.randomUUID();
+      reqForm.oninput=()=>{requirementRequestId=crypto.randomUUID();};
+      reqForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        const body={
+          request_id:requirementRequestId,
+          source_must_have:reqForm.elements.source_must_have.value,
+          title:reqForm.elements.title.value,
+          description:reqForm.elements.description.value,
+          acceptance_criteria:splitBriefLines(reqForm.elements.acceptance_criteria.value),
+          priority:reqForm.elements.priority.value
+        };
+        const path=requirementKey
+          ?'/builder-lab/projects/'+encodeURIComponent(id)+'/requirements/'+encodeURIComponent(requirementKey)+'/revisions'
+          :'/builder-lab/projects/'+encodeURIComponent(id)+'/requirements';
+        await api(path,{method:'POST',body:JSON.stringify(body)});
+        await open(id);
+      });};
+
+      const decisionCurrent=q('[data-builder-decision-current]');
+      const decisionHistory=q('[data-builder-decision-history]');
+      const decisionForm=q('[data-builder-decision]');
+      const decisionCancel=q('[data-builder-decision-cancel]');
+      const requirementChecks=q('[data-builder-decision-requirements]');
+      let decisionKey=null;
+      const renderRequirementChecks=selected=>{
+        requirementChecks.replaceChildren();
+        const selectedSet=new Set(selected||[]);
+        for(const item of currentRequirements){
+          const label=document.createElement('label');label.className='builder-requirement-check';
+          const check=document.createElement('input');check.type='checkbox';check.value=item.id;check.checked=selectedSet.has(item.id);
+          label.append(check,document.createTextNode(' '+item.requirement_key+' · '+item.title));requirementChecks.append(label);
+        }
+        if(!currentRequirements.length)requirementChecks.textContent='Create a current requirement first.';
+      };
+      renderRequirementChecks([]);
+      const renderDecision=(host,item,label,editable=false)=>{
+        const card=document.createElement('article');card.className='builder-planning-card';
+        const title=document.createElement('strong');title.textContent=label+' · '+item.decision_key+' · '+item.decision_type;
+        const decision=document.createElement('p');decision.textContent=item.decision;
+        const rationale=document.createElement('p');rationale.textContent='Rationale: '+item.rationale;
+        const refs=document.createElement('small');refs.textContent='Requirements: '+(item.requirements||[]).map(value=>value.requirement_key).join(' · ');
+        const tradeoffs=document.createElement('small');tradeoffs.textContent='Alternatives: '+(item.alternatives||[]).join(' · ')+' | Risks: '+(item.risks||[]).join(' · ');
+        card.append(title,decision,rationale,refs,tradeoffs);
+        if(editable){
+          const revise=document.createElement('button');revise.type='button';revise.className='button button-secondary';revise.textContent='Revise decision';
+          revise.onclick=()=>{
+            decisionKey=item.decision_key;
+            decisionForm.elements.decision_type.value=item.decision_type;
+            decisionForm.elements.decision.value=item.decision;
+            decisionForm.elements.rationale.value=item.rationale;
+            decisionForm.elements.alternatives.value=(item.alternatives||[]).join('\n');
+            decisionForm.elements.risks.value=(item.risks||[]).join('\n');
+            renderRequirementChecks((item.requirements||[]).map(value=>value.id));
+            decisionCancel.hidden=false;
+            decisionForm.scrollIntoView({block:'nearest'});
+          };
+          card.append(revise);
+        }
+        host.append(card);
+      };
+      for(const item of currentDecisions)renderDecision(decisionCurrent,item,'Current decision',planning.can_edit);
+      if(!currentDecisions.length)decisionCurrent.textContent='No current engineering decisions yet.';
+      const decisionHistoryRows=planning.architecture_decisions?.history||[];
+      if(decisionHistoryRows.length){
+        const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Earlier decision revisions';details.append(summary);
+        for(const item of decisionHistoryRows)renderDecision(details,item,'Historical decision',planning.can_edit&&currentRequirements.length>0);decisionHistory.append(details);
+      }else decisionHistory.textContent='No earlier decision revisions.';
+      decisionForm.hidden=!planning.can_edit||!currentRequirements.length;
+      decisionCancel.onclick=()=>{decisionKey=null;decisionForm.reset();renderRequirementChecks([]);decisionCancel.hidden=true;};
+      let decisionRequestId=crypto.randomUUID();
+      decisionForm.oninput=()=>{decisionRequestId=crypto.randomUUID();};
+      decisionForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        const requirement_revision_ids=[...requirementChecks.querySelectorAll('input:checked')].map(item=>item.value);
+        const body={
+          request_id:decisionRequestId,
+          decision_type:decisionForm.elements.decision_type.value,
+          decision:decisionForm.elements.decision.value,
+          rationale:decisionForm.elements.rationale.value,
+          alternatives:splitBriefLines(decisionForm.elements.alternatives.value),
+          risks:splitBriefLines(decisionForm.elements.risks.value),
+          requirement_revision_ids
+        };
+        const path=decisionKey
+          ?'/builder-lab/projects/'+encodeURIComponent(id)+'/architecture-decisions/'+encodeURIComponent(decisionKey)+'/revisions'
+          :'/builder-lab/projects/'+encodeURIComponent(id)+'/architecture-decisions';
+        await api(path,{method:'POST',body:JSON.stringify(body)});
+        await open(id);
+      });};
+
       const form=q('[data-builder-task]');
       for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
+      for(const item of currentRequirements)form.elements.requirement_revision_id.add(new Option(item.requirement_key+' · '+item.title,item.id));
       const taskList=q('[data-task-list]');
       for(const task of project.tasks){
         const item=document.createElement('div');item.className='activity-item';const label=document.createElement('label');
@@ -1657,13 +1808,16 @@
           const learn=document.createElement('button');learn.type='button';learn.className='button button-secondary';learn.textContent='Learn: '+task.concept_title;
           learn.onclick=()=>{state.labLessonId=task.concept_id;state.builderProjectId=id;navigate('coding-lab');};item.append(learn);
         }
+        if(task.requirement_title){
+          const trace=document.createElement('small');trace.className='builder-task-requirement';trace.textContent='Requirement: '+task.requirement_key+' · '+task.requirement_title;item.append(trace);
+        }
         taskList.append(item);
       }
       if(!project.tasks.length)taskList.textContent='No tasks yet. Add your first milestone or engineering task.';
       let requestId=crypto.randomUUID();
       form.oninput=()=>{requestId=crypto.randomUUID();};
       form.onsubmit=e=>{e.preventDefault();work(async()=>{
-        await api('/builder-lab/projects/'+encodeURIComponent(selected)+'/tasks',{method:'POST',body:JSON.stringify({request_id:requestId,title:form.elements.title.value,concept_id:form.elements.concept.value||null})});
+        await api('/builder-lab/projects/'+encodeURIComponent(selected)+'/tasks',{method:'POST',body:JSON.stringify({request_id:requestId,title:form.elements.title.value,concept_id:form.elements.concept.value||null,requirement_revision_id:form.elements.requirement_revision_id.value||null})});
         await open(selected);
       });};
     }
