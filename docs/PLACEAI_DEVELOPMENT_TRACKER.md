@@ -314,7 +314,7 @@ Exact-head evidence:
 Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`. See `docs/plans/2026-12-06-builder-discovery-validation.md` and `docs/reviews/2026-12-06-builder-discovery-validation-review.md`.
 
 ### CHUNK 10 — Builder Lab MVP product brief
-**Status:** Implemented and GitHub-verified at functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`; exact Vercel preview blocked by daily deployment quota, so this is **not yet a verified preview slice**  
+**Status:** Implemented, GitHub-verified and exact-hosted-preview-verified at functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`; not production-promoted  
 **Draft PR:** #367 — *Add evidence-linked Builder MVP product brief*
 
 Implemented and GitHub-verified:
@@ -362,14 +362,21 @@ Exact-head GitHub evidence at `bc6333d...`:
 - Assessment Capacity Guard: success.
 
 Runtime evidence:
-- prior feature preview `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at SHA `3c5e075c68f5d2d836d766eaa11b30ef4b0b57f6` is READY and showed the MVP validation/review/stale states, correct privacy headers/assets and a clean recent runtime warning/error/fatal scan,
-- that preview is superseded by later history/UI/cache corrections and is **not** exact-head release evidence,
-- Vercel currently refuses new deployments because the Free-plan daily deployment/API quota has been reached; a one-time sandbox/CLI fallback was attempted but did not have reusable Vercel CLI authorization and was removed rather than bypassing quota controls,
-- therefore no deployment currently exists for `bc6333d...`.
+- exact preview deployment `dpl_5DD2Cpi5QFqUKDrPCk91YxwyuXAn` is **READY** for branch `feat/builder-mvp-product-brief-20261206` and exact functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`,
+- deployment metadata identifies the exact GitHub branch/SHA and the preview target; production aliases were not changed,
+- `/health`: HTTP 200 with `status=healthy`, `database=ok`, `configuration=ok`, and `release_sha=bc6333d2a730332b9ecde8b47e8182036e805705`,
+- preview health reports a SQLite database target; PostgreSQL/Alembic/RLS evidence remains the already-green exact functional-head CI gate and is not being misrepresented as hosted PostgreSQL evidence,
+- anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store` and `x-robots-tag: noindex, nofollow`,
+- root/preview surfaces are `no-store`/noindex and the protected bootstrap serves `/static/labs.css?v=20261206-builder-mvp-brief2` and `/static/app-core.js?v=20261206-builder-mvp-brief2`,
+- served application core contains the MVP brief journey states `brief_needed`, `brief_current`, `brief_review_after_new_evidence` and `brief_stale_after_discovery_change`, plus explicit current-vs-history rendering and discovery-assumption provenance,
+- served Lab CSS contains the MVP panel and responsive mobile rules,
+- the full MVP brief browser journey for this exact functional commit was already green in GitHub CI and was not redundantly rerun because the repository code did not change,
+- warning/error/fatal runtime log scan for this exact deployment returned no entries,
+- the earlier daily quota blocker is cleared for Chunk 10; no bypass, production deployment or promotion was used.
 
 **Scope verdict:** RQ-BUILD-001 planning and RQ-BUILD-002 persistent evolving evidence advance materially; RQ-BUILD-003 begins with a versioned product brief, but requirements/task traceability, architecture/data/API decisions, code/repository workflow, testing/deployment evidence, feedback/pilots, collaboration and launch/growth remain incomplete.
 
-**Release verdict:** keep PR #367 draft. Do not mark Chunk 10 preview-verified or promote production until Vercel can create an exact deployment for the final head and runtime/privacy/log/browser checks are repeated there.
+**Release verdict:** Chunk 10 now satisfies its requested GitHub + exact hosted-preview verification boundary. Keep PR #367 draft and do not merge or promote production without a separate explicit release decision.
 
 Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
