@@ -56,7 +56,7 @@ with engine.connect() as conn:
     inspector = inspect(conn)
 
     if STATE == "engineering_downgraded":
-        assert version == "20261206_0043", version
+        assert version == "20261206_0042", version
         assert inspector.has_table("builder_lab_requirement_revisions")
         assert inspector.has_table("builder_lab_architecture_decision_revisions")
         assert not inspector.has_table("builder_lab_engineering_artifacts")
@@ -100,7 +100,7 @@ with engine.connect() as conn:
         raise SystemExit(0)
 
     assert STATE == "head", STATE
-    assert version == "20261206_0042", version
+    assert version == "20261206_0043", version
 
     # Existing independent-assessment boundary remains intact.
     assert inspector.has_table("coding_lab_assessment_attempts")
