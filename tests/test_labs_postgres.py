@@ -1,5 +1,6 @@
 """Isolated PostgreSQL durability/constraint test. No production records."""
 from datetime import date
+import json
 import os
 from uuid import uuid4
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.lab_models import (
     BuilderDiscoveryRevision,
+    BuilderMvpBriefRevision,
     BuilderProject,
     BuilderTask,
     BuilderValidationRecord,
@@ -36,6 +38,7 @@ def test_private_lab_records_persist_on_postgres():
                 BuilderTask,
                 BuilderDiscoveryRevision,
                 BuilderValidationRecord,
+                BuilderMvpBriefRevision,
             ):
                 model.__table__.create(db)
         with Session(scoped) as db:
@@ -74,8 +77,22 @@ def test_private_lab_records_persist_on_postgres():
                 outcome="challenges",
             )
             db.add(validation)
+            db.flush()
+            brief_request_id = str(uuid4())
+            brief = BuilderMvpBriefRevision(
+                project_id=project_id,
+                discovery_revision_id=discovery.id,
+                request_id=brief_request_id,
+                user_outcome="Coordinate one shared activity",
+                value_proposition="Keep the minimum shared plan in one workspace",
+                must_have_json=json.dumps(["Shared plan", "Shared total"]),
+                non_goals_json=json.dumps(["Payments"]),
+                success_measure="One plan completes without returning to group chat",
+                constraints_json=json.dumps(["No participant contact details"]),
+            )
+            db.add(brief)
             db.commit()
-            task_id, discovery_id, validation_id = item.id, discovery.id, validation.id
+            task_id, discovery_id, validation_id, brief_id = item.id, discovery.id, validation.id, brief.id
         with Session(scoped) as db:
             assert db.get(CodingEvidence, evidence_id).correct
             assert db.get(CodingAssessmentAttempt, assessment_id).passed
@@ -85,6 +102,9 @@ def test_private_lab_records_persist_on_postgres():
             stored_validation = db.get(BuilderValidationRecord, validation_id)
             assert stored_validation.outcome == "challenges"
             assert stored_validation.discovery_revision_id == discovery_id
+            stored_brief = db.get(BuilderMvpBriefRevision, brief_id)
+            assert stored_brief.discovery_revision_id == discovery_id
+            assert json.loads(stored_brief.must_have_json) == ["Shared plan", "Shared total"]
             db.get(BuilderTask, task_id).completed = True
             db.commit()
         with Session(scoped) as db:
@@ -104,6 +124,20 @@ def test_private_lab_records_persist_on_postgres():
                 observed_on=date.today(),
                 finding="Duplicate retry",
                 outcome="supports",
+            ))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+            db.add(BuilderMvpBriefRevision(
+                project_id=project_id,
+                discovery_revision_id=discovery_id,
+                request_id=brief_request_id,
+                user_outcome="Duplicate request",
+                value_proposition="Duplicate request",
+                must_have_json=json.dumps(["Duplicate"]),
+                non_goals_json=json.dumps([]),
+                success_measure="Duplicate request",
+                constraints_json=json.dumps([]),
             ))
             with pytest.raises(IntegrityError):
                 db.commit()

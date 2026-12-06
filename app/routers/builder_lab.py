@@ -1,5 +1,6 @@
-"""Private Builder Lab project, discovery, validation and task foundation."""
+"""Private Builder Lab discovery, validation, MVP planning and task foundation."""
 from datetime import date
+import json
 from typing import Literal
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from app.database import get_db
 from app.dependencies import require_student
 from app.lab_models import (
     BuilderDiscoveryRevision,
+    BuilderMvpBriefRevision,
     BuilderProject,
     BuilderTask,
     BuilderValidationRecord,
@@ -69,6 +71,34 @@ class ValidationInput(Input):
         return value
 
 
+class MvpBriefInput(Input):
+    request_id: UUID
+    user_outcome: str = Field(min_length=5, max_length=1200)
+    value_proposition: str = Field(min_length=5, max_length=1200)
+    must_haves: list[str] = Field(min_length=1, max_length=7)
+    non_goals: list[str] = Field(default_factory=list, max_length=7)
+    success_measure: str = Field(min_length=5, max_length=1200)
+    constraints: list[str] = Field(default_factory=list, max_length=7)
+
+    @field_validator("must_haves", "non_goals", "constraints")
+    @classmethod
+    def bounded_unique_items(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        seen = set()
+        for item in values:
+            if not isinstance(item, str):
+                raise ValueError("List items must be text.")
+            value = item.strip()
+            if len(value) < 2 or len(value) > 240:
+                raise ValueError("Each list item must be between 2 and 240 characters.")
+            folded = value.casefold()
+            if folded in seen:
+                raise ValueError("Duplicate list items are not allowed.")
+            seen.add(folded)
+            cleaned.append(value)
+        return cleaned
+
+
 def project_data(row):
     return {"id": row.id, "title": row.title, "problem": row.problem}
 
@@ -105,6 +135,85 @@ def validation_data(row, discovery=None):
         "finding": row.finding,
         "outcome": row.outcome,
         "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def mvp_brief_data(row, discovery=None):
+    return {
+        "id": row.id,
+        "discovery_revision_id": row.discovery_revision_id,
+        "source_assumption": discovery.riskiest_assumption if discovery else None,
+        "user_outcome": row.user_outcome,
+        "value_proposition": row.value_proposition,
+        "must_haves": json.loads(row.must_have_json),
+        "non_goals": json.loads(row.non_goals_json),
+        "success_measure": row.success_measure,
+        "constraints": json.loads(row.constraints_json),
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def mvp_brief_state(discovery, briefs, current_validation_rows=None):
+    current_validation_rows = current_validation_rows or []
+    has_current_validation = bool(current_validation_rows)
+    if discovery is None:
+        return {
+            "state": "discovery_required",
+            "message": "Record a discovery brief before planning the MVP.",
+            "next_action": "Define the current customer/problem assumption first.",
+            "current": None,
+            "latest": briefs[0] if briefs else None,
+        }
+    current = next(
+        (item for item in briefs if item.discovery_revision_id == discovery.id),
+        None,
+    )
+    if current is None and not briefs and not has_current_validation:
+        return {
+            "state": "validation_required",
+            "message": "Record real-world validation evidence for the current assumption before planning the MVP.",
+            "next_action": "Add one current interview, observation, survey response or usability-test finding.",
+            "current": None,
+            "latest": None,
+        }
+    if current is not None:
+        newer_evidence = any(
+            item.created_at and current.created_at and item.created_at > current.created_at
+            for item in current_validation_rows
+        )
+        if newer_evidence:
+            return {
+                "state": "brief_review_after_new_evidence",
+                "message": "New validation evidence was recorded after the current MVP brief.",
+                "next_action": "Review the new finding and save a revised brief before expanding build scope.",
+                "current": current,
+                "latest": briefs[0] if briefs else current,
+            }
+        return {
+            "state": "brief_current",
+            "message": "The MVP brief is linked to the current discovery assumption and current evidence set.",
+            "next_action": "Keep scope small and use the success measure to guide the next build/test cycle.",
+            "current": current,
+            "latest": briefs[0] if briefs else current,
+        }
+    if briefs:
+        if has_current_validation:
+            next_action = "Use the new evidence to review scope and save a new MVP brief before expanding build work."
+        else:
+            next_action = "Record validation evidence for the changed assumption, then revise the MVP brief."
+        return {
+            "state": "brief_stale_after_discovery_change",
+            "message": "The latest MVP brief is based on an earlier discovery assumption.",
+            "next_action": next_action,
+            "current": None,
+            "latest": briefs[0],
+        }
+    return {
+        "state": "brief_needed",
+        "message": "No MVP brief exists for the current discovery assumption.",
+        "next_action": "Define the smallest testable outcome, must-haves, non-goals and success measure.",
+        "current": None,
+        "latest": None,
     }
 
 
@@ -243,6 +352,21 @@ def detail(
         [item for item in validation_rows if item.discovery_revision_id == discovery.id]
         if discovery else []
     )
+    mvp_brief_rows = db.query(BuilderMvpBriefRevision).filter_by(project_id=row.id).order_by(
+        BuilderMvpBriefRevision.created_at.desc(),
+        BuilderMvpBriefRevision.id.desc(),
+    ).limit(25).all()
+    mvp_state = mvp_brief_state(
+        discovery,
+        mvp_brief_rows,
+        current_validation_rows=current_validation_rows,
+    )
+    mvp_discovery_ids = {item.discovery_revision_id for item in mvp_brief_rows}
+    for discovery_id in mvp_discovery_ids:
+        if discovery_id not in discovery_by_id:
+            historical_discovery = db.get(BuilderDiscoveryRevision, discovery_id)
+            if historical_discovery is not None:
+                discovery_by_id[discovery_id] = historical_discovery
 
     return {
         **project_data(row),
@@ -275,6 +399,39 @@ def detail(
                 discovery,
                 current_validation_rows,
                 historical_record_count=len(validation_rows),
+            ),
+        },
+        "mvp_brief": {
+            "state": mvp_state["state"],
+            "message": mvp_state["message"],
+            "next_action": mvp_state["next_action"],
+            "revision_count": len(mvp_brief_rows),
+            "can_create": bool(discovery and current_validation_rows),
+            "current": (
+                mvp_brief_data(
+                    mvp_state["current"],
+                    discovery_by_id.get(mvp_state["current"].discovery_revision_id),
+                )
+                if mvp_state["current"] is not None else None
+            ),
+            "latest": (
+                mvp_brief_data(
+                    mvp_state["latest"],
+                    discovery_by_id.get(mvp_state["latest"].discovery_revision_id),
+                )
+                if mvp_state["latest"] is not None else None
+            ),
+            "history": [
+                mvp_brief_data(item, discovery_by_id.get(item.discovery_revision_id))
+                for item in [
+                    row
+                    for row in mvp_brief_rows
+                    if mvp_state["current"] is None or row.id != mvp_state["current"].id
+                ][:10]
+            ],
+            "basis": (
+                "Student-authored planning revisions linked to discovery provenance; "
+                "PlaceAI does not infer product-market fit, investor approval or market demand."
             ),
         },
     }
@@ -379,6 +536,75 @@ def add_validation(
     db.commit()
     db.refresh(row)
     return validation_data(row, discovery)
+
+
+@router.post("/projects/{project_id}/mvp-briefs", status_code=201)
+def add_mvp_brief(
+    project_id: str,
+    body: MvpBriefInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderMvpBriefRevision).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    values = (
+        body.user_outcome,
+        body.value_proposition,
+        body.must_haves,
+        body.non_goals,
+        body.success_measure,
+        body.constraints,
+    )
+    if existing:
+        existing_values = (
+            existing.user_outcome,
+            existing.value_proposition,
+            json.loads(existing.must_have_json),
+            json.loads(existing.non_goals_json),
+            existing.success_measure,
+            json.loads(existing.constraints_json),
+        )
+        if existing_values != values:
+            raise HTTPException(409, "Request already belongs to a different MVP brief revision.")
+        source = db.get(BuilderDiscoveryRevision, existing.discovery_revision_id)
+        return mvp_brief_data(existing, source)
+
+    discovery = latest_discovery(db, project.id)
+    if discovery is None:
+        raise HTTPException(409, "Record a discovery brief before an MVP brief.")
+    has_validation = db.query(BuilderValidationRecord.id).filter_by(
+        project_id=project.id,
+        discovery_revision_id=discovery.id,
+    ).first()
+    if has_validation is None:
+        raise HTTPException(
+            409,
+            "Record validation evidence for the current discovery assumption before an MVP brief.",
+        )
+    if db.query(BuilderMvpBriefRevision).filter_by(project_id=project.id).count() >= 25:
+        raise HTTPException(409, "MVP brief revision limit reached.")
+
+    row = BuilderMvpBriefRevision(
+        project_id=project.id,
+        discovery_revision_id=discovery.id,
+        request_id=request_id,
+        user_outcome=body.user_outcome,
+        value_proposition=body.value_proposition,
+        must_have_json=json.dumps(body.must_haves, ensure_ascii=False),
+        non_goals_json=json.dumps(body.non_goals, ensure_ascii=False),
+        success_measure=body.success_measure,
+        constraints_json=json.dumps(body.constraints, ensure_ascii=False),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return mvp_brief_data(row, discovery)
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)

@@ -14,7 +14,7 @@
 | RQ-CODE-007 bounded execution | engine rejection/bound tests | node/step/int/output/loop/function/call limits | general-purpose sandbox not implemented |
 | RQ-CODE-009 owner privacy | API integration tests | second student receives isolated progress/data | requires PostgreSQL tenant verification before stronger production claims |
 | RQ-COMP-004 duplicate evidence | API integration tests | identical challenge payload not double-counted in progress | semantics need independent review |
-| RQ-BUILD-001/002 partial | Builder API/browser workflow | private project/task persistence in supported environment | not full founder lifecycle |
+| RQ-BUILD-001/002 partial | Builder API/browser/PostgreSQL workflow | discovery/validation plus GitHub-verified MVP brief planning | MVP exact-head preview still pending; not full founder lifecycle |
 | RQ-UX-001 brand consistency | interface contract + CSS review | PlaceAI palette and logo assets | visual review required for major UI changes |
 | RQ-UX-007 responsive | browser widths 768/390/320 + CSS contract | no horizontal overflow in tested lab path | not whole-product accessibility certification |
 | RQ-SEC-001 auth/owner isolation | API tests + unauthenticated preview request | `/coding-lab/status` returns 401 without auth | tenant boundary suite remains mandatory |
@@ -322,3 +322,28 @@ Never reuse test evidence from a different commit as proof for the current head.
 | Cross-feature regression | full CI | CI, Security Audit, Release Integrity, Capacity Guard and release hygiene pass |
 
 **Scope note:** first founder-workspace evidence stage only. KI-007 remains open.
+
+
+## Builder Lab MVP product brief — GitHub-verified, exact preview pending
+
+| Requirement | Verification | Current evidence |
+|---|---|---|
+| Brief requires current validation | API + browser | discovery alone cannot create a brief; current validation is required |
+| Server-owned provenance | API | client `discovery_revision_id` is rejected; server binds active discovery revision |
+| New evidence review | API + browser | later validation produces `brief_review_after_new_evidence` |
+| Discovery change staleness | API + browser | prior brief becomes stale and remains historical |
+| Current/history separation | API + browser | current is separate; history excludes current and is capped after filtering |
+| Bounded planning fields | Pydantic/API | list counts, item lengths and case-insensitive duplicates are bounded/rejected |
+| No startup/readiness score | API/UI copy | deterministic states only; no PMF/demand/approval inference |
+| Retry safety | API + DB uniqueness | identical retry is stable; conflicting reuse is rejected |
+| Owner/role isolation | API | cross-student access hidden; non-student mutation denied |
+| Append-only DB evidence | migration verifier | MVP table grants only SELECT/INSERT to runtime/service roles |
+| Migration lifecycle | CI | upgrade through 0041; 0041→0040→0039→0038 rollback; re-upgrade to 0041 |
+| Storage fail-closed | API contract | production Lab readiness checks the MVP table |
+| Browser journey | full CI | validation → MVP current → new-evidence review → stale discovery → revised current |
+| Responsive layout | browser 768/390/320 | no horizontal overflow in tested Builder flow |
+| Static/serverless mirrors | static + CI | app/public core & CSS equal; app/public/embedded shell aligned; cache key brief2 |
+| Exact-head GitHub gates | Actions | CI, Security, Release Integrity and Capacity Guard green at `bc6333d...` |
+| Exact-head Vercel preview | release gate | **pending / externally blocked by daily Vercel deployment quota** |
+
+**Release meaning:** implementation is GitHub-verified but cannot be called preview-verified until an exact Vercel deployment for the final head exists and runtime checks are repeated.

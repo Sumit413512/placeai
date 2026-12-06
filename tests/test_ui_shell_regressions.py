@@ -156,9 +156,9 @@ def test_resume_passport_alignment_keeps_workspace_mirrors_and_bootstrap_contrac
     assert css == public_css
     assert html == public_html
     assert "__PLACEAI_PRODUCTION_BOOTSTRAP__" in loader
-    assert "app-core.js?v=20261206-builder-discovery1" in loader
-    assert "app.js?v=20261206-builder-discovery1" in html
-    assert "app.js?v=20261206-builder-discovery1" in embedded
+    assert "app-core.js?v=20261206-builder-mvp-brief2" in loader
+    assert "app.js?v=20261206-builder-mvp-brief2" in html
+    assert "app.js?v=20261206-builder-mvp-brief2" in embedded
     assert "/static/app.css?v=20261205-resume-passport1" in html
     assert "/static/app.css?v=20261205-resume-passport1" in embedded
 

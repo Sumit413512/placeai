@@ -314,20 +314,71 @@ Exact-head evidence:
 Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`. See `docs/plans/2026-12-06-builder-discovery-validation.md` and `docs/reviews/2026-12-06-builder-discovery-validation-review.md`.
 
 ### CHUNK 10 — Builder Lab MVP product brief
-**Status:** Next verified-slice target; implementation must branch from the recorded Chunk 9 base  
-Goal: add append-only MVP/product-brief revisions linked to the exact discovery revision they were based on, converting evidence into a bounded build hypothesis without a startup/readiness score or fabricated customer/market facts.
+**Status:** Implemented, GitHub-verified and exact-hosted-preview-verified at functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`; not production-promoted  
+**Draft PR:** #367 — *Add evidence-linked Builder MVP product brief*
 
-First-slice boundary:
-- cannot create a brief without discovery,
-- capture user outcome, value proposition, 1–7 must-haves, explicit non-goals, success measure and build constraints,
-- every brief is permanently linked to its source discovery revision,
-- a changed discovery revision makes an older brief visibly stale rather than silently rewriting it,
-- historical briefs remain visible,
-- no AI-generated customer needs, demand, market size, investor approval or product-market-fit claim,
-- deterministic state only: discovery required / brief needed / brief current / brief stale after discovery change,
-- owner isolation, retry safety, PostgreSQL/Alembic verification, browser journey and responsive layout are mandatory.
+Implemented and GitHub-verified:
+- append-only MVP product brief revisions store intended user outcome, value proposition, 1–7 must-haves, explicit non-goals, observable success measure and bounded build constraints,
+- every brief is permanently linked server-side to the exact discovery revision active at creation; client-supplied discovery provenance is rejected,
+- a current discovery must have recorded validation evidence before a new MVP brief can be created,
+- new validation evidence recorded after the current brief produces `brief_review_after_new_evidence` instead of silently treating the plan as current,
+- changing the discovery assumption produces `brief_stale_after_discovery_change`; prior briefs remain historical,
+- current brief is returned and rendered separately from historical revisions,
+- history excludes current, filters before the 10-record response cap, and preserves older current-revision/discovery-revision briefs,
+- retry IDs are idempotent and conflicting retries are rejected,
+- deterministic planning states only: discovery required / validation required / brief needed / brief current / new-evidence review / stale after discovery change,
+- no startup/readiness score, market-demand inference, product-market-fit claim, mentor/investor approval or generated customer facts,
+- existing Builder tasks remain additive; requirements→task traceability is deferred to the next slice rather than breaking task creation.
 
-Prepared plan: `docs/plans/2026-12-06-builder-mvp-product-brief.md`.
+Database/release controls:
+- Alembic revision `20261206_0041` adds `builder_lab_mvp_brief_revisions`,
+- project/discovery FKs, request uniqueness, project/discovery index, RLS and direct browser-role denial are verified,
+- runtime/service roles receive append-only `SELECT, INSERT` privileges for this evidence table,
+- CI verifies `0036 → 0037 → 0038 → 0039 → 0040 → 0041`, downgrade `0041 → 0040 → 0039 → 0038`, then re-upgrade to `0041`,
+- production Lab storage readiness includes the new MVP brief table,
+- app/public core JS and Lab CSS remain byte-identical,
+- app/public/embedded shell HTML is aligned,
+- final candidate cache key is `20261206-builder-mvp-brief2`.
+
+Independent-review corrections:
+- original PR #367 CI exposed that `mvp_brief.history` included the separately returned current revision; serializer semantics were corrected,
+- client-controlled `discovery_revision_id` rejection was added as explicit regression coverage,
+- the branch was merged with final recorded Chunk 9 tracking head `80dceded94bc86c435fe766ce915658cae208274`,
+- history filtering was moved before the 10-item cap so ten historical records remain available when current is newest,
+- UI/browser semantics were corrected so current/latest brief has its own summary container and history contains only older revisions,
+- asset cache advanced from `builder-mvp-brief1` to `builder-mvp-brief2`,
+- superseded CI on `5b4fe6d...` failed exactly one browser assertion that still looked for current inside history; final candidate `bc6333d...` fixed that contract.
+
+Exact-head GitHub evidence at `bc6333d...`:
+- PlaceAI CI: success,
+- full browser regression: success,
+- PostgreSQL/Alembic migration chain through `0041`: success,
+- Python compile: success,
+- frontend JavaScript syntax: success,
+- critical static analysis: success,
+- release hygiene: success,
+- Security Audit: success,
+- Release Integrity: success,
+- Assessment Capacity Guard: success.
+
+Runtime evidence:
+- exact preview deployment `dpl_5DD2Cpi5QFqUKDrPCk91YxwyuXAn` is **READY** for branch `feat/builder-mvp-product-brief-20261206` and exact functional SHA `bc6333d2a730332b9ecde8b47e8182036e805705`,
+- deployment metadata identifies the exact GitHub branch/SHA and the preview target; production aliases were not changed,
+- `/health`: HTTP 200 with `status=healthy`, `database=ok`, `configuration=ok`, and `release_sha=bc6333d2a730332b9ecde8b47e8182036e805705`,
+- preview health reports a SQLite database target; PostgreSQL/Alembic/RLS evidence remains the already-green exact functional-head CI gate and is not being misrepresented as hosted PostgreSQL evidence,
+- anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store` and `x-robots-tag: noindex, nofollow`,
+- root/preview surfaces are `no-store`/noindex and the protected bootstrap serves `/static/labs.css?v=20261206-builder-mvp-brief2` and `/static/app-core.js?v=20261206-builder-mvp-brief2`,
+- served application core contains the MVP brief journey states `brief_needed`, `brief_current`, `brief_review_after_new_evidence` and `brief_stale_after_discovery_change`, plus explicit current-vs-history rendering and discovery-assumption provenance,
+- served Lab CSS contains the MVP panel and responsive mobile rules,
+- the full MVP brief browser journey for this exact functional commit was already green in GitHub CI and was not redundantly rerun because the repository code did not change,
+- warning/error/fatal runtime log scan for this exact deployment returned no entries,
+- the earlier daily quota blocker is cleared for Chunk 10; no bypass, production deployment or promotion was used.
+
+**Scope verdict:** RQ-BUILD-001 planning and RQ-BUILD-002 persistent evolving evidence advance materially; RQ-BUILD-003 begins with a versioned product brief, but requirements/task traceability, architecture/data/API decisions, code/repository workflow, testing/deployment evidence, feedback/pilots, collaboration and launch/growth remain incomplete.
+
+**Release verdict:** Chunk 10 now satisfies its requested GitHub + exact hosted-preview verification boundary. Keep PR #367 draft and do not merge or promote production without a separate explicit release decision.
+
+Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

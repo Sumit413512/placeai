@@ -10,7 +10,7 @@
     '/static/account-security.css?v=20261202-authenticator-button',
     '/static/workspace-experience.css',
     '/static/workspace-topnav.css?v=20261202-blue-surfaces',
-    '/static/labs.css?v=20261206-builder-discovery1',
+    '/static/labs.css?v=20261206-builder-mvp-brief2',
     '/static/logo-palette-lock.css?v=20261202-sidebar-art'
   ];
   for (const href of styles) {
@@ -41,7 +41,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261202-account-routing',
     '/static/career-roadmap.js?v=20261205-evidence-start1',
-    '/static/app-core.js?v=20261206-builder-discovery1'
+    '/static/app-core.js?v=20261206-builder-mvp-brief2'
   ];
 
   const loadNext = (index) => {
