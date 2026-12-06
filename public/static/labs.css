@@ -386,6 +386,23 @@
   margin-top: 4px;
 }
 .builder-task-requirement { display: block; margin-top: 6px; color: #58738a; overflow-wrap: anywhere; }
+.builder-workspace [data-builder-task] {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.builder-workspace [data-builder-task] label,
+.builder-workspace [data-builder-task] input,
+.builder-workspace [data-builder-task] select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.builder-workspace [data-builder-task] select {
+  text-overflow: ellipsis;
+}
 @media (max-width: 760px) {
   .builder-foundation-grid,
   .builder-mvp-panel form,
