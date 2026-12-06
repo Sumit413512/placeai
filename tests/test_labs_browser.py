@@ -352,11 +352,8 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-lab-title]")).to_have_text("Loops and running totals")
     page.locator("[data-lab-return]").click()
     expect(page.locator("[data-project-title]")).to_have_text("Campus expense tracker")
-    task_checkbox=page.get_by_role("checkbox", name="Calculate total", exact=True)
-    task_checkbox.check()
-    expect(task_checkbox).to_be_checked()
-
     engineering=page.locator("[data-builder-engineering-evidence]")
+    expect(engineering).to_be_visible()
     engineering.locator('[name="artifact_type"]').select_option("repository")
     engineering.locator('[name="title"]').fill("Campus expense tracker repository")
     engineering.locator('[name="reference_url"]').fill("https://github.com/example/campus-expense-tracker")
@@ -377,6 +374,10 @@ def test_labs_learning_to_project(browser, local_server):
         page.set_viewport_size({"width":width,"height":844})
         assert_no_horizontal_overflow(page)
     page.set_viewport_size({"width":1440,"height":1000})
+
+    task_checkbox=page.get_by_role("checkbox", name="Calculate total", exact=True)
+    task_checkbox.check()
+    expect(task_checkbox).to_be_checked()
 
     page.locator('#app-nav [data-view="skill-passport"]').click()
     expect(page.get_by_role("heading", name="Your evidence, with its source attached")).to_be_visible()
