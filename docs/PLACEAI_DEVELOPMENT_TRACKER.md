@@ -375,7 +375,7 @@ Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
 
 ### CHUNK 11 — Builder Lab requirements and architecture decisions
-**Status:** Implemented and GitHub-verified at functional SHA `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`; exact Vercel preview unavailable, so this is **not yet a verified hosted-preview slice**  
+**Status:** Implemented, GitHub-verified and exact-hosted-preview-verified at functional SHA `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`; not production-promoted  
 **Draft PR:** #368 — *Add Builder requirements and architecture planning*
 
 Implemented and verified:
@@ -421,14 +421,19 @@ Exact-head GitHub evidence at `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`:
 - release hygiene: **success**.
 
 Hosted-preview status:
-- Vercel currently reports **no deployment for exact SHA `c73d8ac...`**,
-- the latest available Builder-related hosted preview remains the older Chunk 10 feature deployment `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at `3c5e075c...`; it is not evidence for Chunk 11,
-- PR #367 previously recorded that Vercel's Free-plan daily deployment/API quota blocked creation of a final exact preview; no quota bypass or alternate production deployment has been attempted here,
-- therefore Chunk 11 is GitHub-verified but must not be labelled exact-hosted-preview-verified until Vercel creates a deployment for the final functional SHA and runtime/privacy/log checks are repeated there.
+- exact preview deployment `dpl_5Jtb6PbeAQkP7f5fNZruncp8wopd` is **READY** on Vercel for branch `feat/builder-requirements-architecture-20261206` and exact functional SHA `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`,
+- deployment metadata identifies the exact GitHub branch/SHA; this is a preview target and did not alter the production alias,
+- `/health`: HTTP 200, `status=healthy`, `database=ok`, `configuration=ok`, and `release_sha=c73d8ac31bcca00964bd62fed18500d4d2cbcf92`; preview runtime reports a SQLite database target, so PostgreSQL migration/privilege evidence remains the isolated CI gate above rather than a claim about this hosted preview database,
+- anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store` and `x-robots-tag: noindex, nofollow`,
+- the protected production bootstrap is present and points to `/static/labs.css?v=20261206-builder-planning1` and `/static/app-core.js?v=20261206-builder-planning1`,
+- served application core contains the Chunk 11 Builder planning contracts including `planning_current`, `architecture_needed`, `source_must_have`, requirement revision traceability and task-to-requirement linkage,
+- served Lab CSS contains the bounded `[data-builder-task]` mobile fix and ellipsis behavior that resolved the 390 px overflow failure,
+- runtime warning/error/fatal scan for this exact deployment returned no entries,
+- the earlier daily quota blocker is therefore cleared for Chunk 11; no quota bypass, production deployment or production promotion was used.
 
 **Scope verdict:** RQ-BUILD-003 materially advances from MVP planning into requirements, architecture/data/API/security decision records and task traceability. Repository/PR integration, code/test artifact ingestion, deployment evidence, teams/collaboration, mentor verification, First Pilot and launch/growth remain later work and were not started.
 
-**Release verdict:** keep PR #368 draft. Do not merge or promote production from this slice. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+**Release verdict:** Chunk 11 now satisfies its requested GitHub + exact hosted-preview verification boundary. Keep PR #368 draft and do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
 
 ## Release rule
