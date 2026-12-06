@@ -352,8 +352,9 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-lab-title]")).to_have_text("Loops and running totals")
     page.locator("[data-lab-return]").click()
     expect(page.locator("[data-project-title]")).to_have_text("Campus expense tracker")
-    page.get_by_label("Calculate total").check()
-    expect(page.get_by_label("Calculate total")).to_be_checked()
+    task_checkbox=page.get_by_role("checkbox", name="Calculate total", exact=True)
+    task_checkbox.check()
+    expect(task_checkbox).to_be_checked()
 
     engineering=page.locator("[data-builder-engineering-evidence]")
     engineering.locator('[name="artifact_type"]').select_option("repository")
