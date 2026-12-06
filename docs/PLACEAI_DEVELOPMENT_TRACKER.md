@@ -373,5 +373,63 @@ Runtime evidence:
 
 Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
+
+### CHUNK 11 — Builder Lab requirements and architecture decisions
+**Status:** Implemented and GitHub-verified at functional SHA `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`; exact Vercel preview unavailable, so this is **not yet a verified hosted-preview slice**  
+**Draft PR:** #368 — *Add Builder requirements and architecture planning*
+
+Implemented and verified:
+- append-only product requirement revisions are bound server-side to the exact current MVP brief revision,
+- every requirement records one exact current MVP must-have as its source; invented/client-forged MVP scope provenance is rejected,
+- requirement revisions retain an immutable logical requirement key while preserving prior revisions as history,
+- acceptance criteria are bounded/observable, priorities are bounded to must/should/could and current ordering is must → should → could,
+- append-only architecture/data/API/security decision revisions store decision, rationale, alternatives, risks and exact linked requirement revisions,
+- new decisions may reference only the latest/current requirement revisions for the active MVP brief,
+- revising a requirement moves decisions tied to its superseded revision out of current planning until the decision is explicitly reviewed/revised,
+- historical decision retries remain idempotent and tenant-safe after their requirement becomes historical,
+- a revised MVP brief makes prior requirements/decisions stale instead of silently reattaching them,
+- Builder tasks can link to one exact requirement revision and preserve that historical provenance after later requirement/MVP revisions,
+- deterministic planning states are used; there is no architecture/readiness/scalability score and no mentor/security approval claim,
+- student-authored requirement/decision text remains rendered through text content rather than trusted HTML.
+
+Database/release controls:
+- Alembic revision `20261206_0042` adds requirement revisions, architecture-decision revisions, decision↔requirement links and optional task requirement provenance,
+- project/MVP/requirement/decision foreign keys, request uniqueness, type/priority checks and indexes are verified,
+- the new append-only evidence tables use RLS, deny direct browser roles, and grant runtime/service roles only `SELECT, INSERT`,
+- exact-head CI verified upgrade to `0042`, downgrade `0042 → 0041 → 0040 → 0039 → 0038`, then re-upgrade to `0042`,
+- app/public Lab CSS remains mirrored after the mobile fix.
+
+Independent review / failure correction:
+- pre-attachment review rejected a weaker design where decisions could remain current after a linked requirement was superseded; currentness now requires current requirement revisions,
+- requirement provenance was strengthened from whole-MVP linkage to one exact MVP must-have,
+- historical decision replay was corrected so an old idempotent retry remains stable without allowing new decisions to reference historical requirements,
+- original exact checkpoint `05611b68ed9c0c8c97ea0f0c2747be001daba949` passed migration/compile/JS/static-analysis/Security/Release Integrity/Capacity but failed only the mobile browser audit: at 390 px the Builder task form's long Product requirement select expanded the document beyond the viewport,
+- functional commit `c73d8ac31bcca00964bd62fed18500d4d2cbcf92` bounds the task form/input/select widths in both mirrored Lab stylesheets without weakening the overflow assertion.
+
+Exact-head GitHub evidence at `c73d8ac31bcca00964bd62fed18500d4d2cbcf92`:
+- PlaceAI CI run `47588823223`: **success**,
+- Security Audit run `47588823220`: **success**,
+- Release Integrity run `47588823232`: **success**,
+- Assessment Capacity Guard run `47588823249`: **success**,
+- API/workflow regression `tests/test_lab_workflows.py`: **OK**,
+- mobile/desktop Chromium regression `tests/test_labs_browser.py`: **OK**, including Builder planning flow and horizontal-overflow checks at 768 / 390 / 320 px,
+- isolated PostgreSQL durability/constraint regression `tests/test_labs_postgres.py`: **OK**,
+- migration verifier: head `0042` **OK**, planning downgrade to `0041` **OK**, MVP downgrade to `0040` **OK**, discovery downgrade to `0039` **OK**, downgrade to `0038` **OK**, re-upgrade head `0042` **OK**,
+- Python compile: **success**,
+- frontend JavaScript syntax: **success**,
+- critical Python static analysis: **success**,
+- release hygiene: **success**.
+
+Hosted-preview status:
+- Vercel currently reports **no deployment for exact SHA `c73d8ac...`**,
+- the latest available Builder-related hosted preview remains the older Chunk 10 feature deployment `dpl_7ixnKvwpbt5AT3vAHQJbGPFcxoNB` at `3c5e075c...`; it is not evidence for Chunk 11,
+- PR #367 previously recorded that Vercel's Free-plan daily deployment/API quota blocked creation of a final exact preview; no quota bypass or alternate production deployment has been attempted here,
+- therefore Chunk 11 is GitHub-verified but must not be labelled exact-hosted-preview-verified until Vercel creates a deployment for the final functional SHA and runtime/privacy/log checks are repeated there.
+
+**Scope verdict:** RQ-BUILD-003 materially advances from MVP planning into requirements, architecture/data/API/security decision records and task traceability. Repository/PR integration, code/test artifact ingestion, deployment evidence, teams/collaboration, mentor verification, First Pilot and launch/growth remain later work and were not started.
+
+**Release verdict:** keep PR #368 draft. Do not merge or promote production from this slice. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
