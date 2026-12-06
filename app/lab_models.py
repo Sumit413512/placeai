@@ -254,3 +254,33 @@ class BuilderArchitectureDecisionRequirement(Base):
         nullable=False,
     )
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class BuilderEngineeringArtifact(Base):
+    __tablename__ = "builder_lab_engineering_artifacts"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_builder_engineering_artifact_request"),
+        Index("ix_builder_engineering_artifact_project_type", "project_id", "artifact_type", "created_at"),
+        CheckConstraint(
+            "artifact_type IN ('repository','pull_request','test_run','deployment','security_review','documentation')",
+            name="ck_builder_engineering_artifact_type",
+        ),
+        CheckConstraint(
+            "verification_state = 'student_recorded'",
+            name="ck_builder_engineering_artifact_verification",
+        ),
+    )
+    id = Column(String, primary_key=True, default=generate_uuid)
+    project_id = Column(String, ForeignKey("builder_lab_projects.id", ondelete="CASCADE"), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    artifact_type = Column(String(30), nullable=False)
+    title = Column(String(160), nullable=False)
+    reference_url = Column(Text, nullable=False)
+    summary = Column(Text, nullable=False)
+    task_id = Column(String, ForeignKey("builder_lab_tasks.id", ondelete="SET NULL"))
+    requirement_revision_id = Column(
+        String,
+        ForeignKey("builder_lab_requirement_revisions.id", ondelete="SET NULL"),
+    )
+    verification_state = Column(String(30), nullable=False, default="student_recorded")
+    created_at = Column(DateTime, nullable=False, default=utcnow)

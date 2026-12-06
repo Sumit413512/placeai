@@ -15,6 +15,7 @@ from app.lab_models import (
     BuilderArchitectureDecisionRequirement,
     BuilderArchitectureDecisionRevision,
     BuilderDiscoveryRevision,
+    BuilderEngineeringArtifact,
     BuilderMvpBriefRevision,
     BuilderProject,
     BuilderRequirementRevision,
@@ -130,6 +131,24 @@ class RequirementInput(Input):
         return cleaned
 
 
+class EngineeringArtifactInput(Input):
+    request_id: UUID
+    artifact_type: Literal["repository", "pull_request", "test_run", "deployment", "security_review", "documentation"]
+    title: str = Field(min_length=3, max_length=160)
+    reference_url: str = Field(min_length=9, max_length=1000)
+    summary: str = Field(min_length=5, max_length=1600)
+    task_id: str | None = Field(default=None, max_length=80)
+    requirement_revision_id: str | None = Field(default=None, max_length=80)
+
+    @field_validator("reference_url")
+    @classmethod
+    def https_reference_only(cls, value: str) -> str:
+        value = value.strip()
+        if not value.startswith("https://") or any(character.isspace() for character in value):
+            raise ValueError("Engineering evidence references must use an HTTPS URL.")
+        return value
+
+
 class ArchitectureDecisionInput(Input):
     request_id: UUID
     decision_type: Literal["architecture", "data", "api", "security"]
@@ -187,6 +206,23 @@ def task_data(row, requirement=None):
         "requirement_revision_id": row.requirement_revision_id,
         "requirement_key": requirement.requirement_key if requirement else None,
         "requirement_title": requirement.title if requirement else None,
+    }
+
+
+def engineering_artifact_data(row, task=None, requirement=None):
+    return {
+        "id": row.id,
+        "artifact_type": row.artifact_type,
+        "title": row.title,
+        "reference_url": row.reference_url,
+        "summary": row.summary,
+        "verification_state": row.verification_state,
+        "task_id": task.id if task else None,
+        "task_title": task.title if task else None,
+        "requirement_revision_id": requirement.id if requirement else None,
+        "requirement_key": requirement.requirement_key if requirement else None,
+        "requirement_title": requirement.title if requirement else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
     }
 
 
@@ -696,6 +732,28 @@ def detail(
     )
     current_decision_ids = {item.id for item in current_decisions}
 
+    engineering_artifact_rows = db.query(BuilderEngineeringArtifact).filter_by(project_id=row.id).order_by(
+        BuilderEngineeringArtifact.created_at.desc(),
+        BuilderEngineeringArtifact.id.desc(),
+    ).limit(100).all()
+    artifact_task_map = {item.id: item for item in tasks}
+    artifact_requirement_ids = {
+        item.requirement_revision_id
+        for item in engineering_artifact_rows
+        if item.requirement_revision_id
+    }
+    artifact_requirement_map = {
+        item.id: item
+        for item in db.query(BuilderRequirementRevision).filter(
+            BuilderRequirementRevision.project_id == row.id,
+            BuilderRequirementRevision.id.in_(artifact_requirement_ids or [""]),
+        ).all()
+    }
+    artifact_counts = {
+        kind: sum(1 for item in engineering_artifact_rows if item.artifact_type == kind)
+        for kind in ("repository", "pull_request", "test_run", "deployment", "security_review", "documentation")
+    }
+
     return {
         **project_data(row),
         "tasks": [
@@ -790,6 +848,23 @@ def detail(
             "basis": (
                 "Student-authored requirement and engineering-decision revisions linked to the current MVP brief; "
                 "PlaceAI does not certify that these decisions are optimal, scalable or mentor-approved."
+            ),
+        },
+        "engineering_evidence": {
+            "items": [
+                engineering_artifact_data(
+                    item,
+                    artifact_task_map.get(item.task_id),
+                    artifact_requirement_map.get(item.requirement_revision_id),
+                )
+                for item in engineering_artifact_rows[:30]
+            ],
+            "counts": artifact_counts,
+            "record_count": len(engineering_artifact_rows),
+            "verified_count": 0,
+            "basis": (
+                "Student-recorded external engineering references. PlaceAI has not independently verified "
+                "the linked repository, pull request, test run, deployment, security review or documentation."
             ),
         },
     }
@@ -1214,6 +1289,96 @@ def revise_architecture_decision(
         request_id,
         body,
     )
+
+
+def engineering_artifact_payload_matches(row, body):
+    return (
+        row.artifact_type,
+        row.title,
+        row.reference_url,
+        row.summary,
+        row.task_id,
+        row.requirement_revision_id,
+    ) == (
+        body.artifact_type,
+        body.title,
+        body.reference_url,
+        body.summary,
+        body.task_id,
+        body.requirement_revision_id,
+    )
+
+
+@router.post("/projects/{project_id}/engineering-artifacts", status_code=201)
+def add_engineering_artifact(
+    project_id: str,
+    body: EngineeringArtifactInput,
+    request: Request,
+    user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    limit(request, db, user)
+    lock_owner(db, user)
+    project = owned(db, user, project_id)
+    request_id = str(body.request_id)
+    existing = db.query(BuilderEngineeringArtifact).filter_by(
+        project_id=project.id, request_id=request_id
+    ).first()
+    if existing:
+        if not engineering_artifact_payload_matches(existing, body):
+            raise HTTPException(409, "Request already belongs to different engineering evidence.")
+        task_row = (
+            db.query(BuilderTask).filter_by(project_id=project.id, id=existing.task_id).first()
+            if existing.task_id else None
+        )
+        requirement_row = (
+            db.query(BuilderRequirementRevision).filter_by(
+                project_id=project.id, id=existing.requirement_revision_id
+            ).first()
+            if existing.requirement_revision_id else None
+        )
+        return engineering_artifact_data(existing, task_row, requirement_row)
+
+    require_current_mvp_brief(db, project.id)
+    task_row = None
+    if body.task_id:
+        task_row = db.query(BuilderTask).filter_by(project_id=project.id, id=body.task_id).first()
+        if task_row is None:
+            raise HTTPException(422, "Task reference does not belong to this project.")
+
+    requirement_row = None
+    if body.requirement_revision_id:
+        current_mvp = require_current_mvp_brief(db, project.id)
+        requirement_row = validate_current_requirement_ids(
+            db, project.id, current_mvp.id, [body.requirement_revision_id]
+        )[0]
+
+    if (
+        task_row is not None
+        and task_row.requirement_revision_id
+        and requirement_row is not None
+        and task_row.requirement_revision_id != requirement_row.id
+    ):
+        raise HTTPException(422, "Task and requirement references do not match.")
+
+    if db.query(BuilderEngineeringArtifact).filter_by(project_id=project.id).count() >= 100:
+        raise HTTPException(409, "Engineering evidence limit reached.")
+
+    row = BuilderEngineeringArtifact(
+        project_id=project.id,
+        request_id=request_id,
+        artifact_type=body.artifact_type,
+        title=body.title,
+        reference_url=body.reference_url,
+        summary=body.summary,
+        task_id=task_row.id if task_row else None,
+        requirement_revision_id=requirement_row.id if requirement_row else None,
+        verification_state="student_recorded",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return engineering_artifact_data(row, task_row, requirement_row)
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
