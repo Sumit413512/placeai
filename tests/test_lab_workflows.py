@@ -905,3 +905,127 @@ def test_unready_production_schema_is_fail_closed(lab, monkeypatch):
     assert not status.json()["persistence"]
     assert lab.client.get("/coding-lab/lessons", headers=lab.owner).status_code == 503
     assert lab.client.get("/builder-lab/projects", headers=lab.owner).status_code == 503
+
+
+
+def test_builder_engineering_evidence_is_append_only_private_and_explicitly_unverified(lab):
+    c, h = lab.client, lab.owner
+    project = c.post(
+        "/builder-lab/projects",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Engineering evidence trail",
+            "problem": "Student founders need an honest record of code, tests and deployment references.",
+        },
+    ).json()
+    path = f"/builder-lab/projects/{project['id']}"
+
+    assert c.post(
+        path + "/discovery",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "customer_segment": "Student project teams",
+            "current_alternative": "Scattered repository and deployment links",
+            "riskiest_assumption": "Teams need one evidence trail tied to the current build plan",
+            "success_signal": "One implementation reference can be traced back to a current requirement",
+        },
+    ).status_code == 201
+    assert c.post(
+        path + "/validation-records",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "method": "observation",
+            "participant_type": "student",
+            "observed_on": date.today().isoformat(),
+            "finding": "A student had repository and test links but no structured project evidence trail.",
+            "outcome": "supports",
+        },
+    ).status_code == 201
+    brief = c.post(
+        path + "/mvp-briefs",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "user_outcome": "A student traces one build artifact to the product requirement it supports.",
+            "value_proposition": "Keep implementation evidence beside the current product plan.",
+            "must_haves": ["Record engineering evidence"],
+            "non_goals": ["Claim provider verification"],
+            "success_measure": "One HTTPS engineering reference is linked to a current requirement.",
+            "constraints": ["Do not claim an external result was independently verified"],
+        },
+    )
+    assert brief.status_code == 201, brief.text
+    requirement = c.post(
+        path + "/requirements",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "source_must_have": "Record engineering evidence",
+            "title": "Attach one implementation reference",
+            "description": "The project records one HTTPS engineering reference with explicit evidence meaning.",
+            "acceptance_criteria": [
+                "The reference survives project refresh",
+                "The record remains labelled student-recorded",
+            ],
+            "priority": "must",
+        },
+    )
+    assert requirement.status_code == 201, requirement.text
+    requirement = requirement.json()
+    task = c.post(
+        path + "/tasks",
+        headers=h,
+        json={
+            "request_id": str(uuid4()),
+            "title": "Implement evidence capture",
+            "concept_id": None,
+            "requirement_revision_id": requirement["id"],
+        },
+    )
+    assert task.status_code == 201, task.text
+    task = task.json()
+
+    payload = {
+        "request_id": str(uuid4()),
+        "artifact_type": "repository",
+        "title": "Project repository",
+        "reference_url": "https://github.com/example/student-project",
+        "summary": "Source reference for the implementation linked to the current requirement.",
+        "task_id": task["id"],
+        "requirement_revision_id": requirement["id"],
+    }
+    saved = c.post(path + "/engineering-artifacts", headers=h, json=payload)
+    assert saved.status_code == 201, saved.text
+    item = saved.json()
+    assert item["verification_state"] == "student_recorded"
+    assert item["task_id"] == task["id"]
+    assert item["requirement_revision_id"] == requirement["id"]
+    assert item["requirement_key"] == requirement["requirement_key"]
+    assert c.post(path + "/engineering-artifacts", headers=h, json=payload).json() == item
+    assert c.post(
+        path + "/engineering-artifacts",
+        headers=h,
+        json={**payload, "title": "Conflicting replay"},
+    ).status_code == 409
+    assert c.post(
+        path + "/engineering-artifacts",
+        headers=h,
+        json={
+            **payload,
+            "request_id": str(uuid4()),
+            "reference_url": "http://example.com/not-https",
+        },
+    ).status_code == 422
+    assert c.post(path + "/engineering-artifacts", headers=lab.other, json=payload).status_code == 404
+    assert c.post(path + "/engineering-artifacts", headers=lab.recruiter, json=payload).status_code == 403
+
+    detail = c.get(path, headers=h).json()
+    evidence = detail["engineering_evidence"]
+    assert evidence["record_count"] == 1
+    assert evidence["verified_count"] == 0
+    assert evidence["counts"]["repository"] == 1
+    assert evidence["items"][0]["id"] == item["id"]
+    assert "not independently verified" in evidence["basis"].lower()

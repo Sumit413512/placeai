@@ -50,6 +50,10 @@ def test_lab_runtime_assets_remain_mirrored_and_functional():
         'Requirements & engineering decisions',
         'Save requirement revision',
         'Save decision revision',
+        'data-builder-engineering-evidence',
+        'Add engineering evidence',
+        'Student-recorded only',
+        'PlaceAI has not independently verified this external reference.',
         'data-builder-mvp-current',
         'MVP product brief',
         'brief_stale_after_discovery_change',
@@ -84,6 +88,7 @@ def test_lab_design_is_responsive_and_respects_reduced_motion():
     assert ".passport-class-grid" in css
     assert ".passport-provenance" in css
     assert ".passport-source-warning" in css
+    assert ".builder-engineering-evidence" in css
     assert "--lab-line: var(--pa-lock-line, #d9e7f6)" in css
     assert "var(--lab-border)" not in css
 
