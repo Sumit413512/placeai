@@ -443,5 +443,30 @@ Hosted-preview status:
 **Release verdict:** Chunk 11 now satisfies its requested GitHub + exact hosted-preview verification boundary. Keep PR #368 draft and do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3`.
 
 
+
+### CHUNK 12 — Builder engineering implementation evidence
+**Status:** Implementation candidate at functional SHA `58b031e82cfebfe69cf7b5d7cbf56dcd7be495bc`; exact CI/browser/PostgreSQL/hosted-preview verification pending  \
+**Draft branch:** `feat/builder-engineering-evidence-20261206`
+
+Implemented candidate:
+- append-only `builder_lab_engineering_artifacts` records for repository/code, pull request/review, test run, deployment, security review and documentation references,
+- every external reference must be HTTPS,
+- server-owned verification state is fixed to `student_recorded`; the client cannot claim verified/approved evidence,
+- optional task and current requirement provenance is owner/project scoped,
+- task↔requirement mismatch is rejected,
+- idempotent request IDs preserve replay stability and conflicting replay rejection,
+- cross-project and non-student access remain rejected,
+- Builder UI renders a compact Build evidence panel with explicit unverified wording and safe `noopener noreferrer` links,
+- production Lab storage readiness includes the new table,
+- Alembic revision `20261206_0043` adds RLS, browser-role denial and append-only `SELECT, INSERT` runtime/service privileges,
+- migration CI now includes `0043 → 0042 → 0041 → 0040 → 0039 → 0038` downgrade coverage and re-upgrade.
+
+Truthfulness boundary:
+- PlaceAI does **not** verify the linked GitHub repository, pull request, CI/test result, deployment, security review or documentation in this slice,
+- there is no GitHub OAuth, webhook ingestion, provider API verification, deployment execution, security certification, mentor approval or team collaboration,
+- these records are evidence organization, not external attestation.
+
+**Verification pending:** exact functional-head CI/security/release/capacity gates, API/browser regression, PostgreSQL migration verification, exact hosted preview health/privacy/assets/runtime-log checks and independent review.
+
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
