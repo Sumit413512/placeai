@@ -1520,6 +1520,7 @@
         '<section class="builder-planning-panel"><div class="builder-planning-head"><div><h4>Requirements & engineering decisions</h4><p>Translate the current MVP brief into testable requirements and explicit trade-offs before coding.</p></div><span data-builder-planning-badge class="builder-mvp-badge"></span></div><p data-builder-planning-state class="lab-evidence" role="status" aria-live="polite"></p><p class="builder-evidence-note">These are student-authored planning records. PlaceAI does not claim the architecture is optimal, scalable, secure or mentor-approved.</p>'+
         '<div class="builder-planning-grid"><section><h5>Product requirements</h5><div data-builder-requirement-current class="builder-planning-records"></div><form data-builder-requirement><label>MVP must-have <select name="source_must_have" required><option value="">Select current MVP scope</option></select></label><label>Requirement title <input name="title" minlength="3" maxlength="160" required></label><label>Description <textarea name="description" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Acceptance criteria <textarea name="acceptance_criteria" rows="4" required placeholder="One observable criterion per line · 1–7 items"></textarea></label><label>Priority <select name="priority" required><option value="must">Must</option><option value="should">Should</option><option value="could">Could</option></select></label><button class="button button-primary">Save requirement revision</button><button class="button button-secondary" type="button" data-builder-requirement-cancel hidden>Cancel revision</button></form><div data-builder-requirement-history class="builder-planning-history"></div></section>'+
         '<section><h5>Architecture / data / API / security decisions</h5><div data-builder-decision-current class="builder-planning-records"></div><form data-builder-decision><label>Decision type <select name="decision_type" required><option value="architecture">Architecture</option><option value="data">Data</option><option value="api">API</option><option value="security">Security</option></select></label><label>Decision <textarea name="decision" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Why this choice? <textarea name="rationale" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Alternatives considered <textarea name="alternatives" rows="3" required placeholder="One alternative per line · 1–7 items"></textarea></label><label>Risks / trade-offs <textarea name="risks" rows="3" required placeholder="One risk per line · 1–7 items"></textarea></label><fieldset><legend>Requirements supported</legend><div data-builder-decision-requirements class="builder-requirement-checks"></div></fieldset><button class="button button-primary">Save decision revision</button><button class="button button-secondary" type="button" data-builder-decision-cancel hidden>Cancel revision</button></form><div data-builder-decision-history class="builder-planning-history"></div></section></div></section>'+
+        '<section class="builder-engineering-evidence"><div class="builder-planning-head"><div><h4>Build evidence</h4><p>Attach repository, review, test, deployment, security or documentation references to the project.</p></div><span class="builder-mvp-badge">Student-recorded only</span></div><p class="builder-evidence-note">PlaceAI stores these links as your evidence trail but does not verify the external repository, test result, deployment or review in this slice.</p><div data-builder-engineering-evidence-list class="builder-planning-records"></div><form data-builder-engineering-evidence><label>Evidence type <select name="artifact_type" required><option value="repository">Repository / code</option><option value="pull_request">Pull request / review</option><option value="test_run">Test run</option><option value="deployment">Deployment</option><option value="security_review">Security review</option><option value="documentation">Documentation</option></select></label><label>Title <input name="title" minlength="3" maxlength="160" required></label><label>HTTPS reference <input name="reference_url" type="url" inputmode="url" pattern="https://.*" maxlength="1000" required placeholder="https://..."></label><label>What this evidence shows <textarea name="summary" minlength="5" maxlength="1600" rows="3" required></textarea></label><label>Related task <select name="task_id"><option value="">No task linked</option></select></label><label>Current requirement <select name="requirement_revision_id"><option value="">No requirement linked</option></select></label><button class="button button-primary">Add engineering evidence</button></form></section>'+
         '<h4>Tasks</h4><div data-task-list></div><form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><label>Product requirement <select name="requirement_revision_id"><option value="">No requirement linked</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
       const evidence=project.evidence;
@@ -1530,7 +1531,9 @@
       const planning=project.engineering_planning||{state:'planning_blocked_by_mvp',can_edit:false,requirements:{current:[],history:[]},architecture_decisions:{current:[],history:[]},message:'Planning unavailable.',next_action:''};
       const currentRequirements=planning.requirements?.current||[];
       const currentDecisions=planning.architecture_decisions?.current||[];
-      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['MVP brief current',mvp.state==='brief_current'],['Requirements ready',currentRequirements.length>0],['Decision recorded',currentDecisions.length>0],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      const engineeringEvidence=project.engineering_evidence||{items:[],counts:{},record_count:0,verified_count:0,basis:'No engineering evidence available.'};
+      const engineeringEvidenceItems=Array.isArray(engineeringEvidence.items)?engineeringEvidence.items:[];
+      const stages=[['Idea captured',true],['Customer framed',!!discoveryCurrent],['Evidence recorded',(validationSummary.record_count||0)>0],['MVP brief current',mvp.state==='brief_current'],['Requirements ready',currentRequirements.length>0],['Decision recorded',currentDecisions.length>0],['Tasks planned',evidence.tasks_total>0],['Build evidence',engineeringEvidenceItems.length>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
       q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
 
       const discoveryCurrentEl=q('[data-builder-discovery-current]');
@@ -1789,6 +1792,41 @@
           ?'/builder-lab/projects/'+encodeURIComponent(id)+'/architecture-decisions/'+encodeURIComponent(decisionKey)+'/revisions'
           :'/builder-lab/projects/'+encodeURIComponent(id)+'/architecture-decisions';
         await api(path,{method:'POST',body:JSON.stringify(body)});
+        await open(id);
+      });};
+
+      const engineeringEvidenceList=q('[data-builder-engineering-evidence-list]');
+      for(const item of engineeringEvidenceItems){
+        const card=document.createElement('article');card.className='builder-planning-card';
+        const title=document.createElement('strong');title.textContent=item.artifact_type.replaceAll('_',' ')+' · '+item.title;
+        const verification=document.createElement('small');verification.textContent='Verification: student-recorded · PlaceAI has not independently verified this external reference.';
+        const summary=document.createElement('p');summary.textContent=item.summary;
+        const trace=document.createElement('small');
+        const traceParts=[];
+        if(item.task_title)traceParts.push('Task: '+item.task_title);
+        if(item.requirement_title)traceParts.push('Requirement: '+item.requirement_key+' · '+item.requirement_title);
+        trace.textContent=traceParts.join(' | ');
+        const link=document.createElement('a');link.href=item.reference_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open HTTPS reference';
+        card.append(title,verification,summary);
+        if(traceParts.length)card.append(trace);
+        card.append(link);engineeringEvidenceList.append(card);
+      }
+      if(!engineeringEvidenceItems.length)engineeringEvidenceList.textContent='No repository, test, deployment or documentation evidence recorded yet.';
+      const engineeringEvidenceForm=q('[data-builder-engineering-evidence]');
+      for(const task of project.tasks)engineeringEvidenceForm.elements.task_id.add(new Option(task.title,task.id));
+      for(const item of currentRequirements)engineeringEvidenceForm.elements.requirement_revision_id.add(new Option(item.requirement_key+' · '+item.title,item.id));
+      let engineeringEvidenceRequestId=crypto.randomUUID();
+      engineeringEvidenceForm.oninput=()=>{engineeringEvidenceRequestId=crypto.randomUUID();};
+      engineeringEvidenceForm.onsubmit=e=>{e.preventDefault();work(async()=>{
+        await api('/builder-lab/projects/'+encodeURIComponent(id)+'/engineering-artifacts',{method:'POST',body:JSON.stringify({
+          request_id:engineeringEvidenceRequestId,
+          artifact_type:engineeringEvidenceForm.elements.artifact_type.value,
+          title:engineeringEvidenceForm.elements.title.value,
+          reference_url:engineeringEvidenceForm.elements.reference_url.value,
+          summary:engineeringEvidenceForm.elements.summary.value,
+          task_id:engineeringEvidenceForm.elements.task_id.value||null,
+          requirement_revision_id:engineeringEvidenceForm.elements.requirement_revision_id.value||null
+        })});
         await open(id);
       });};
 
