@@ -451,10 +451,10 @@ Stack reconciliation after Chunk 10 hosted verification:
 
 
 ### CHUNK 12 — Builder engineering implementation evidence
-**Status:** Implementation candidate at functional SHA `58b031e82cfebfe69cf7b5d7cbf56dcd7be495bc`; exact CI/browser/PostgreSQL/hosted-preview verification pending  \
-**Draft branch:** `feat/builder-engineering-evidence-20261206`
+**Status:** Implemented and exact-verification-complete at verification SHA `6785f98b7df0d8f012042d701fef619cee59bccd`; original product implementation checkpoint `58b031e82cfebfe69cf7b5d7cbf56dcd7be495bc`; not production-promoted  \
+**Draft PR:** #369 — *Add Builder engineering implementation evidence*
 
-Implemented candidate:
+Implemented:
 - append-only `builder_lab_engineering_artifacts` records for repository/code, pull request/review, test run, deployment, security review and documentation references,
 - every external reference must be HTTPS,
 - server-owned verification state is fixed to `student_recorded`; the client cannot claim verified/approved evidence,
@@ -464,16 +464,45 @@ Implemented candidate:
 - cross-project and non-student access remain rejected,
 - Builder UI renders a compact Build evidence panel with explicit unverified wording and safe `noopener noreferrer` links,
 - production Lab storage readiness includes the new table,
-- Alembic revision `20261206_0043` adds RLS, browser-role denial and append-only `SELECT, INSERT` runtime/service privileges,
-- migration CI now includes `0043 → 0042 → 0041 → 0040 → 0039 → 0038` downgrade coverage and re-upgrade.
+- Alembic revision `20261206_0043` adds RLS, browser-role denial and append-only `SELECT, INSERT` runtime/service privileges.
 
-Truthfulness boundary:
-- PlaceAI does **not** verify the linked GitHub repository, pull request, CI/test result, deployment, security review or documentation in this slice,
-- there is no GitHub OAuth, webhook ingestion, provider API verification, deployment execution, security certification, mentor approval or team collaboration,
-- these records are evidence organization, not external attestation.
+Checkpoint reconciliation and review:
+- functional checkpoint `58b031e...` had Security Audit, Release Integrity and Capacity Guard green but main CI failed; it is not treated as final verification evidence,
+- tracking checkpoint `cf0f42f...` recorded the initial verification boundary,
+- later commits through `39ce5e9...` changed only migration-verifier/browser-test coverage and stability; no Builder product behavior was added,
+- PR #369 was reconciled with the current verified PR #368 base `ac9503c...` through documentation-only merge `5c9f61b...`, restoring mergeability without changing functional code,
+- independent review found one verification-quality defect: the verifier asserted Alembic head `0043` but printed the stale success label “head 0042 OK”; commit `6785f98...` corrects that diagnostic only,
+- no release-blocking product/security defect was found in the reviewed slice: ownership is server-enforced, `student_recorded` is server-owned, external URLs are HTTPS-only, current requirement references are validated, runtime evidence storage is append-only, browser roles are denied, and UI rendering preserves the explicit unverified boundary.
 
-**Verification pending:** exact functional-head CI/security/release/capacity gates, API/browser regression, PostgreSQL migration verification, exact hosted preview health/privacy/assets/runtime-log checks and independent review.
+Exact GitHub evidence at `6785f98...`:
+- PlaceAI CI run `47699515575`: **success**,
+- Security Audit run `47699515565`: **success**,
+- Release Integrity run `47699515583`: **success**,
+- Assessment Capacity Guard run `47699515623`: **success**,
+- migration verifier: head `0043` **OK** → Builder engineering downgrade to `0042` **OK** → planning downgrade to `0041` **OK** → MVP brief downgrade to `0040` **OK** → discovery downgrade to `0039` **OK** → downgrade to `0038` **OK** → re-upgrade head `0043` **OK**,
+- `tests/test_lab_workflows.py`: **OK**,
+- `tests/test_labs_browser.py`: **OK**,
+- `tests/test_labs_postgres.py`: **OK**,
+- Python compile, frontend JavaScript syntax, critical Python static analysis and release hygiene: **success**.
 
+Exact hosted-preview evidence:
+- Vercel preview `dpl_7GfQTBzwEwWfgdfFLMtPng5yozPk` is **READY** for branch `feat/builder-engineering-evidence-20261206` and exact SHA `6785f98b7df0d8f012042d701fef619cee59bccd`,
+- `/health`: HTTP 200 with `status=healthy`, `database=ok`, `configuration=ok`, and exact `release_sha=6785f98b7df0d8f012042d701fef619cee59bccd`,
+- preview health reports SQLite; PostgreSQL/RLS/privilege proof remains the isolated CI evidence above and is not represented as hosted PostgreSQL,
+- anonymous `/builder-lab/projects`: HTTP 401 with `private, no-store`, Bearer authentication challenge and `x-robots-tag: noindex, nofollow`,
+- root is HTTP 200 with `no-store` and noindex,
+- protected bootstrap sentinel is present and serves `/static/labs.css?v=20261206-builder-evidence1` and `/static/app-core.js?v=20261206-builder-evidence1`,
+- served application core contains the Build evidence workspace, `student-recorded`/unverified wording, artifact type and requirement provenance contracts, HTTPS reference rendering and `noopener noreferrer`,
+- served Lab CSS contains the Builder engineering evidence panel and responsive rules,
+- warning/error/fatal runtime scan for the exact deployment returned no entries.
+
+Truthfulness / residual boundary:
+- PlaceAI still does **not** independently verify the linked repository, pull request, CI/test result, deployment, security review or documentation,
+- no GitHub OAuth, webhook/provider ingestion, deployment execution, security certification, mentor approval or team collaboration is claimed,
+- provider-backed attestation remains later work and must precede any verified external-engineering badge/claim,
+- preview SQLite remains non-durable and production database migration/activation is outside this slice.
+
+**Release verdict:** Chunk 12 now satisfies the requested GitHub + API/browser/PostgreSQL + independent-review + exact hosted-preview verification boundary. Keep PR #369 draft/open/unmerged. Do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`.
 
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
