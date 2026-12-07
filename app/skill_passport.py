@@ -715,3 +715,109 @@ def build_passport(db: Session, user: User) -> dict:
         ],
         "public_sharing": False,
     }
+
+
+
+def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
+    """Return a recruiter-safe, supportable evidence snapshot for RoleFit.
+
+    Authorization is deliberately handled by the RoleFit recruiter API. This
+    service function strips raw source IDs, digests, code and private project
+    data and exposes only evidence class, bounded title, explicit skill tags,
+    verification meaning and limitation.
+    """
+    profile = user.student_profile or db.query(StudentProfile).filter_by(user_id=user.id).first()
+    records: list[dict] = []
+
+    def add(
+        *,
+        evidence_class: str,
+        title: str,
+        tags: set[str] | list[str],
+        verification: str,
+        limitation: str,
+    ) -> None:
+        cleaned = sorted({" ".join(str(tag or "").split()) for tag in tags if str(tag or "").strip()})
+        if not cleaned:
+            return
+        records.append({
+            "evidence_class": evidence_class,
+            "title": " ".join(str(title or "").split())[:200],
+            "skill_tags": cleaned,
+            "verification": verification,
+            "limitation": limitation,
+        })
+
+    for item in _assessments(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        add(
+            evidence_class="independently_assessed",
+            title=item["title"],
+            tags=_concept_resume_tags(source.get("concept_id")),
+            verification="specific_placeai_assessment",
+            limitation="Specific versioned PlaceAI assessment evidence; not broad skill mastery.",
+        )
+
+    for item in _simulations(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status") != "available":
+            continue
+        tags: set[str] = set()
+        for concept_id in SCENARIO_CONCEPTS.get(source.get("scenario_id"), set()):
+            tags.update(_concept_resume_tags(concept_id))
+        add(
+            evidence_class="simulated_workplace",
+            title=item["title"],
+            tags=tags,
+            verification="placeai_simulation",
+            limitation="PlaceAI simulated workplace evidence; not employment history or employer validation.",
+        )
+
+    for item in _practice(db, user):
+        source = item.get("source") or {}
+        if source.get("source_status", "available") != "available":
+            continue
+        add(
+            evidence_class="practice_observed",
+            title=item["title"],
+            tags=_concept_resume_tags(source.get("concept_id")),
+            verification="server_observed_practice",
+            limitation="Assisted server-observed PlaceAI practice; not an independent assessment.",
+        )
+
+    for item in _builder(db, user):
+        source = item.get("source") or {}
+        concept_id = source.get("concept_id")
+        if not concept_id or concept_id not in lab.LESSONS:
+            continue
+        add(
+            evidence_class="project_contribution",
+            title=item["title"],
+            tags=_concept_resume_tags(concept_id),
+            verification="student_recorded_contribution",
+            limitation="Student-recorded Builder contribution; not independent skill verification or employment.",
+        )
+
+    for item in _self_reported(profile):
+        add(
+            evidence_class="self_reported",
+            title=item["title"],
+            tags=[item["title"]],
+            verification="none",
+            limitation="Self-reported profile skill; PlaceAI has not independently verified this claim.",
+        )
+
+    records.sort(key=lambda item: (
+        CLASS_ORDER.get(item["evidence_class"], 99),
+        item["title"].casefold(),
+    ))
+    return {
+        "version": "placeai-rolefit-evidence-1",
+        "items": records,
+        "note": (
+            "This recruiter-safe snapshot contains only supportable, bounded evidence. "
+            "Missing PlaceAI evidence does not mean the student lacks a skill."
+        ),
+    }
