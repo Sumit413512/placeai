@@ -1,0 +1,17 @@
+/* Public resource preview on the PlaceAI marketing homepage. Namespaced to
+   avoid changing the approved learning-journey and feature-card contracts. */
+#public-resources.public-resources-section{padding-top:72px;padding-bottom:34px}
+#public-resources .public-resources-heading{max-width:780px;margin-bottom:24px}
+#public-resources .public-resources-heading .section-kicker{display:block;margin-bottom:8px}
+#public-resources .public-resources-heading h2{margin:0}
+#public-resources .public-resources-intro{max-width:820px;margin:0 0 26px;color:#50657c;font-size:17px;line-height:1.65}
+#public-resources .public-resource-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;list-style:none;margin:0;padding:0}
+#public-resources .public-resource-card{display:flex;flex-direction:column;min-width:0;min-height:230px;padding:22px;border:1px solid #dbe8f5;border-radius:20px;background:#fff;box-shadow:0 12px 30px rgb(29 72 119 / 7%)}
+#public-resources .public-resource-index{display:inline-grid;place-items:center;width:34px;height:34px;margin-bottom:18px;border-radius:10px;background:#eaf4ff;color:#075fbf;font-size:12px;font-weight:800}
+#public-resources .public-resource-card h3{margin:0 0 10px;color:#102c4d;font-size:19px;line-height:1.25;font-weight:700}
+#public-resources .public-resource-card p{margin:0 0 18px;color:#50657c;line-height:1.58}
+#public-resources .public-resource-card a{margin-top:auto;font-weight:750;color:#0068e6}
+#public-resources .public-resource-hub-link{margin:22px 0 0}
+#public-resources .public-resource-hub-link a{font-weight:750}
+@media(max-width:1050px){#public-resources .public-resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#public-resources.public-resources-section{padding-top:52px}#public-resources .public-resource-grid{grid-template-columns:1fr}#public-resources .public-resource-card{min-height:0}}
