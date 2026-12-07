@@ -56,11 +56,10 @@ with engine.connect() as conn:
     inspector = inspect(conn)
 
     if STATE == "rolefit_downgraded":
-        assert version == "20261207_0044", version
+        assert version == "20261206_0043", version
         assert inspector.has_table("builder_lab_engineering_artifacts")
-        assert not inspector.has_table("rolefit_role_revisions")
-        assert not inspector.has_table("rolefit_match_runs")
-        assert not inspector.has_table("rolefit_candidate_matches")
+        for table in ("rolefit_role_revisions", "rolefit_match_runs", "rolefit_candidate_matches"):
+            assert not inspector.has_table(table), table
         print("PlaceAI migration verification: RoleFit downgrade to 0043 OK")
         raise SystemExit(0)
 
@@ -78,7 +77,39 @@ with engine.connect() as conn:
         assert not inspector.has_table("builder_lab_requirement_revisions")
         assert not inspector.has_table("builder_lab_architecture_decision_revisions")
         assert not inspector.has_table("builder_lab_architecture_decision_requirements")
-    
+        task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
+        assert "requirement_revision_id" not in task_columns
+        print("PlaceAI migration verification: Builder planning downgrade to 0041 OK")
+        raise SystemExit(0)
+
+    if STATE == "brief_downgraded":
+        assert version == "20261206_0040", version
+        assert inspector.has_table("builder_lab_discovery_revisions")
+        assert inspector.has_table("builder_lab_validation_records")
+        assert not inspector.has_table("builder_lab_mvp_brief_revisions")
+        print("PlaceAI migration verification: MVP brief downgrade to 0040 OK")
+        raise SystemExit(0)
+
+    if STATE == "builder_downgraded":
+        assert version == "20261205_0039", version
+        assert inspector.has_table("virtual_company_sessions")
+        assert inspector.has_table("virtual_company_events")
+        assert not inspector.has_table("builder_lab_discovery_revisions")
+        assert not inspector.has_table("builder_lab_validation_records")
+        print("PlaceAI migration verification: Builder discovery downgrade to 0039 OK")
+        raise SystemExit(0)
+
+    if STATE == "downgraded":
+        assert version == "20261205_0038", version
+        assert inspector.has_table("coding_lab_assessment_attempts")
+        assert not inspector.has_table("virtual_company_sessions")
+        assert not inspector.has_table("virtual_company_events")
+        print("PlaceAI migration verification: downgrade to 0038 OK")
+        raise SystemExit(0)
+
+    assert STATE == "head", STATE
+    assert version == "20261207_0044", version
+
     # RoleFit Intelligence keeps role revisions and scoring runs append-only.
     assert inspector.has_table("rolefit_role_revisions")
     role_columns = {item["name"] for item in inspector.get_columns("rolefit_role_revisions")}
@@ -178,38 +209,6 @@ with engine.connect() as conn:
         allowed_privileges=("SELECT", "INSERT"),
     )
 
-    task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
-        assert "requirement_revision_id" not in task_columns
-        print("PlaceAI migration verification: Builder planning downgrade to 0041 OK")
-        raise SystemExit(0)
-
-    if STATE == "brief_downgraded":
-        assert version == "20261206_0040", version
-        assert inspector.has_table("builder_lab_discovery_revisions")
-        assert inspector.has_table("builder_lab_validation_records")
-        assert not inspector.has_table("builder_lab_mvp_brief_revisions")
-        print("PlaceAI migration verification: MVP brief downgrade to 0040 OK")
-        raise SystemExit(0)
-
-    if STATE == "builder_downgraded":
-        assert version == "20261205_0039", version
-        assert inspector.has_table("virtual_company_sessions")
-        assert inspector.has_table("virtual_company_events")
-        assert not inspector.has_table("builder_lab_discovery_revisions")
-        assert not inspector.has_table("builder_lab_validation_records")
-        print("PlaceAI migration verification: Builder discovery downgrade to 0039 OK")
-        raise SystemExit(0)
-
-    if STATE == "downgraded":
-        assert version == "20261205_0038", version
-        assert inspector.has_table("coding_lab_assessment_attempts")
-        assert not inspector.has_table("virtual_company_sessions")
-        assert not inspector.has_table("virtual_company_events")
-        print("PlaceAI migration verification: downgrade to 0038 OK")
-        raise SystemExit(0)
-
-    assert STATE == "head", STATE
-    assert version == "20261206_0043", version
 
     # Existing independent-assessment boundary remains intact.
     assert inspector.has_table("coding_lab_assessment_attempts")
