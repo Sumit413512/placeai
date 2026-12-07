@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,9 +31,12 @@ def test_public_resource_pages_are_substantive_and_indexable():
         assert '<meta name="description"' in content
         assert '<link rel="canonical"' in content
         assert 'noindex' not in content.lower()
-        # Avoid publishing thin placeholder pages as AdSense inventory.
-        visible_words = content.replace("<", " <").split()
-        assert len(visible_words) >= 350, name
+        # Avoid publishing thin placeholder pages as AdSense inventory while
+        # allowing the resource index to stay concise.
+        visible_text = re.sub(r"<[^>]+>", " ", content)
+        visible_words = re.findall(r"\\b[\\w'-]+\\b", visible_text)
+        minimum_words = 120 if name == "resources.html" else 450
+        assert len(visible_words) >= minimum_words, (name, len(visible_words))
 
 
 def test_homepage_links_to_public_resources():
