@@ -53,7 +53,8 @@ INDEX_HTML = '''<!doctype html>
       <nav class="marketing-nav" aria-label="Primary navigation">
         <a href="#journey">How it works</a>
                 <a href="#preparation-lab">Features</a>
-        <a href="/static/resources.html">Resources</a>\n        <a href="/static/help.html">Help &amp; Support</a>
+        <a href="/static/resources.html">Resources</a>
+        <a href="/static/help.html">Help &amp; Support</a>
       </nav>
       <div class="header-actions">
         <a class="button button-primary" href="/get-started" data-open-get-started>Get started</a>
