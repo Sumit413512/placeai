@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -34,7 +34,6 @@ from app.utils import create_access_token
 
 @pytest.fixture
 def rolefit_app(monkeypatch):
-    monkeypatch.setattr(rolefit, "require_isolated_rolefit", lambda: None)
     monkeypatch.setenv("PLACEAI_ROLEFIT_ISOLATED_TEST", "1")
     monkeypatch.delenv("VERCEL", raising=False)
     monkeypatch.delenv("VERCEL_ENV", raising=False)
@@ -44,6 +43,13 @@ def rolefit_app(monkeypatch):
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def assert_append_only(conn, cursor, statement, parameters, context, executemany):
+        sql = statement.strip().lower()
+        if sql.startswith(("update rolefit_", "delete from rolefit_")):
+            raise AssertionError("RoleFit persistence must remain append-only")
+
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
 
     with sessions() as db:
