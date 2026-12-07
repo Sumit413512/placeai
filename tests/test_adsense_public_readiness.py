@@ -62,6 +62,8 @@ def test_robots_keeps_public_static_content_crawlable():
     assert "User-agent: *" in robots
     assert "Allow: /" in robots
     assert "Disallow: /static/" not in robots
+    for account_path in ("/sign-in", "/register", "/get-started"):
+        assert f"Disallow: {account_path}" in robots
     assert "Sitemap: https://www.placeai.in/sitemap.xml" in robots
 
 
@@ -72,3 +74,10 @@ def test_privacy_policy_discloses_adsense_and_protects_private_student_data():
     assert "Advertising and Google AdSense" in policy
     assert "Google-certified consent management platform" in policy
     assert "private student records" in policy
+
+
+def test_account_entry_pages_do_not_load_adsense_runtime():
+    app_py = (ROOT / "app" / "app.py").read_text(encoding="utf-8")
+    assert 'if request.url.path != "/":' in app_py
+    assert "preventing the ad" in app_py
+    assert "pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" in app_py
