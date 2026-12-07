@@ -447,6 +447,7 @@ def run_rolefit(
     db.flush()
 
     eligible_scores: list[tuple[RoleFitCandidateMatch, dict]] = []
+    excluded_rows: list[RoleFitCandidateMatch] = []
     for student, eligibility in candidates:
         if not eligibility.get("eligible"):
             row = RoleFitCandidateMatch(
@@ -464,7 +465,7 @@ def run_rolefit(
                 criteria_json="[]",
                 evidence_snapshot_digest=rolefit_engine.evidence_snapshot_digest([]),
             )
-            db.add(row)
+            excluded_rows.append(row)
             continue
 
         user = student.user or db.query(User).filter(User.id == student.user_id).first()
@@ -488,13 +489,15 @@ def run_rolefit(
             criteria_json=json.dumps(score["criteria"], ensure_ascii=False, sort_keys=True),
             evidence_snapshot_digest=rolefit_engine.evidence_snapshot_digest(snapshot["items"]),
         )
-        db.add(row)
         eligible_scores.append((row, score))
 
     eligible_scores.sort(key=lambda pair: rolefit_engine.ranking_key(pair[1]))
     for index, (row, _) in enumerate(eligible_scores, start=1):
         row.rank_index = index
 
+    # All ranks must be assigned before INSERT: intervening evidence queries
+    # can autoflush pending rows and would otherwise require forbidden UPDATEs.
+    db.add_all(excluded_rows + [row for row, _ in eligible_scores])
     db.commit()
     db.refresh(run)
     return _run_payload(run, db)
