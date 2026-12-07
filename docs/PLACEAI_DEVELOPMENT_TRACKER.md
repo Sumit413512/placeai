@@ -504,5 +504,30 @@ Truthfulness / residual boundary:
 
 **Release verdict:** Chunk 12 now satisfies the requested GitHub + API/browser/PostgreSQL + independent-review + exact hosted-preview verification boundary. Keep PR #369 draft/open/unmerged. Do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`.
 
+### CHUNK 13 — RoleFit Intelligence foundation
+**Status:** Architecture designed; implementation branch opened from verified PR #369 tracking head `9348835d1dbed809b9c2bb2aa56e3d90fcba0b9d`  \
+**Branch:** `feat/rolefit-intelligence-foundation-20261207`
+
+Design boundary:
+- recruiter-confirmed immutable role blueprints,
+- deterministic campus/public candidate authorization,
+- existing placement-drive eligibility reused rather than duplicated,
+- conservative canonical skill aliases only in v1,
+- versioned evidence-strength policy over existing Skill Passport evidence classes,
+- deterministic explainable scoring; no LLM-generated final rank,
+- immutable match runs for later audit/calibration,
+- real-world accuracy testing deliberately deferred until technical implementation verification is complete.
+
+Planned first vertical implementation:
+1. RoleFit persistence and Alembic `0044`.
+2. Evidence snapshot adapter over existing Skill Passport sources.
+3. Deterministic scoring engine with versioned formulas.
+4. Recruiter APIs for blueprint revision and match runs.
+5. Recruiter workspace UI for role selection, blueprint confirmation and explainable shortlist.
+6. API/privacy/PostgreSQL/browser/regression tests.
+7. Exact hosted-preview verification; no production promotion.
+8. After technical verification, run real company/college pilots and calibrate using frozen-policy ranking metrics.
+
+
 ## Release rule
 The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.

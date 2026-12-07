@@ -92,6 +92,15 @@ Model routing, versioned prompts, structured validation, retrieval/context, tool
 
 Current status: provider-backed AI exists in the broader product, but the new global orchestration layer described by the master requirements is **not yet implemented**.
 
+
+### RoleFit Intelligence Engine — target
+Inputs: recruiter-confirmed role criteria, authorized candidate scope, deterministic campus eligibility, Skill Passport evidence classes and versioned scoring policy.  
+Outputs: reproducible candidate ranking, required-criteria coverage, evidence-confidence, criterion-level explanations and explicit missing-evidence signals.
+
+Current design: conservative exact/alias skill matching; no LLM ranking, no semantic adjacent-skill inference, no protected-attribute features. Role revisions and match runs are immutable. Real-world employer feedback is required before any predictive-accuracy claim or learned ranking model.
+
+See `docs/ROLEFIT_INTELLIGENCE_ARCHITECTURE.md`.
+
 ### Institutional Intelligence Engine — target
 Tenant-safe aggregated evidence with documented formulas.
 
