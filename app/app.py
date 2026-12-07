@@ -63,6 +63,7 @@ async def lifespan(_: FastAPI):
     worker_stop, worker_thread = Event(), None
     learning_thread = None
     study_recap_thread = None
+    rolefit_retention_thread = None
     video_threads = []
     if runtime_readiness_errors:
         for code in runtime_readiness_errors:
@@ -98,10 +99,19 @@ async def lifespan(_: FastAPI):
         from app.study_targets import run_recaps
         study_recap_thread = Thread(target=run_recaps, args=(worker_stop,), daemon=True, name="study-recaps")
         study_recap_thread.start()
+    if (not runtime_readiness_errors and os.getenv("RENDER") and not settings.running_on_vercel
+            and os.getenv("PLACEAI_ROLEFIT_RETENTION_ENABLED") == "1"):
+        from app.rolefit_retention import run as run_rolefit_retention
+        rolefit_retention_thread = Thread(
+            target=run_rolefit_retention, args=(worker_stop,), daemon=True, name="rolefit-retention",
+        )
+        rolefit_retention_thread.start()
     try:
         yield
     finally:
         worker_stop.set()
+        if rolefit_retention_thread:
+            rolefit_retention_thread.join(timeout=5)
         if study_recap_thread:
             study_recap_thread.join(timeout=5)
         if worker_thread:
@@ -355,6 +365,7 @@ learning_hub = _import_router("learning_hub")
 study_tracker = _import_router("study_tracker")
 coding_lab = _import_router("coding_lab")
 builder_lab = _import_router("builder_lab")
+rolefit = _import_router("rolefit")
 learning_video = _import_router("learning_video")
 array_readiness = _import_router("array_readiness")
 institution_readiness = _import_router("institution_readiness")
@@ -435,6 +446,7 @@ _include_router(learning_hub)
 _include_router(study_tracker)
 _include_router(coding_lab)
 _include_router(builder_lab)
+_include_router(rolefit)
 _include_router(product_intelligence)
 _include_router(opportunity_intelligence)
 
