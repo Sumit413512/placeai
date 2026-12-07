@@ -8,6 +8,9 @@ Disallow: /platform/
 Disallow: /enterprise/
 Disallow: /billing/
 Disallow: /telemetry/
+Disallow: /sign-in
+Disallow: /register
+Disallow: /get-started
 Disallow: /mock-interview
 Disallow: /learning-hub
 Disallow: /coding-lab

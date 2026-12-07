@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A practical guide to role-based campus candidate shortlisting using explicit criteria, evidence, uncertainty, human review and audit trails.">
+<meta name="google-adsense-account" content="ca-pub-3766744090640137">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3766744090640137" crossorigin="anonymous"></script>
+<title>Campus Hiring Shortlisting: Explainable Candidate Matching — PlaceAI</title>
+<link rel="canonical" href="https://www.placeai.in/static/campus-hiring-shortlisting-guide.html">
+<link rel="stylesheet" href="/static/resources.css?v=20261207">
+<meta property="og:type" content="article"><meta property="og:site_name" content="PlaceAI">
+<meta property="og:title" content="Campus Hiring Shortlisting: Explainable Candidate Matching — PlaceAI"><meta property="og:description" content="A practical guide to role-based campus candidate shortlisting using explicit criteria, evidence, uncertainty, human review and audit trails.">
+<meta property="og:url" content="https://www.placeai.in/static/campus-hiring-shortlisting-guide.html">
+</head><body>
+<header class="topbar"><div class="shell"><a class="brand" href="/">PlaceAI</a><nav class="nav" aria-label="Public resources"><a href="/static/resources.html">Resources</a><a href="/static/about.html">About</a><a href="/static/help.html">Help</a><a href="/static/contact.html">Contact</a></nav></div></header>
+<section class="hero"><div class="shell"><div class="eyebrow">Hiring intelligence</div><h1>Shortlist candidates with explainable evidence and human control.</h1><p>A reliable screening workflow should reduce repetitive work without turning incomplete resumes or AI-generated scores into unreviewable hiring decisions.</p><div class="meta">PlaceAI Field Guide · Updated 7 December 2026 · Approx. 8–12 minute read</div></div></section>
+<div class="shell content"><article class="article">
+<h2>1. Begin with a job-definition contract</h2>
+<p>Shortlisting becomes unreliable when the role itself is vague. Before ranking candidates, define the role’s must-have criteria, trainable criteria, preferred evidence and explicit disqualifiers. Distinguish legal/institution eligibility rules from job-skill evidence. Record who approved the criteria and when they were last changed.</p>
+<div class="callout"><strong>Core principle:</strong> a candidate should be able to understand why they were shortlisted, held for review or filtered out without exposing confidential employer information.</div>
+<h2>2. Use evidence categories rather than one black-box score</h2>
+<p>A robust model can evaluate several independent categories: eligibility, role skills, project/work evidence, assessment evidence, relevant experience and application completeness. Weighting can help prioritize review, but the system should retain category-level results and supporting evidence so a human reviewer can inspect the decision.</p>
+<h2>3. Treat missing evidence differently from negative evidence</h2>
+<p>If a resume does not mention Kubernetes, that does not prove the candidate lacks Kubernetes knowledge. It is simply missing evidence. A well-designed system distinguishes “not found,” “partially evidenced,” “verified through assessment,” and “does not meet an explicit criterion.” This reduces false certainty.</p>
+<h2>4. Normalize job requirements before matching</h2>
+<p>Job descriptions contain synonyms and overloaded terms. “REST API development,” “backend services,” and “FastAPI/Express/Spring” may describe related evidence. Normalize requirements into concepts while preserving the employer’s original wording. Do not automatically treat every synonym as equivalent; the match should still point to the candidate evidence that triggered it.</p>
+<h2>5. Apply hard filters carefully</h2>
+<p>Hard filters should be reserved for explicit, authorized rules such as graduation year, required qualification, location/work authorization, or a campus policy threshold. Skills that can be learned should rarely be treated as irreversible disqualifiers unless the employer has explicitly defined them as mandatory.</p>
+<h2>6. Keep AI in a decision-support role</h2>
+<p>AI can summarize resumes, extract evidence and highlight requirement matches, but it can hallucinate or overstate evidence. The production workflow should retain the source text used for important conclusions and allow a recruiter or placement professional to override or reject automated suggestions. High-impact decisions should not depend on an unexplained generated score.</p>
+<h2>7. Measure shortlisting quality after the interview</h2>
+<p>Accuracy cannot be evaluated only by whether the model agrees with historic shortlists. Track downstream signals: interview pass rates by criterion, recruiter overrides, false-positive reasons, strong candidates missed by the model, and how often missing data caused uncertainty. These outcomes should inform future calibration.</p>
+<h2>8. Monitor fairness and prohibited proxies</h2>
+<p>Do not use protected or sensitive attributes, or obvious proxies for them, as ranking features. Avoid using profile photos, names or inferred personality as suitability signals. Review whether a criterion is genuinely job-related and whether it creates systematic exclusion without business justification.</p>
+<h2>9. Design a human-review queue</h2>
+<p>Instead of forcing every candidate into “accept/reject,” use three states: recommended for review, needs evidence/manual review, and does not meet explicit requirement. The middle state is important when information is incomplete or conflicting. It allows the system to be cautious rather than confidently wrong.</p>
+<h2>10. Publish an operational audit trail</h2>
+<p>For each shortlist run, retain the job criteria version, candidate source documents, extracted evidence, category results, overrides and final reviewer action. This makes the process debuggable and supports institutional governance. It also allows later testing when the matching logic changes.</p>
+<p>The objective is not to automate recruiters away. The objective is to reduce repetitive screening while making the evidence behind each recommendation easier to inspect.</p><div class="byline"><strong>About this guide.</strong> Prepared by PlaceAI as practical, public guidance for students, placement teams and recruiters. It reflects the workflow design principles used in PlaceAI—evidence, explicit criteria, human review and auditability—and should be adapted to each institution or employer’s published rules.</div></article>
+<aside class="toc"><strong>PlaceAI resources</strong><a href="/static/resources.html">Resource hub</a><a href="/static/campus-placement-readiness-guide.html">Placement readiness</a><a href="/static/ats-resume-evidence-guide.html">ATS resume evidence</a><a href="/static/mock-interview-practice-guide.html">Mock interview practice</a><a href="/static/campus-hiring-shortlisting-guide.html">Candidate shortlisting</a></aside></div>
+<footer class="footer"><div class="shell"><span>© 2026 PlaceAI</span><span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/acceptable-use">Acceptable Use</a></span></div></footer>
+</body></html>

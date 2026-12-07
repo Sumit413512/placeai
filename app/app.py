@@ -482,6 +482,13 @@ async def safe_validation_error(request: Request, exc: RequestValidationError):
 def root(request: Request):
     """Serve the production workspace shell with the role-aware access layer."""
     html = _template_html("index.html", INDEX_HTML)
+    if request.url.path != "/":
+        # Keep AdSense ownership metadata available while preventing the ad
+        # runtime from loading on sign-in/register/account-entry screens.
+        html = html.replace(
+            '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3766744090640137" crossorigin="anonymous"></script>',
+            "",
+        )
     assets = (
         '<link rel="stylesheet" href="/static/api-errors.css">\n'
         '<link rel="stylesheet" href="/static/access-portal.css?v=20261202-sidebar-art">\n'
@@ -547,7 +554,7 @@ def ads_txt() -> Response:
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots(request: Request) -> Response:
-    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/mock-interview", "/learning-hub", "/coding-lab", "/builder-lab")
+    private_paths = ("/auth/", "/students/", "/recruiters/", "/institutions/", "/platform/", "/enterprise/", "/billing/", "/telemetry/", "/sign-in", "/register", "/get-started", "/mock-interview", "/learning-hub", "/coding-lab", "/builder-lab")
     body = "User-agent: *\nAllow: /\n" + "".join(f"Disallow: {path}\n" for path in private_paths)
     body += f"Sitemap: {_public_base(request)}/sitemap.xml\n"
     return Response(content=body, media_type="text/plain")
@@ -557,7 +564,7 @@ def robots(request: Request) -> Response:
 def sitemap(request: Request) -> Response:
     base = _public_base(request)
     urls = ["/", "/privacy", "/terms", "/acceptable-use"]
-    urls += ["/static/" + name for name in ("about.html", "contact.html", "help.html", "pricing.html", "service-delivery.html", "refund-cancellation.html")]
+    urls += ["/static/" + name for name in ("about.html", "contact.html", "help.html", "pricing.html", "service-delivery.html", "refund-cancellation.html", "resources.html", "campus-placement-readiness-guide.html", "ats-resume-evidence-guide.html", "mock-interview-practice-guide.html", "campus-hiring-shortlisting-guide.html")]
     body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     body += "\n".join(f"  <url><loc>{base}{path}</loc></url>" for path in urls)
     body += "\n</urlset>\n"
