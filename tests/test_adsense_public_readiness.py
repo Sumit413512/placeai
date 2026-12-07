@@ -34,7 +34,7 @@ def test_public_resource_pages_are_substantive_and_indexable():
         # Avoid publishing thin placeholder pages as AdSense inventory while
         # allowing the resource index to stay concise.
         visible_text = re.sub(r"<[^>]+>", " ", content)
-        visible_words = re.findall(r"\\b[\\w'-]+\\b", visible_text)
+        visible_words = re.findall(r"\b[\w'-]+\b", visible_text)
         minimum_words = 120 if name == "resources.html" else 450
         assert len(visible_words) >= minimum_words, (name, len(visible_words))
 
