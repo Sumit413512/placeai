@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Literal
 from uuid import UUID
 
@@ -29,7 +30,17 @@ from app.rolefit_models import RoleFitCandidateMatch, RoleFitMatchRun, RoleFitRo
 from app.services import evaluate_drive_eligibility
 
 
-router = APIRouter(prefix="/recruiters/rolefit", tags=["RoleFit Intelligence"])
+def require_isolated_rolefit():
+    # Until explicit per-role sharing consent and pilot authorization exist,
+    # never expose candidate evidence in hosted environments.
+    if os.getenv("PLACEAI_ROLEFIT_ISOLATED_TEST") != "1" or os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        raise HTTPException(404, "RoleFit is not enabled.")
+    from app.config import get_settings
+    if get_settings().is_production:
+        raise HTTPException(404, "RoleFit is not enabled.")
+
+
+router = APIRouter(prefix="/recruiters/rolefit", tags=["RoleFit Intelligence"], dependencies=[Depends(require_isolated_rolefit)])
 MAX_CANDIDATES_PER_RUN = 1000
 
 
@@ -40,7 +51,7 @@ class Input(BaseModel):
 class CriterionInput(Input):
     label: str = Field(min_length=2, max_length=120)
     importance: Literal["required", "preferred"] = "required"
-    weight: int = Field(ge=1, le=20)
+    weight: int = Field(strict=True, ge=1, le=20)
 
 
 class BlueprintInput(Input):
@@ -139,6 +150,8 @@ def _open_campus_drive(job: Job, db: Session) -> PlacementDrive:
             status_code=409,
             detail="Campus RoleFit requires an open, non-expired institution placement drive.",
         )
+    if drive.custom_eligibility_rules:
+        raise HTTPException(409, "Custom eligibility rules require RoleFit policy review.")
     return drive
 
 
@@ -196,6 +209,12 @@ def _candidate_scope(job: Job, db: Session) -> tuple[str, list[tuple[StudentProf
 def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
     role = db.query(RoleFitRoleRevision).filter(RoleFitRoleRevision.id == run.role_revision_id).first()
     job = db.query(Job).filter(Job.id == run.job_id).first()
+    if not job or job.recruiter_id != run.recruiter_id:
+        raise HTTPException(404, "RoleFit run not found.")
+    current_scope, current_candidates = _candidate_scope(job, db)
+    if current_scope != run.candidate_scope:
+        raise HTTPException(409, "The original candidate scope is no longer available.")
+    current = {student.id: (student, eligibility) for student, eligibility in current_candidates}
     rows = db.query(RoleFitCandidateMatch).filter(RoleFitCandidateMatch.run_id == run.id).all()
 
     def decode(raw: str, fallback):
@@ -208,9 +227,14 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
     candidates = []
     exclusion_counts: dict[str, int] = {}
     eligible_count = 0
+    excluded_count = 0
     for row in rows:
+        if row.student_id not in current:
+            continue
+        student, current_eligibility = current[row.student_id]
         eligibility = decode(row.eligibility_json, {})
         if not row.eligible:
+            excluded_count += 1
             reasons = eligibility.get("reasons") if isinstance(eligibility, dict) else []
             for reason in reasons or ["Did not meet deterministic eligibility rules."]:
                 safe_reason = " ".join(str(reason or "").split())[:300]
@@ -218,16 +242,12 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
                     exclusion_counts[safe_reason] = exclusion_counts.get(safe_reason, 0) + 1
             continue
 
+        if not current_eligibility.get("eligible"):
+            continue
         eligible_count += 1
-        student = db.query(StudentProfile).filter(StudentProfile.id == row.student_id).first()
         candidates.append({
             "student_id": row.student_id,
             "full_name": student.full_name if student else "Candidate unavailable",
-            "college": student.college if student else None,
-            "degree": student.degree if student else None,
-            "branch": student.branch if student else None,
-            "graduation_year": student.graduation_year if student else None,
-            "cgpa": student.cgpa if student else None,
             "eligible": True,
             "all_required_met": row.all_required_met,
             "rank": row.rank_index,
@@ -254,10 +274,10 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
         "scoring_policy_version": run.scoring_policy_version,
         "created_at": run.created_at.isoformat() if run.created_at else None,
         "counts": {
-            "considered": len(candidates),
+            "considered": eligible_count + excluded_count,
             "eligible": eligible_count,
             "ranked": sum(1 for item in candidates if item["rank"] is not None),
-            "excluded_by_eligibility": len(candidates) - eligible_count,
+            "excluded_by_eligibility": excluded_count,
         },
         "candidates": candidates,
         "eligibility_exclusions": [
@@ -267,7 +287,7 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
         "limitations": [
             "RoleFit is decision support; the recruiter remains responsible for the hiring decision.",
             "Missing PlaceAI evidence does not prove a candidate lacks a skill.",
-            "RoleFit v1 uses versioned evidence-policy priors that require real-world calibration.",
+            "RoleFit v2 measures weighted evidence support using uncalibrated policy priors, not hiring probability.",
             "Protected or sensitive traits are not RoleFit ranking inputs.",
         ],
     }
@@ -285,7 +305,7 @@ def suggested_blueprint(
     seen = set()
     for skill in job.required_skills:
         key = rolefit_engine.canonical_skill(skill)
-        if not key or key in seen:
+        if key not in rolefit_engine.APPROVED_SKILLS or key in seen:
             continue
         seen.add(key)
         rows.append({
@@ -409,6 +429,11 @@ def run_rolefit(
         )
 
     criteria = _criteria(role)
+    try:
+        if rolefit_engine.criteria_digest(rolefit_engine.normalize_criteria(criteria)) != role.criteria_digest:
+            raise rolefit_engine.RoleFitError("Blueprint integrity mismatch.")
+    except rolefit_engine.RoleFitError as exc:
+        raise HTTPException(409, "RoleFit blueprint integrity check failed.") from exc
     scope, candidates = _candidate_scope(job, db)
     run = RoleFitMatchRun(
         role_revision_id=role.id,
@@ -435,7 +460,7 @@ def run_rolefit(
                 evidence_confidence_score=None,
                 required_coverage_score=None,
                 rolefit_score=None,
-                eligibility_json=json.dumps(eligibility, ensure_ascii=False, sort_keys=True),
+                eligibility_json=json.dumps({"eligible": False, "reasons": [str(c.get("label", "Eligibility")) + " requirement not met" for c in eligibility.get("checks", []) if not c.get("passed")]}, ensure_ascii=False, sort_keys=True),
                 criteria_json="[]",
                 evidence_snapshot_digest=rolefit_engine.evidence_snapshot_digest([]),
             )
@@ -459,7 +484,7 @@ def run_rolefit(
             evidence_confidence_score=score["evidence_confidence_score"],
             required_coverage_score=score["required_coverage_score"],
             rolefit_score=score["rolefit_score"],
-            eligibility_json=json.dumps(eligibility, ensure_ascii=False, sort_keys=True),
+            eligibility_json=json.dumps({"eligible": True}, sort_keys=True),
             criteria_json=json.dumps(score["criteria"], ensure_ascii=False, sort_keys=True),
             evidence_snapshot_digest=rolefit_engine.evidence_snapshot_digest(snapshot["items"]),
         )

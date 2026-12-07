@@ -12,7 +12,18 @@ import re
 from typing import Iterable
 
 
-SCORING_POLICY_VERSION = "rolefit-v1"
+SCORING_POLICY_VERSION = "rolefit-v2"
+
+# Reviewed job-related technical skills only. Unknown criteria require taxonomy review.
+APPROVED_SKILLS = frozenset({
+    "python", "python variables", "python loops", "python conditions", "python functions",
+    "javascript", "typescript", "java", "c", "c++", "c#", "go", "rust", "sql",
+    "postgresql", "mysql", "mongodb", "redis", "html", "css", "react", "angular",
+    "vue", "nodejs", "fastapi", "django", "flask", "rest", "git", "docker",
+    "kubernetes", "aws", "azure", "gcp", "linux", "testing", "debugging",
+    "data structures", "algorithms", "data analysis", "excel", "machine learning",
+    "ci cd", "api testing", "system design", "networking", "database design",
+})
 
 EVIDENCE_STRENGTH = {
     "independently_assessed": 1.00,
@@ -84,8 +95,8 @@ def normalize_criteria(criteria: Iterable[dict]) -> list[dict]:
         if len(label) < 2 or len(label) > 120:
             raise RoleFitError("Each RoleFit criterion label must be between 2 and 120 characters.")
         key = canonical_skill(label)
-        if len(key) < 1:
-            raise RoleFitError("Each RoleFit criterion needs a usable canonical key.")
+        if key not in APPROVED_SKILLS:
+            raise RoleFitError("Criterion is not in the reviewed RoleFit technical skill taxonomy.")
         if key in seen:
             raise RoleFitError(f"Duplicate RoleFit criterion after normalization: {label}")
         seen.add(key)
@@ -93,10 +104,9 @@ def normalize_criteria(criteria: Iterable[dict]) -> list[dict]:
         importance = str((raw or {}).get("importance") or "required").strip().lower()
         if importance not in {"required", "preferred"}:
             raise RoleFitError("RoleFit criterion importance must be required or preferred.")
-        try:
-            weight = int((raw or {}).get("weight"))
-        except (TypeError, ValueError) as exc:
-            raise RoleFitError("RoleFit criterion weight must be an integer.") from exc
+        weight = (raw or {}).get("weight")
+        if type(weight) is not int:
+            raise RoleFitError("RoleFit criterion weight must be an integer.")
         if not 1 <= weight <= 20:
             raise RoleFitError("RoleFit criterion weight must be between 1 and 20.")
 
@@ -214,9 +224,11 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
     required_coverage = (
         100.0 * required_matched_weight / required_weight if required_weight else 100.0
     )
-    rolefit = coverage * (0.60 + 0.40 * confidence / 100.0)
+    # Weighted evidence support, not a probability of job performance.
+    rolefit = evidence_adjusted
     all_required_met = all(
-        row["matched"] for row in rows if row["importance"] == "required"
+        row["matched"] and row["evidence_class"] == "independently_assessed"
+        for row in rows if row["importance"] == "required"
     )
 
     return {
@@ -229,7 +241,7 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
         "rolefit_score": round(rolefit, 2),
         "criteria": rows,
         "note": (
-            "RoleFit is evidence-based decision support, not a hiring decision or a guarantee of job performance."
+            "RoleFit measures weighted evidence support, not proficiency or probability of hiring success. Required evidence is not an automatic hiring gate."
         ),
     }
 
@@ -237,7 +249,6 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
 def ranking_key(item: dict) -> tuple:
     """Stable deterministic sort key for an eligible candidate score."""
     return (
-        0 if item.get("all_required_met") else 1,
         -float(item.get("rolefit_score") or 0),
         -float(item.get("evidence_adjusted_score") or 0),
         str(item.get("student_id") or ""),

@@ -505,7 +505,7 @@ Truthfulness / residual boundary:
 **Release verdict:** Chunk 12 now satisfies the requested GitHub + API/browser/PostgreSQL + independent-review + exact hosted-preview verification boundary. Keep PR #369 draft/open/unmerged. Do not merge or promote production without a separate explicit release decision. Production remains unchanged at `d61baa79a4e3763e625aa79ce60182578facc1c3` / `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`.
 
 ### CHUNK 13 — RoleFit Intelligence foundation
-**Status:** Architecture designed; implementation branch opened from verified PR #369 tracking head `9348835d1dbed809b9c2bb2aa56e3d90fcba0b9d`  \
+**Status:** Backend implementation candidate and review corrections; verification pending. Stacked on verified PR #369 tracking head `9348835d1dbed809b9c2bb2aa56e3d90fcba0b9d`  \
 **Branch:** `feat/rolefit-intelligence-foundation-20261207`
 
 Design boundary:
@@ -527,6 +527,8 @@ Planned first vertical implementation:
 6. API/privacy/PostgreSQL/browser/regression tests.
 7. Exact hosted-preview verification; no production promotion.
 8. After technical verification, run real company/college pilots and calibrate using frozen-policy ranking metrics.
+
+Review corrections: use v2 weighted evidence support rather than inflated confidence-adjusted coverage; restrict criteria to reviewed technical skills; map assessment evidence only to specific concepts; correct exclusion counts; re-check access on historical reads; minimize stored eligibility details and private Builder titles. Hosted RoleFit is deliberately disabled until explicit per-role sharing consent and pilot authorization are implemented. Added synthetic regression tests for weighted scoring, taxonomy, duplicates, broad-skill overclaim, revocation and hosted gate. These tests have not yet been confirmed green. UI, migration 0044 PostgreSQL verification, consent/retention, rate limiting, and exact preview remain outstanding. No production change.
 
 
 ## Release rule

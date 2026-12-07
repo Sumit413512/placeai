@@ -718,6 +718,14 @@ def build_passport(db: Session, user: User) -> dict:
 
 
 
+ROLEFIT_CONCEPT_TAGS = {
+    "python.variables.v1": {"python variables"},
+    "python.loops.v1": {"python loops"},
+    "python.conditions.v1": {"python conditions"},
+    "python.functions.v1": {"python functions"},
+}
+
+
 def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
     """Return a recruiter-safe, supportable evidence snapshot for RoleFit.
 
@@ -755,7 +763,7 @@ def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
         add(
             evidence_class="independently_assessed",
             title=item["title"],
-            tags=_concept_resume_tags(source.get("concept_id")),
+            tags=ROLEFIT_CONCEPT_TAGS.get(source.get("concept_id"), set()),
             verification="specific_placeai_assessment",
             limitation="Specific versioned PlaceAI assessment evidence; not broad skill mastery.",
         )
@@ -766,7 +774,7 @@ def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
             continue
         tags: set[str] = set()
         for concept_id in SCENARIO_CONCEPTS.get(source.get("scenario_id"), set()):
-            tags.update(_concept_resume_tags(concept_id))
+            tags.update(ROLEFIT_CONCEPT_TAGS.get(concept_id, set()))
         add(
             evidence_class="simulated_workplace",
             title=item["title"],
@@ -782,7 +790,7 @@ def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
         add(
             evidence_class="practice_observed",
             title=item["title"],
-            tags=_concept_resume_tags(source.get("concept_id")),
+            tags=ROLEFIT_CONCEPT_TAGS.get(source.get("concept_id"), set()),
             verification="server_observed_practice",
             limitation="Assisted server-observed PlaceAI practice; not an independent assessment.",
         )
@@ -794,8 +802,8 @@ def rolefit_evidence_snapshot(db: Session, user: User) -> dict:
             continue
         add(
             evidence_class="project_contribution",
-            title=item["title"],
-            tags=_concept_resume_tags(concept_id),
+            title="Student-recorded concept task",
+            tags=ROLEFIT_CONCEPT_TAGS.get(concept_id, set()),
             verification="student_recorded_contribution",
             limitation="Student-recorded Builder contribution; not independent skill verification or employment.",
         )

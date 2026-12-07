@@ -144,6 +144,10 @@ Calibration procedure:
 
 No model may use protected traits to improve ranking.
 
+## Review correction: v2 evidence-support scoring (unreleased)
+
+The v1 proposal above is historical, not the current implementation. v2 uses `100 × Σ(weight × strongest evidence coefficient) / Σ(weight)` as the RoleFit evidence-support index. Coverage and conditional evidence strength remain separate diagnostics, not hiring probabilities. A self-reported match contributes 30% of its criterion weight, not 72%; a narrow Python variables assessment does not support broad Python proficiency. Required evidence is independently assessed only and does not act as an automatic ranking gate. Initial criteria are restricted to a reviewed technical skill allowlist; arbitrary demographic/proxy criteria and unreviewed custom drive rules are not supported. Stored historical results are filtered against current candidate scope and opt-out on every read. The API is isolated-test-only, with hosted environments disabled until role-specific consent, revocation/retention, explicit pilot authorization, rate limits and end-to-end review are implemented. No real candidate data is authorized for this slice. The existing campus eligibility rules require a separate policy review before pilot activation.
+
 ## Future architecture after v1 validation
 Only after evidence supports the need:
 - normalized competency graph,

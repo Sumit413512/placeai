@@ -33,7 +33,11 @@ from app.utils import create_access_token
 
 
 @pytest.fixture
-def rolefit_app():
+def rolefit_app(monkeypatch):
+    monkeypatch.setattr(rolefit, "require_isolated_rolefit", lambda: None)
+    monkeypatch.setenv("PLACEAI_ROLEFIT_ISOLATED_TEST", "1")
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -126,7 +130,7 @@ def rolefit_app():
                 branch="CSE",
                 graduation_year=2027,
                 cgpa=cgpa,
-                skills_json='["Python"]',
+                skills_json='["Python variables"]',
                 placement_opt_in=opt_in,
                 is_verified=True,
             )
@@ -158,7 +162,7 @@ def rolefit_app():
             approval_status=ApprovalStatus.approved,
             is_active=True,
         )
-        campus_job.required_skills = ["Python"]
+        campus_job.required_skills = ["Python variables"]
         db.add(campus_job)
         db.flush()
 
@@ -180,7 +184,7 @@ def rolefit_app():
             approval_status=ApprovalStatus.approved,
             is_active=True,
         )
-        public_job.required_skills = ["Python"]
+        public_job.required_skills = ["Python variables"]
         db.add(public_job)
         db.flush()
         db.add(Application(student_id=assessed_profile.id, job_id=public_job.id))
@@ -193,7 +197,7 @@ def rolefit_app():
             approval_status=ApprovalStatus.approved,
             is_active=True,
         )
-        unverified_job.required_skills = ["Python"]
+        unverified_job.required_skills = ["Python variables"]
         db.add(unverified_job)
         db.commit()
 
@@ -238,7 +242,7 @@ def _blueprint(client, headers, job_id, request_id=None):
         json={
             "request_id": request_id,
             "criteria": [
-                {"label": "Python", "importance": "required", "weight": 10},
+                {"label": "Python variables", "importance": "required", "weight": 10},
             ],
         },
     )
@@ -255,8 +259,8 @@ def test_rolefit_blueprint_is_confirmed_versioned_and_idempotent(rolefit_app):
     assert suggested.status_code == 200, suggested.text
     assert suggested.json()["requires_recruiter_confirmation"] is True
     assert suggested.json()["criteria"] == [{
-        "criterion_key": "python",
-        "label": "Python",
+        "criterion_key": "python variables",
+        "label": "Python variables",
         "importance": "required",
         "weight": 10,
     }]
@@ -264,15 +268,15 @@ def test_rolefit_blueprint_is_confirmed_versioned_and_idempotent(rolefit_app):
     created, request_id = _blueprint(client, headers, rolefit_app.campus_job_id)
     body = created.json()
     assert body["revision_number"] == 1
-    assert body["scoring_policy_version"] == "rolefit-v1"
-    assert body["criteria"][0]["criterion_key"] == "python"
+    assert body["scoring_policy_version"] == "rolefit-v2"
+    assert body["criteria"][0]["criterion_key"] == "python variables"
 
     replay = client.post(
         f"/recruiters/rolefit/jobs/{rolefit_app.campus_job_id}/blueprints",
         headers=headers,
         json={
             "request_id": request_id,
-            "criteria": [{"label": "Python", "importance": "required", "weight": 10}],
+            "criteria": [{"label": "Python variables", "importance": "required", "weight": 10}],
         },
     )
     assert replay.status_code == 201
@@ -283,7 +287,7 @@ def test_rolefit_blueprint_is_confirmed_versioned_and_idempotent(rolefit_app):
         headers=headers,
         json={
             "request_id": request_id,
-            "criteria": [{"label": "Python", "importance": "required", "weight": 11}],
+            "criteria": [{"label": "Python variables", "importance": "required", "weight": 11}],
         },
     )
     assert conflict.status_code == 409
@@ -332,7 +336,7 @@ def test_rolefit_ranks_stronger_evidence_above_self_report_and_keeps_eligibility
 
     assert ranked[1]["coverage_score"] == 100.0
     assert ranked[1]["evidence_confidence_score"] == 30.0
-    assert ranked[1]["rolefit_score"] == 72.0
+    assert ranked[1]["rolefit_score"] == 30.0
     assert ranked[1]["criteria"][0]["evidence_class"] == "self_reported"
     assert "not independently verified" in ranked[1]["criteria"][0]["limitation"].lower()
 
@@ -432,3 +436,48 @@ def test_rolefit_missing_evidence_is_not_stated_as_missing_skill(rolefit_app):
         "does not prove the candidate lacks the skill" in item["criteria"][0]["limitation"]
         for item in ranked
     )
+
+
+def test_rolefit_weighted_evidence_and_taxonomy():
+    from app import rolefit_engine as engine
+    criteria = [{"label": "Python variables", "weight": 3, "importance": "required"},
+                {"label": "SQL", "weight": 1, "importance": "preferred"}]
+    evidence = [{"evidence_class": "independently_assessed", "title": "Variables", "skill_tags": ["python variables"]},
+                {"evidence_class": "self_reported", "title": "SQL", "skill_tags": ["SQL"]}]
+    score = engine.score_candidate(criteria, evidence)
+    assert score["coverage_score"] == 100
+    assert score["rolefit_score"] == 82.5
+    assert score["all_required_met"] is True
+    assert engine.score_candidate([{"label": "Python", "weight": 1}], evidence)["rolefit_score"] == 0
+    assert engine.score_candidate(criteria, evidence + evidence)["rolefit_score"] == 82.5
+    for label in ("Gender", "Religion", "Caste", "College prestige"):
+        with pytest.raises(engine.RoleFitError):
+            engine.normalize_criteria([{"label": label, "weight": 1}])
+    with pytest.raises(engine.RoleFitError):
+        engine.normalize_criteria([{"label": "Python", "weight": 1.5}])
+
+
+def test_historical_run_hides_revoked_candidate(rolefit_app):
+    c, h = rolefit_app.client, rolefit_app.headers[0]
+    job = rolefit_app.campus_job_id
+    blueprint, _ = _blueprint(c, h, job)
+    run = c.post(f"/recruiters/rolefit/jobs/{job}/runs", headers=h, json={
+        "request_id": str(uuid4()), "role_revision_id": blueprint.json()["id"]})
+    assert run.status_code == 201, run.text
+    with rolefit_app.sessions() as db:
+        student = db.get(StudentProfile, rolefit_app.assessed_student_id)
+        student.placement_opt_in = False
+        db.commit()
+    read = c.get(f"/recruiters/rolefit/runs/{run.json()['id']}", headers=h)
+    assert read.status_code == 200, read.text
+    assert rolefit_app.assessed_student_id not in read.text
+    assert read.json()["counts"]["eligible"] == 1
+
+
+def test_hosted_rolefit_gate_fails_closed(monkeypatch):
+    from fastapi import HTTPException
+    monkeypatch.setenv("PLACEAI_ROLEFIT_ISOLATED_TEST", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    with pytest.raises(HTTPException) as error:
+        rolefit.require_isolated_rolefit()
+    assert error.value.status_code == 404
