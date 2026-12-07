@@ -629,11 +629,23 @@
       try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
     }
     state.roleFitEnabled = false;
-    const roleFitStatus = {recruiter: '/recruiters/rolefit/status', student: '/students/rolefit/status'}[state.me.role];
-    if (roleFitStatus) {
-      try { state.roleFitEnabled = (await api(roleFitStatus)).enabled === true; } catch { /* RoleFit stays hidden */ }
-    }
     mountNav();
+    // An optional pilot must not delay existing workspace navigation.
+    const roleFitAccount = state.me;
+    const roleFitStatus = {recruiter: '/recruiters/rolefit/status', student: '/students/rolefit/status'}[roleFitAccount.role];
+    if (roleFitStatus && state.token) {
+      fetch(roleFitStatus, {
+        headers: { Authorization: `Bearer ${state.token}` },
+        signal: AbortSignal.timeout(5000),
+        credentials: 'include',
+        cache: 'no-store',
+      }).then(response => response.ok ? response.json() : null).then(status => {
+        if (status?.enabled === true && state.me === roleFitAccount && state.token) {
+          state.roleFitEnabled = true;
+          mountNav();
+        }
+      }).catch(() => {}); // Fail closed without changing any existing navigation.
+    }
     await updateNotificationBadge();
     const workspaceLink = new URLSearchParams(location.search);
     const attendanceToken = workspaceLink.get('attendance_token');

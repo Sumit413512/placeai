@@ -104,7 +104,7 @@ def _sign_in(page, base, role):
         if not route.request.url.startswith(base + "/"):
             route.abort()
         else:
-            route.continue_()
+            route.fallback()
     page.route("**/*", local_only)
     page.goto(f"{base}/sign-in?role={role}", wait_until="domcontentloaded")
     form = page.locator("#role-login-form")
@@ -112,7 +112,7 @@ def _sign_in(page, base, role):
     form.locator("[name=password]").fill(PASSWORD)
     form.locator("[type=submit]").click()
     skip = page.get_by_role("button", name="Skip for now")
-    expect(skip.or_(page.locator("#app-shell"))).to_be_visible(timeout=15000)
+    expect(skip.or_(page.locator("#app-shell:visible"))).to_be_visible(timeout=15000)
     if skip.is_visible():
         skip.click()
     expect(page.locator("#app-shell")).to_be_visible(timeout=15000)
@@ -121,7 +121,7 @@ def _sign_in(page, base, role):
 def _open(page, view):
     nav = page.locator(f'#app-nav [data-view="{view}"]')
     expect(nav).to_be_attached(timeout=15000)
-    if page.evaluate("matchMedia('(max-width: 800px)').matches"):
+    if page.evaluate("matchMedia('(max-width: 760px)').matches"):
         launcher = page.locator('button.sidebar-trigger[data-action="toggle-sidebar"]')
         if launcher.is_visible():
             launcher.click()
@@ -134,7 +134,14 @@ def test_real_browser_rolefit_consent_run_shortlist_and_withdrawal(rolefit_serve
         browser = playwright.chromium.launch(headless=True, **({"executable_path": binary} if binary else {}))
         try:
             recruiter = browser.new_page(viewport={"width": 1280, "height": 850})
-            _sign_in(recruiter, rolefit_server, "recruiter")
+            delayed_status = []
+            recruiter.route("**/recruiters/rolefit/status", lambda route: delayed_status.append(route))
+            with recruiter.expect_request("**/recruiters/rolefit/status", timeout=15000):
+                _sign_in(recruiter, rolefit_server, "recruiter")
+            expect(recruiter.locator('#app-nav [data-view="jobs"]')).to_be_visible()
+            expect(recruiter.locator('#app-nav [data-view="rolefit"]')).to_have_count(0)
+            assert len(delayed_status) == 1
+            delayed_status.pop().continue_()
             _open(recruiter, "rolefit")
             recruiter.get_by_role("button", name="Confirm criteria").click()
             expect(recruiter.get_by_text("Criteria confirmed.", exact=False)).to_be_visible()
