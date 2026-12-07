@@ -55,6 +55,15 @@ with engine.connect() as conn:
     version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     inspector = inspect(conn)
 
+    if STATE == "rolefit_downgraded":
+        assert version == "20261207_0044", version
+        assert inspector.has_table("builder_lab_engineering_artifacts")
+        assert not inspector.has_table("rolefit_role_revisions")
+        assert not inspector.has_table("rolefit_match_runs")
+        assert not inspector.has_table("rolefit_candidate_matches")
+        print("PlaceAI migration verification: RoleFit downgrade to 0043 OK")
+        raise SystemExit(0)
+
     if STATE == "engineering_downgraded":
         assert version == "20261206_0042", version
         assert inspector.has_table("builder_lab_requirement_revisions")
@@ -69,7 +78,107 @@ with engine.connect() as conn:
         assert not inspector.has_table("builder_lab_requirement_revisions")
         assert not inspector.has_table("builder_lab_architecture_decision_revisions")
         assert not inspector.has_table("builder_lab_architecture_decision_requirements")
-        task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
+    
+    # RoleFit Intelligence keeps role revisions and scoring runs append-only.
+    assert inspector.has_table("rolefit_role_revisions")
+    role_columns = {item["name"] for item in inspector.get_columns("rolefit_role_revisions")}
+    assert {
+        "id", "job_id", "recruiter_id", "request_id", "revision_number",
+        "scoring_policy_version", "criteria_json", "criteria_digest", "created_at",
+    } <= role_columns
+    role_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("rolefit_role_revisions")
+    }
+    assert {"uq_rolefit_role_request", "uq_rolefit_role_revision_number"} <= role_uniques
+    role_indexes = {item["name"] for item in inspector.get_indexes("rolefit_role_revisions")}
+    assert "ix_rolefit_role_job_created" in role_indexes
+    role_checks = {item["name"] for item in inspector.get_check_constraints("rolefit_role_revisions")}
+    assert "ck_rolefit_role_revision_number" in role_checks
+    role_fks = inspector.get_foreign_keys("rolefit_role_revisions")
+    assert any(
+        item.get("referred_table") == "jobs"
+        and item.get("constrained_columns") == ["job_id"]
+        for item in role_fks
+    ), role_fks
+    assert any(
+        item.get("referred_table") == "recruiter_profiles"
+        and item.get("constrained_columns") == ["recruiter_id"]
+        for item in role_fks
+    ), role_fks
+    assert_runtime_security(
+        conn,
+        "rolefit_role_revisions",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    assert inspector.has_table("rolefit_match_runs")
+    run_columns = {item["name"] for item in inspector.get_columns("rolefit_match_runs")}
+    assert {
+        "id", "role_revision_id", "job_id", "recruiter_id", "request_id",
+        "candidate_scope", "scoring_policy_version", "created_at",
+    } <= run_columns
+    run_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("rolefit_match_runs")
+    }
+    assert "uq_rolefit_run_request" in run_uniques
+    run_indexes = {item["name"] for item in inspector.get_indexes("rolefit_match_runs")}
+    assert {"ix_rolefit_run_job_created", "ix_rolefit_run_role_revision"} <= run_indexes
+    run_fks = inspector.get_foreign_keys("rolefit_match_runs")
+    assert any(
+        item.get("referred_table") == "rolefit_role_revisions"
+        and item.get("constrained_columns") == ["role_revision_id"]
+        for item in run_fks
+    ), run_fks
+    assert_runtime_security(
+        conn,
+        "rolefit_match_runs",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    assert inspector.has_table("rolefit_candidate_matches")
+    match_columns = {
+        item["name"] for item in inspector.get_columns("rolefit_candidate_matches")
+    }
+    assert {
+        "id", "run_id", "student_id", "eligible", "all_required_met", "rank_index",
+        "coverage_score", "evidence_adjusted_score", "evidence_confidence_score",
+        "required_coverage_score", "rolefit_score", "eligibility_json", "criteria_json",
+        "evidence_snapshot_digest", "created_at",
+    } <= match_columns
+    match_uniques = {
+        item["name"] for item in inspector.get_unique_constraints("rolefit_candidate_matches")
+    }
+    assert "uq_rolefit_candidate_run_student" in match_uniques
+    match_indexes = {item["name"] for item in inspector.get_indexes("rolefit_candidate_matches")}
+    assert {"ix_rolefit_candidate_run_rank", "ix_rolefit_candidate_student_created"} <= match_indexes
+    match_checks = {
+        item["name"] for item in inspector.get_check_constraints("rolefit_candidate_matches")
+    }
+    assert {
+        "ck_rolefit_candidate_coverage_score",
+        "ck_rolefit_candidate_evidence_adjusted_score",
+        "ck_rolefit_candidate_evidence_confidence_score",
+        "ck_rolefit_candidate_required_coverage_score",
+        "ck_rolefit_candidate_rolefit_score",
+    } <= match_checks
+    match_fks = inspector.get_foreign_keys("rolefit_candidate_matches")
+    assert any(
+        item.get("referred_table") == "rolefit_match_runs"
+        and item.get("constrained_columns") == ["run_id"]
+        for item in match_fks
+    ), match_fks
+    assert any(
+        item.get("referred_table") == "student_profiles"
+        and item.get("constrained_columns") == ["student_id"]
+        for item in match_fks
+    ), match_fks
+    assert_runtime_security(
+        conn,
+        "rolefit_candidate_matches",
+        allowed_privileges=("SELECT", "INSERT"),
+    )
+
+    task_columns = {item["name"] for item in inspector.get_columns("builder_lab_tasks")}
         assert "requirement_revision_id" not in task_columns
         print("PlaceAI migration verification: Builder planning downgrade to 0041 OK")
         raise SystemExit(0)
@@ -442,4 +551,4 @@ with engine.connect() as conn:
         for item in task_fks
     ), task_fks
 
-print("PlaceAI migration verification: head 0043 OK")
+print("PlaceAI migration verification: head 0044 OK")
