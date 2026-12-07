@@ -206,7 +206,19 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
         return value
 
     candidates = []
+    exclusion_counts: dict[str, int] = {}
+    eligible_count = 0
     for row in rows:
+        eligibility = decode(row.eligibility_json, {})
+        if not row.eligible:
+            reasons = eligibility.get("reasons") if isinstance(eligibility, dict) else []
+            for reason in reasons or ["Did not meet deterministic eligibility rules."]:
+                safe_reason = " ".join(str(reason or "").split())[:300]
+                if safe_reason:
+                    exclusion_counts[safe_reason] = exclusion_counts.get(safe_reason, 0) + 1
+            continue
+
+        eligible_count += 1
         student = db.query(StudentProfile).filter(StudentProfile.id == row.student_id).first()
         candidates.append({
             "student_id": row.student_id,
@@ -216,7 +228,7 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
             "branch": student.branch if student else None,
             "graduation_year": student.graduation_year if student else None,
             "cgpa": student.cgpa if student else None,
-            "eligible": row.eligible,
+            "eligible": True,
             "all_required_met": row.all_required_met,
             "rank": row.rank_index,
             "coverage_score": row.coverage_score,
@@ -224,16 +236,13 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
             "evidence_confidence_score": row.evidence_confidence_score,
             "required_coverage_score": row.required_coverage_score,
             "rolefit_score": row.rolefit_score,
-            "eligibility": decode(row.eligibility_json, {}),
             "criteria": decode(row.criteria_json, []),
         })
     candidates.sort(key=lambda item: (
-        0 if item["rank"] is not None else 1,
         item["rank"] if item["rank"] is not None else 10**9,
         item["student_id"],
     ))
 
-    eligible_count = sum(1 for item in candidates if item["eligible"])
     return {
         "id": run.id,
         "job": {
@@ -251,6 +260,10 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
             "excluded_by_eligibility": len(candidates) - eligible_count,
         },
         "candidates": candidates,
+        "eligibility_exclusions": [
+            {"reason": reason, "count": count}
+            for reason, count in sorted(exclusion_counts.items(), key=lambda item: (-item[1], item[0]))
+        ],
         "limitations": [
             "RoleFit is decision support; the recruiter remains responsible for the hiring decision.",
             "Missing PlaceAI evidence does not prove a candidate lacks a skill.",

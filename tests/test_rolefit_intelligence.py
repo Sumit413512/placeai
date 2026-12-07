@@ -336,17 +336,13 @@ def test_rolefit_ranks_stronger_evidence_above_self_report_and_keeps_eligibility
     assert ranked[1]["criteria"][0]["evidence_class"] == "self_reported"
     assert "not independently verified" in ranked[1]["criteria"][0]["limitation"].lower()
 
-    excluded = next(
-        item for item in data["candidates"]
-        if item["student_id"] == rolefit_app.ineligible_student_id
+    visible_ids = {item["student_id"] for item in data["candidates"]}
+    assert rolefit_app.ineligible_student_id not in visible_ids
+    assert rolefit_app.opted_out_student_id not in visible_ids
+    assert any(
+        "CGPA" in item["reason"] and item["count"] == 1
+        for item in data["eligibility_exclusions"]
     )
-    assert excluded["eligible"] is False
-    assert excluded["rank"] is None
-    assert excluded["rolefit_score"] is None
-    assert any("CGPA" in reason for reason in excluded["eligibility"]["reasons"])
-    assert rolefit_app.opted_out_student_id not in {
-        item["student_id"] for item in data["candidates"]
-    }
 
     serialized = run.text.lower()
     for forbidden in (
