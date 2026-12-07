@@ -1,4 +1,4 @@
-"""Deterministic, explainable RoleFit v1 scoring.
+"""Deterministic, explainable RoleFit scoring.
 
 The coefficients in this module are versioned evidence-policy priors. They are
 not claims about predictive hiring accuracy. Real-world calibration must publish
@@ -141,6 +141,9 @@ def evidence_snapshot_digest(records: list[dict]) -> str:
         item["evidence_class"],
         item["title"].casefold(),
         tuple(item["skill_tags"]),
+        item["title"],
+        item["verification"],
+        item["limitation"],
     ))
     payload = json.dumps(safe, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -180,7 +183,14 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
 
     for criterion in normalized:
         matches = support.get(criterion["criterion_key"], [])
-        matches.sort(key=lambda item: (-item["strength"], item["title"].casefold()))
+        matches.sort(key=lambda item: (
+            -item["strength"],
+            item["title"].casefold(),
+            item["title"],
+            item["evidence_class"],
+            item["verification"],
+            item["limitation"],
+        ))
         strongest = matches[0] if matches else None
         matched = strongest is not None
         strength = strongest["strength"] if strongest else 0.0
