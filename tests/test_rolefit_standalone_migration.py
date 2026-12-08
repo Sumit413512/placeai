@@ -21,6 +21,8 @@ def test_rolefit_upgrade_and_rollback_only_uses_live_fk_targets():
     shortlist = _migration("20261207_rolefit_0003")
     invalidation = _migration("20261207_rolefit_0004")
     retention = _migration("20261207_rolefit_0005")
+    access_grants = _migration("20261208_rolefit_0006")
+    assert access_grants.down_revision == retention.revision
     assert retention.down_revision == invalidation.revision
     assert invalidation.down_revision == shortlist.revision
     assert shortlist.down_revision == consent.revision
@@ -55,6 +57,8 @@ def test_rolefit_upgrade_and_rollback_only_uses_live_fk_targets():
             invalidation.upgrade()
             assert "rolefit_consent_invalidations" in inspect(conn).get_table_names()
             retention.upgrade()
+            access_grants.upgrade()
+            access_grants.downgrade()
             retention.downgrade()
             invalidation.downgrade()
             assert "rolefit_consent_invalidations" not in inspect(conn).get_table_names()

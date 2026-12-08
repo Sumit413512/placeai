@@ -57,6 +57,9 @@ def _install_postgres(conn):
 
 
 def upgrade():
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("SET LOCAL lock_timeout = '2s'")
+        op.execute("SET LOCAL statement_timeout = '30s'")
     table = "rolefit_consent_invalidations"
     op.create_table(
         table, sa.Column("consent_event_id", sa.String(), sa.ForeignKey("rolefit_consent_events.id", ondelete="CASCADE"), primary_key=True),

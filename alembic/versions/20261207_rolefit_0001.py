@@ -26,6 +26,9 @@ def _score_check(column, name):
 
 
 def upgrade():
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("SET LOCAL lock_timeout = '2s'")
+        op.execute("SET LOCAL statement_timeout = '30s'")
     op.create_table(
         "rolefit_role_revisions",
         sa.Column("id", sa.String(), primary_key=True),
