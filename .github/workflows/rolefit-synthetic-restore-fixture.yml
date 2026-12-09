@@ -51,7 +51,7 @@ jobs:
           docker exec -i fixture-restore pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-privileges < "$work/fixture.dump"
           [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'SELECT')")" == f ]]
           [[ "$(target -c "SELECT 'fixture_runtime' = ANY(roles) FROM pg_policies WHERE schemaname='public' AND tablename='fixture_matches' AND policyname='fixture_runtime_read'")" == t ]]
-          [[ "$(target -c \"SELECT has_schema_privilege('fixture_runtime', 'public', 'USAGE')\")" == f ]]
+          [[ "$(target -c "SELECT has_schema_privilege('fixture_runtime', 'public', 'USAGE')")" == f ]]
           target -c 'GRANT USAGE ON SCHEMA public TO fixture_runtime; GRANT SELECT ON public.fixture_matches TO fixture_runtime'
           [[ "$(target -c 'SET ROLE fixture_runtime; SELECT count(*) FROM public.fixture_matches')" == 1 ]]
           [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'UPDATE')")" == f ]]
