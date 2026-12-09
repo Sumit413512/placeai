@@ -1,0 +1,51 @@
+name: PlaceAI isolated public-schema restore fixture
+on:
+  push:
+    branches: [ci/rolefit-synthetic-restore-20261209]
+    paths: [.github/workflows/rolefit-synthetic-restore-fixture.yml]
+permissions: {}
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Prove role dependency and grant reconstruction across disposable clusters
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'docker rm -f fixture-source fixture-restore >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+          docker pull postgres:17
+          image="$(docker image inspect postgres:17 --format '{{.Id}}')"
+          for server in source restore; do
+            docker run --rm --detach --network none --name "fixture-${server}" -e POSTGRES_HOST_AUTH_METHOD=trust "$image"
+            for attempt in $(seq 1 30); do
+              if docker exec "fixture-${server}" pg_isready --host=127.0.0.1 --username=postgres; then break; fi
+              sleep 1
+            done
+            docker exec "fixture-${server}" pg_isready --host=127.0.0.1 --username=postgres
+          done
+          cat <<'SQL' | docker exec -i fixture-source psql -X -v ON_ERROR_STOP=1 -U postgres
+          CREATE ROLE fixture_runtime NOLOGIN;
+          CREATE TABLE public.fixture_matches (id integer PRIMARY KEY);
+          INSERT INTO public.fixture_matches VALUES (1);
+          ALTER TABLE public.fixture_matches ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY fixture_runtime_read ON public.fixture_matches FOR SELECT TO fixture_runtime USING (true);
+          GRANT SELECT ON public.fixture_matches TO fixture_runtime;
+          SQL
+          docker exec fixture-source pg_dump --username=postgres --schema=public --format=custom --no-owner --no-privileges > "$work/fixture.dump"
+          if docker exec -i fixture-restore pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-privileges < "$work/fixture.dump" 2> "$work/negative.log"; then
+            echo 'Expected blank restore to reject undeclared runtime role'; exit 1
+          fi
+          grep -F 'role "fixture_runtime" does not exist' "$work/negative.log"
+          target() { docker exec -i fixture-restore psql -X -Aqt -v ON_ERROR_STOP=1 -U postgres "$@"; }
+          [[ "$(target -c "SELECT to_regclass('public.fixture_matches') IS NULL")" == t ]]
+          target -c 'CREATE ROLE fixture_runtime NOLOGIN'
+          docker exec -i fixture-restore pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-privileges < "$work/fixture.dump"
+          [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'SELECT')")" == f ]]
+          [[ "$(target -c "SELECT 'fixture_runtime' = ANY(roles) FROM pg_policies WHERE schemaname='public' AND tablename='fixture_matches' AND policyname='fixture_runtime_read'")" == t ]]
+          target -c 'GRANT SELECT ON public.fixture_matches TO fixture_runtime'
+          [[ "$(target -c 'SET ROLE fixture_runtime; SELECT count(*) FROM public.fixture_matches')" == 1 ]]
+          [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'UPDATE')")" == f ]]
+          echo 'PASS: distinct clusters, role dependency, atomic failure, explicit privilege reconstruction and runtime RLS read.'
