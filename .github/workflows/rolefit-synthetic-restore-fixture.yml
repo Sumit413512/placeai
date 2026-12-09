@@ -28,12 +28,28 @@ jobs:
           done
           cat <<'SQL' | docker exec -i fixture-source psql -X -v ON_ERROR_STOP=1 -U postgres
           CREATE ROLE fixture_runtime NOLOGIN;
+          CREATE ROLE fixture_trigger_owner NOLOGIN;
+          CREATE ROLE fixture_external NOLOGIN;
+          CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY);
+          INSERT INTO public.alembic_version VALUES ('20261204_0037');
           CREATE TABLE public.fixture_matches (id integer PRIMARY KEY);
           INSERT INTO public.fixture_matches VALUES (1);
           ALTER TABLE public.fixture_matches ENABLE ROW LEVEL SECURITY;
           CREATE POLICY fixture_runtime_read ON public.fixture_matches FOR SELECT TO fixture_runtime USING (true);
           GRANT USAGE ON SCHEMA public TO fixture_runtime;
           GRANT SELECT ON public.fixture_matches TO fixture_runtime;
+          CREATE TABLE public.fixture_events (id integer PRIMARY KEY);
+          CREATE TABLE public.fixture_journal (id integer PRIMARY KEY);
+          GRANT INSERT ON public.fixture_events TO fixture_runtime;
+          GRANT USAGE ON SCHEMA public TO fixture_trigger_owner;
+          GRANT INSERT ON public.fixture_journal TO fixture_trigger_owner;
+          CREATE FUNCTION public.fixture_record_event() RETURNS trigger
+          LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+          AS $fn$ BEGIN INSERT INTO public.fixture_journal (id) VALUES (NEW.id); RETURN NULL; END; $fn$;
+          ALTER FUNCTION public.fixture_record_event() OWNER TO fixture_trigger_owner;
+          REVOKE ALL ON FUNCTION public.fixture_record_event() FROM PUBLIC;
+          CREATE TRIGGER fixture_record_event AFTER INSERT ON public.fixture_events
+          FOR EACH ROW EXECUTE FUNCTION public.fixture_record_event();
           SQL
           docker exec fixture-source pg_dump --username=postgres --schema=public --format=custom --no-owner --no-privileges > "$work/fixture.dump"
           docker exec -i fixture-restore pg_restore --list < "$work/fixture.dump" > "$work/contents"
@@ -47,7 +63,7 @@ jobs:
           grep -F 'role "fixture_runtime" does not exist' "$work/negative.log"
           target() { docker exec -i fixture-restore psql -X -Aqt -v ON_ERROR_STOP=1 -U postgres "$@"; }
           [[ "$(target -c "SELECT to_regclass('public.fixture_matches') IS NULL")" == t ]]
-          target -c 'CREATE ROLE fixture_runtime NOLOGIN'
+          target -c 'CREATE ROLE fixture_runtime NOLOGIN; CREATE ROLE fixture_trigger_owner NOLOGIN; CREATE ROLE fixture_external NOLOGIN'
           docker exec -i fixture-restore pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-privileges < "$work/fixture.dump"
           [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'SELECT')")" == f ]]
           [[ "$(target -c "SELECT 'fixture_runtime' = ANY(roles) FROM pg_policies WHERE schemaname='public' AND tablename='fixture_matches' AND policyname='fixture_runtime_read'")" == t ]]
@@ -55,4 +71,32 @@ jobs:
           target -c 'GRANT USAGE ON SCHEMA public TO fixture_runtime; GRANT SELECT ON public.fixture_matches TO fixture_runtime'
           [[ "$(target -c 'SET ROLE fixture_runtime; SELECT count(*) FROM public.fixture_matches')" == 1 ]]
           [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_matches', 'UPDATE')")" == f ]]
-          echo 'PASS: distinct clusters, role dependency, atomic failure, explicit privilege reconstruction and runtime RLS read.'
+          [[ "$(target -c 'SELECT version_num FROM public.alembic_version')" == 20261204_0037 ]]
+          owner_state="SELECT pg_get_userbyid(proowner) || ':' || prosecdef || ':' || (proconfig @> ARRAY['search_path=pg_catalog, pg_temp']) FROM pg_proc WHERE oid='public.fixture_record_event()'::regprocedure"
+          [[ "$(target -c "$owner_state")" == 'postgres:true:true' ]]
+          [[ "$(target -c "SELECT has_function_privilege('fixture_external', 'public.fixture_record_event()', 'EXECUTE')")" == t ]]
+          target <<'SQL'
+          BEGIN;
+          GRANT USAGE ON SCHEMA public TO fixture_trigger_owner, fixture_external;
+          GRANT INSERT ON public.fixture_journal TO fixture_trigger_owner;
+          GRANT INSERT ON public.fixture_events TO fixture_runtime;
+          REVOKE ALL ON FUNCTION public.fixture_record_event() FROM PUBLIC, fixture_runtime, fixture_external;
+          ALTER FUNCTION public.fixture_record_event() OWNER TO fixture_trigger_owner;
+          COMMIT;
+          SQL
+          [[ "$(target -c "$owner_state")" == 'fixture_trigger_owner:true:true' ]]
+          [[ "$(target -c "SELECT NOT (rolcanlogin OR rolsuper OR rolbypassrls) FROM pg_roles WHERE rolname='fixture_trigger_owner'")" == t ]]
+          [[ "$(target -c "SELECT has_function_privilege('fixture_external', 'public.fixture_record_event()', 'EXECUTE') OR has_function_privilege('fixture_runtime', 'public.fixture_record_event()', 'EXECUTE')")" == f ]]
+          [[ "$(target -c "SELECT has_table_privilege('fixture_runtime', 'public.fixture_journal', 'INSERT') OR has_table_privilege('fixture_runtime', 'public.fixture_journal', 'SELECT') OR has_table_privilege('fixture_external', 'public.fixture_events', 'INSERT') OR has_table_privilege('fixture_trigger_owner', 'public.fixture_journal', 'UPDATE')")" == f ]]
+          target -c 'SET ROLE fixture_runtime; INSERT INTO public.fixture_events VALUES (42)'
+          [[ "$(target -c 'SELECT id FROM public.fixture_journal')" == 42 ]]
+          if target -c 'SET ROLE fixture_runtime; INSERT INTO public.fixture_journal VALUES (43)' 2> "$work/runtime.log"; then
+            echo 'Unexpected direct runtime journal access'; exit 1
+          fi
+          grep -F 'permission denied for table fixture_journal' "$work/runtime.log"
+          if target -c 'SET ROLE fixture_external; INSERT INTO public.fixture_events VALUES (44)' 2> "$work/external.log"; then
+            echo 'Unexpected external role access'; exit 1
+          fi
+          grep -F 'permission denied for table fixture_events' "$work/external.log"
+          [[ "$(target -c 'SELECT id FROM public.fixture_journal')" == 42 ]]
+          echo 'PASS: distinct clusters, expected revision, role dependency, atomic failure, ACL and SECURITY DEFINER reconstruction, RLS and trigger isolation.'
