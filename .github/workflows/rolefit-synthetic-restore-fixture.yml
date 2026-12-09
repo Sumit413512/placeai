@@ -16,8 +16,8 @@ jobs:
           umask 077
           work="$(mktemp -d)"
           trap 'docker rm -f fixture-source fixture-restore >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
-          docker pull postgres:17
-          image="$(docker image inspect postgres:17 --format '{{.Id}}')"
+          image='postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
+          docker pull "$image"
           for server in source restore; do
             docker run --rm --detach --network none --name "fixture-${server}" -e POSTGRES_HOST_AUTH_METHOD=trust "$image"
             for attempt in $(seq 1 30); do
@@ -35,9 +35,14 @@ jobs:
           GRANT SELECT ON public.fixture_matches TO fixture_runtime;
           SQL
           docker exec fixture-source pg_dump --username=postgres --schema=public --format=custom --no-owner --no-privileges > "$work/fixture.dump"
+          docker exec -i fixture-restore pg_restore --list < "$work/fixture.dump" > "$work/contents"
+          if grep -Eq ' SCHEMA - public( |$)' "$work/contents"; then
+            docker exec fixture-restore psql -X -v ON_ERROR_STOP=1 -U postgres -c 'DROP SCHEMA public RESTRICT'
+          fi
           if docker exec -i fixture-restore pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-privileges < "$work/fixture.dump" 2> "$work/negative.log"; then
             echo 'Expected blank restore to reject undeclared runtime role'; exit 1
           fi
+          cat "$work/negative.log"
           grep -F 'role "fixture_runtime" does not exist' "$work/negative.log"
           target() { docker exec -i fixture-restore psql -X -Aqt -v ON_ERROR_STOP=1 -U postgres "$@"; }
           [[ "$(target -c "SELECT to_regclass('public.fixture_matches') IS NULL")" == t ]]
