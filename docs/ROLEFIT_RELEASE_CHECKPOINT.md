@@ -1,7 +1,9 @@
 # RoleFit standalone release checkpoint
 
-Status: **local release candidate; not deployed**. This targets the live PlaceAI
-parent and does not include the unrelated Builder Lab stack from draft #370.
+Status: **exact-head protected preview deployed; production remains unchanged**.
+Pull request #372 head `cd381730ddaf2e951c14d52671cefe71ecc207b6`
+targets the live PlaceAI parent and does not include the unrelated Builder Lab
+stack from draft #370.
 
 - Recruiters confirm role-specific weights and manually shortlist. RoleFit estimates
   evidence support, not hiring probability; it never accepts or rejects applicants.
@@ -24,9 +26,22 @@ parent and does not include the unrelated Builder Lab stack from draft #370.
   `PLACEAI_ROLEFIT_RETENTION_ENABLED=1`, independently of whether new access is
   enabled. It polls every 15 minutes when idle, or every five minutes after deleting
   a batch. Render sleep or outage pauses deletion, but never restores access.
-- Still required: actual signed-in end-to-end test, exact hosted preview, production
-  backend migration/route verification, synthetic-only live smoke. Measure ranking
-  usefulness separately using a consented pilot and held-out roles.
+- Exact-head GitHub CI, security, release-integrity and capacity gates passed on
+  10 December 2026. The protected Vercel preview deployment
+  `dpl_97PjwZwzM8qXcmyqa14PTwh9HDSp` is healthy, reports the exact release SHA,
+  serves the v3 required-evidence interface, denies anonymous recruiter/student
+  API access, and had no warning/error runtime logs during the verification window.
+- The production database remains at Alembic `20261204_0037`. Read-only inspection
+  confirmed all required parent tables, columns and PostgreSQL roles exist, with no
+  conflicting RoleFit tables, triggers or functions.
+- Production merge/migration is blocked until a restorable production export is
+  verified. The 10 December scheduled database-recovery run passed its disposable
+  synthetic drill, but its real `export` job was skipped; this is not a production
+  recovery point. Do not treat the workflow's overall green status as backup proof.
+- After that recovery gate: merge the exact reviewed head, keep hosted RoleFit access
+  off, verify migration/health/routes, then allow only named synthetic accounts and a
+  private synthetic job for the live smoke. Measure ranking usefulness separately
+  using a consented pilot and held-out roles.
 
 ## Hosted rehearsal (default closed)
 The hosted route requires matching `PLACEAI_ROLEFIT_HOSTED_PILOT=preview` or
