@@ -12,7 +12,7 @@ import re
 from typing import Iterable
 
 
-SCORING_POLICY_VERSION = "rolefit-v2"
+SCORING_POLICY_VERSION = "rolefit-v3-required-first"
 
 # Reviewed job-related technical skills only. Unknown criteria require taxonomy review.
 APPROVED_SKILLS = frozenset({
@@ -180,6 +180,7 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
     matched_weight = 0
     weighted_strength = 0.0
     required_matched_weight = 0
+    required_weighted_strength = 0.0
 
     for criterion in normalized:
         matches = support.get(criterion["criterion_key"], [])
@@ -200,6 +201,7 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
             weighted_strength += weight * strength
             if criterion["importance"] == "required":
                 required_matched_weight += weight
+                required_weighted_strength += weight * strength
         evidence_titles = []
         seen_titles = set()
         for item in matches:
@@ -234,6 +236,9 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
     required_coverage = (
         100.0 * required_matched_weight / required_weight if required_weight else 100.0
     )
+    required_evidence = (
+        100.0 * required_weighted_strength / required_weight if required_weight else 100.0
+    )
     # Weighted evidence support, not a probability of job performance.
     rolefit = evidence_adjusted
     all_required_met = all(
@@ -248,10 +253,12 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
         "evidence_adjusted_score": round(evidence_adjusted, 2),
         "evidence_confidence_score": round(confidence, 2),
         "required_coverage_score": round(required_coverage, 2),
+        "required_evidence_score": round(required_evidence, 2),
         "rolefit_score": round(rolefit, 2),
         "criteria": rows,
         "note": (
-            "RoleFit measures weighted evidence support, not proficiency or probability of hiring success. Required evidence is not an automatic hiring gate."
+            "RoleFit measures weighted evidence support, not proficiency or probability of hiring success. "
+            "Ranking reviews independently supported required evidence first, but required evidence is not an automatic hiring gate."
         ),
     }
 
@@ -259,6 +266,8 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
 def ranking_key(item: dict) -> tuple:
     """Stable deterministic sort key for an eligible candidate score."""
     return (
+        -int(bool(item.get("all_required_met"))),
+        -float(item.get("required_evidence_score") or 0),
         -float(item.get("rolefit_score") or 0),
         -float(item.get("evidence_adjusted_score") or 0),
         str(item.get("student_id") or ""),

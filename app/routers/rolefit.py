@@ -116,6 +116,19 @@ def _criteria(row: RoleFitRoleRevision) -> list[dict]:
     return value if isinstance(value, list) else []
 
 
+def _required_evidence_score(criteria: list[dict]) -> float:
+    """Rebuild the v3 required-evidence view from the immutable criterion snapshot."""
+    required = [item for item in criteria if item.get("importance") == "required"]
+    total = sum(int(item.get("weight") or 0) for item in required)
+    if not total:
+        return 100.0
+    supported = sum(
+        int(item.get("weight") or 0) * float(item.get("evidence_strength") or 0) / 100.0
+        for item in required
+    )
+    return round(100.0 * supported / total, 2)
+
+
 def _role_payload(row: RoleFitRoleRevision) -> dict:
     return {
         "id": row.id,
@@ -312,6 +325,7 @@ def _run_payload(run: RoleFitMatchRun, db: Session) -> dict:
             "evidence_adjusted_score": row.evidence_adjusted_score,
             "evidence_confidence_score": row.evidence_confidence_score,
             "required_coverage_score": row.required_coverage_score,
+            "required_evidence_score": _required_evidence_score(decode(row.criteria_json, [])),
             "rolefit_score": row.rolefit_score,
             "criteria": decode(row.criteria_json, []),
         })

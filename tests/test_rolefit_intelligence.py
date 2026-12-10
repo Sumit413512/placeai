@@ -288,7 +288,7 @@ def test_rolefit_blueprint_is_confirmed_versioned_and_idempotent(rolefit_app):
     created, request_id = _blueprint(client, headers, rolefit_app.campus_job_id)
     body = created.json()
     assert body["revision_number"] == 1
-    assert body["scoring_policy_version"] == "rolefit-v2"
+    assert body["scoring_policy_version"] == "rolefit-v3-required-first"
     assert body["criteria"][0]["criterion_key"] == "python variables"
 
     replay = client.post(
@@ -472,6 +472,7 @@ def test_rolefit_weighted_evidence_and_taxonomy():
     assert score["coverage_score"] == 100
     assert score["rolefit_score"] == 82.5
     assert score["all_required_met"] is True
+    assert score["required_evidence_score"] == 100.0
     assert engine.score_candidate([{"label": "Python", "weight": 1}], evidence)["rolefit_score"] == 0
     assert engine.score_candidate(criteria, evidence + evidence)["rolefit_score"] == 82.5
     for label in ("Gender", "Religion", "Caste", "College prestige"):
@@ -479,6 +480,29 @@ def test_rolefit_weighted_evidence_and_taxonomy():
             engine.normalize_criteria([{"label": label, "weight": 1}])
     with pytest.raises(engine.RoleFitError):
         engine.normalize_criteria([{"label": "Python", "weight": 1.5}])
+
+
+def test_required_evidence_ranks_before_preferred_only_score():
+    from app import rolefit_engine as engine
+    blueprint = [
+        {"label": "SQL", "importance": "required", "weight": 4},
+        {"label": "Docker", "importance": "preferred", "weight": 6},
+    ]
+    required = engine.score_candidate(blueprint, [{
+        "title": "Reviewed joins exercise", "skill_tags": ["SQL"],
+        "evidence_class": "independently_assessed", "verification": "server_assessed",
+        "limitation": "A bounded SQL assessment.",
+    }])
+    preferred = engine.score_candidate(blueprint, [{
+        "title": "Reviewed container exercise", "skill_tags": ["Docker"],
+        "evidence_class": "independently_assessed", "verification": "server_assessed",
+        "limitation": "A bounded Docker assessment.",
+    }])
+    assert required["rolefit_score"] == 40.0
+    assert preferred["rolefit_score"] == 60.0
+    assert required["required_evidence_score"] == 100.0
+    assert preferred["required_evidence_score"] == 0.0
+    assert engine.ranking_key(required) < engine.ranking_key(preferred)
 
 
 def test_historical_run_hides_revoked_candidate(rolefit_app):

@@ -156,13 +156,23 @@ export async function mountRecruiterRoleFit({root, api, isCurrent}) {
       for (const candidate of data.candidates) {
         const card = node('article', undefined, 'rolefit-candidate');
         card.append(node('h3', candidate.full_name), node('p', candidate.rolefit_score > 0
-          ? `${candidate.rolefit_score} / 100 evidence support` : 'Not enough matching evidence', 'rolefit-score'));
+          ? `${candidate.rolefit_score} / 100 overall evidence support` : 'Not enough matching evidence', 'rolefit-score'),
+        node('p', candidate.all_required_met
+          ? 'All required criteria have independent PlaceAI evidence.'
+          : `${candidate.required_evidence_score ?? 0} / 100 required-evidence support. Review the gaps; this is not an automatic rejection.`,
+        'rolefit-muted'));
         const why = node('details'); const evidence = node('ul');
         why.append(node('summary', 'Why this result?'), evidence);
         for (const item of candidate.criteria || []) {
           const li = node('li');
           const meaning = item.matched ? evidenceLabels[item.evidence_class] || 'Matching evidence' : 'No supporting evidence found';
-          li.append(node('strong', `${item.label}: ${meaning}`), node('p', item.limitation)); evidence.append(li);
+          li.append(node('strong', `${item.label}: ${meaning}`), node('p', item.limitation));
+          if (item.evidence_titles?.length) {
+            const proof = node('ul');
+            for (const title of item.evidence_titles) proof.append(node('li', title));
+            li.append(node('p', `Evidence source: ${item.verification || 'source recorded by PlaceAI'}`), proof);
+          }
+          evidence.append(li);
         }
         const choice = button('');
         const update = () => {

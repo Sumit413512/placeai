@@ -1138,7 +1138,7 @@
   async function renderStudent(view) {
     if (view === 'rolefit-sharing' && state.roleFitEnabled) {
       setPage('Hiring evidence sharing', 'Student workspace'); setContextAction();
-      const workspace = await import('/static/rolefit-workspace.js?v=3');
+      const workspace = await import('/static/rolefit-workspace.js?v=4');
       if (state.view !== view) return;
       return workspace.mountStudentRoleFit({
         root: $('#app-content'), api, isCurrent: () => state.view === view && state.me?.role === 'student',
@@ -1242,7 +1242,7 @@
   async function renderRecruiter(view) {
     if (view === 'rolefit' && state.roleFitEnabled) {
       setPage('Hiring Intelligence', 'Recruiter workspace'); setContextAction();
-      const workspace = await import('/static/rolefit-workspace.js?v=3');
+      const workspace = await import('/static/rolefit-workspace.js?v=4');
       if (state.view !== view) return;
       return workspace.mountRecruiterRoleFit({
         root: $('#app-content'), api, isCurrent: () => state.view === view && state.me?.role === 'recruiter',
