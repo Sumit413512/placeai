@@ -44,6 +44,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      - name: Verify Alembic chain on isolated PostgreSQL
+        shell: bash
+        env:
+          PGPASSWORD: isolated-ci-test-only
+          PYTHONPATH: .
+          MIGRATION_TEST_DATABASE_URL: postgresql+psycopg://placeai_test:isolated-ci-test-only@localhost:5432/placeai_migration_test
+        run: |
+          set -euo pipefail
+          for role in anon authenticated service_role placeai_render_runtime; do
+            if ! psql -h localhost -U placeai_test -d postgres -Atc "SELECT 1 FROM pg_roles WHERE rolname='${role}'" | grep -qx 1; then
+              psql -h localhost -U placeai_test -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE ${role} NOLOGIN"
+            fi
+          done
+          if ! psql -h localhost -U placeai_test -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='placeai_migration_test'" | grep -qx 1; then
+            createdb -h localhost -U placeai_test placeai_migration_test
+          fi
+          PYTHONPATH=. MIGRATION_TEST_DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" python tests/prepare_lab_migration_base.py
+          DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" alembic stamp 20261203_0036
+          DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" alembic upgrade head
+          PYTHONPATH=. MIGRATION_TEST_DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" python tests/verify_lab_migration.py head
+          DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" alembic downgrade 20261204_0037
+          PYTHONPATH=. MIGRATION_TEST_DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" python tests/verify_lab_migration.py downgraded
+          DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" alembic upgrade head
+          PYTHONPATH=. MIGRATION_TEST_DATABASE_URL="$MIGRATION_TEST_DATABASE_URL" python tests/verify_lab_migration.py head
+
       - name: Install browser smoke runtime
         run: python -m playwright install --with-deps chromium
 
