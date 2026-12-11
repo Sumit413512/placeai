@@ -24,11 +24,14 @@ def test_production_shell_loads_roadmap_module():
     loader = Path("public/static/app.js").read_text(encoding="utf-8")
     assert "/static/career-roadmap.js" in app_py
     assert "/static/career-roadmap.js" in loader
+    assert "career-roadmap.js?v=20261205-evidence-start1" in app_py
+    assert "career-roadmap.js?v=20261205-evidence-start1" in loader
 
 
 def test_render_gateway_loads_roadmap_module():
     gateway = Path("render_proxy.py").read_text(encoding="utf-8")
     assert "/static/career-roadmap.js" in gateway
+    assert "career-roadmap.js?v=20261205-evidence-start1" in gateway
     assert "20261001-role-focus-2" in gateway
 
 
@@ -63,3 +66,23 @@ def test_roadmap_failures_use_safe_actionable_codes():
     assert "CURRENT_MARKET_SOURCES_MISSING" in roadmap
     assert "Your roadmap was not generated from stale assumptions." in roadmap
     assert "toast('Roadmap generation failed', error.message" not in roadmap
+
+
+def test_roadmap_starting_evidence_keeps_student_input_separate_from_platform_evidence():
+    roadmap = Path("app/static/career-roadmap.js").read_text(encoding="utf-8")
+    public_roadmap = Path("public/static/career-roadmap.js").read_text(encoding="utf-8")
+
+    assert roadmap == public_roadmap
+    assert "Your starting evidence" in roadmap
+    assert "Skills you entered" in roadmap
+    assert "PlaceAI evidence snapshot" in roadmap
+    assert "Student input" in roadmap
+    assert "No readiness score is created." in roadmap
+    assert "PlaceAI does not remove them just because platform evidence is unavailable." in roadmap
+    assert "Lack of PlaceAI evidence does not mean you lack a skill." in roadmap
+    assert "roadmapEvidenceLabels" in roadmap
+    assert "independently_assessed" in roadmap
+    assert "simulated_workplace" in roadmap
+    assert "practice_observed" in roadmap
+    assert "project_contribution" in roadmap
+    assert "data?.evidence_snapshot" in roadmap
