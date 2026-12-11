@@ -1905,6 +1905,16 @@
       }
       state.answers=new Array(state.questions.length);
       $('#selected-assessment').textContent=`${job.title} · ${job.company_name || 'Opportunity'}${job.practice_notice ? ' · '+job.practice_notice : ''}`;
+      const evidenceNote=$('#evidence-questioning-note');
+      const evidenceMeta=state.session?.evidence_questioning;
+      if(evidenceMeta?.active){
+        const classes=Array.isArray(evidenceMeta.evidence_classes)?evidenceMeta.evidence_classes:[];
+        $('#evidence-questioning-title').textContent='One defence question uses your private PlaceAI evidence';
+        $('#evidence-questioning-copy').textContent=(evidenceMeta.notice || 'Your answer is evaluated normally.')+(classes.length?' Evidence classes considered: '+classes.map(label=>label.replaceAll('_',' ')).join(', ')+'.':'');
+        evidenceNote.classList.remove('hidden');
+      }else{
+        evidenceNote.classList.add('hidden');
+      }
       $('#interview-title').textContent=`${job.title} placement assessment`;
       $('#interview-context').textContent=`${job.company_name || 'Opportunity'} · standardized blueprint · proctored forward-only mode${job.practice_notice ? ' · '+job.practice_notice : ''}`;
       $('#setup-panel').classList.add('hidden'); $('#system-panel').classList.remove('hidden');

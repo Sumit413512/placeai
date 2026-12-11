@@ -2,6 +2,7 @@
 import os
 from sqlalchemy.orm import Session
 from app.models import AccountProtection, StudentProfile, User, UserRole
+from app.lab_access import approved_preview_branch
 
 EMAIL = "labs-preview-20261204@example.com"
 USERNAME = "labs-preview-20261204"
@@ -13,7 +14,7 @@ def configured(settings, engine):
     return bool(
         settings.running_on_vercel and settings.environment == "test"
         and os.getenv("VERCEL_ENV") == "preview"
-        and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
+        and approved_preview_branch()
         and settings.database_url.startswith("sqlite:")
         and engine.dialect.name == "sqlite" and settings.auto_create_schema
         and digest.startswith("$argon2id$") and len(digest) < 500
