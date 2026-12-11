@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import User, UserRole
+from app.lab_models import CodingAssessmentAttempt
 from app.utils import create_access_token
 from app.routers import coding_lab, builder_lab
 
@@ -22,16 +23,18 @@ def lab(monkeypatch):
         accounts = [User(username=f"test-lab-{i}", email=f"lab-{i}@example.invalid", hashed_password="local-test",
                          role=role, is_active=True, email_verified=True)
                     for i, role in enumerate([UserRole.student, UserRole.student, UserRole.recruiter])]
-        db.add_all(accounts); db.commit()
+        db.add_all(accounts)
+        db.commit()
         headers = [{"Authorization": "Bearer " + create_access_token(u.email, u.auth_version or 1)} for u in accounts]
     app = FastAPI()
-    app.include_router(coding_lab.router); app.include_router(builder_lab.router)
+    app.include_router(coding_lab.router)
+    app.include_router(builder_lab.router)
     def database():
         with sessions() as session:
             yield session
     app.dependency_overrides[get_db] = database
     with TestClient(app) as client:
-        yield SimpleNamespace(client=client, owner=headers[0], other=headers[1], recruiter=headers[2])
+        yield SimpleNamespace(client=client, owner=headers[0], other=headers[1], recruiter=headers[2], sessions=sessions)
     engine.dispose()
 
 
@@ -39,6 +42,8 @@ def test_role_and_release_gates(lab, monkeypatch):
     assert lab.client.get("/coding-lab/lessons").status_code == 401
     assert lab.client.get("/coding-lab/lessons", headers=lab.recruiter).status_code == 403
     assert lab.client.get("/builder-lab/projects", headers=lab.recruiter).status_code == 403
+    assert lab.client.post("/coding-lab/assessments/python.variables.v1/start",
+                           headers=lab.recruiter, json={"request_id":str(uuid4())}).status_code == 403
     monkeypatch.setattr(coding_lab, "enabled", lambda: False)
     assert lab.client.get("/coding-lab/lessons", headers=lab.owner).status_code == 404
     assert lab.client.get("/builder-lab/projects", headers=lab.owner).status_code == 404
@@ -54,13 +59,152 @@ def test_prediction_challenge_idempotency_and_privacy(lab):
         r = c.post(url+"/predict", headers=h, json=payload)
         assert r.status_code == 200 and r.json()["correct"]
     assert c.post(url+"/predict", headers=h, json={**payload, "value": 5}).status_code == 409
+    hint_request = str(uuid4())
+    hint = c.post(url+"/hint", headers=h, json={"request_id":hint_request,"level":1})
+    assert hint.status_code == 200 and hint.json()["level"] == 1
+    assert not hint.json()["complete_solution"]
+    assert c.post(url+"/hint", headers=h, json={"request_id":hint_request,"level":2}).status_code == 409
     source = "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)"
+    assert c.post(url+"/submit", headers=h, json={"source": source}).json()["passed"]
+    # A duplicate correct payload with a new request ID is still one unique challenge.
     assert c.post(url+"/submit", headers=h, json={"source": source}).json()["passed"]
     assert c.post("/coding-lab/run", headers=h, json={"source":"import os"}).status_code == 422
     assert c.post("/coding-lab/run", headers=h, json={"source":"for i in (1).bad(4):\n    print(i)"}).status_code == 422
     p = c.get("/coding-lab/progress", headers=h).json()["concepts"][key]
-    assert p == {"predictions": 1, "correct_predictions": 1, "challenges": 1, "passed_challenges": 1}
+    assert p == {"predictions": 1, "correct_predictions": 1, "challenges": 1, "passed_challenges": 1,
+                 "hints_used": 1, "practice_status": "demonstrated",
+                 "independent_assessment": {"available": True, "attempts": 0, "passed": False,
+                                            "latest_passed_version": None, "evidence_mode": None}}
+    progress = c.get("/coding-lab/progress", headers=h).json()
+    assert progress["recommended_lesson_id"] == "python.loops.v1"
     assert c.get("/coding-lab/progress", headers=lab.other).json()["concepts"][key]["predictions"] == 0
+
+
+def test_independent_assessment_is_practice_gated_private_versioned_and_idempotent(lab, monkeypatch):
+    c, h = lab.client, lab.owner
+    key = "python.variables.v1"
+
+    blocked = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                     json={"request_id": str(uuid4())})
+    assert blocked.status_code == 409
+
+    c.post(f"/coding-lab/lessons/{key}/predict", headers=h,
+           json={"request_id":str(uuid4()), "value":15})
+    practice = "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)"
+    assert c.post(f"/coding-lab/lessons/{key}/submit", headers=h,
+                  json={"request_id":str(uuid4()), "source":practice}).json()["passed"]
+
+    start_id = str(uuid4())
+    started = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                     json={"request_id":start_id})
+    assert started.status_code == 201, started.text
+    attempt = started.json()
+    assert attempt["state"] == "started"
+    assert attempt["passed"] is None
+    assert attempt["evidence_mode"] == "independent_platform_assessment"
+    assert "external tools" in attempt["task"]["assistance_policy"].lower()
+    assert "expected" not in attempt["task"] and "checks" not in attempt["task"]
+    assert "variant_id" not in attempt and "variant_id" not in attempt["task"]
+    lessons = c.get("/coding-lab/lessons", headers=h).json()["lessons"]
+    assert all("hint" not in item for item in lessons)
+    blocked_hint = c.post(f"/coding-lab/lessons/{key}/hint", headers=h,
+                          json={"level":5, "request_id":str(uuid4())})
+    assert blocked_hint.status_code == 409
+    assert "disabled" in blocked_hint.json()["detail"].lower()
+    other_hint = c.post("/coding-lab/lessons/python.loops.v1/hint", headers=h,
+                        json={"level":1, "request_id":str(uuid4())})
+    assert other_hint.status_code == 200
+    assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                  json={"request_id":start_id}).json()["id"] == attempt["id"]
+    # A different request ID still resumes the one active assessment for this concept.
+    assert c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                  json={"request_id":str(uuid4())}).json()["id"] == attempt["id"]
+
+    path = f"/coding-lab/assessments/attempt/{attempt['id']}"
+    assert c.get(path, headers=lab.other).status_code == 404
+    assert c.post(path+"/submit", headers=lab.other, json={"source":"value = 1"}).status_code == 404
+    assert c.get(f"/coding-lab/assessments/active/{key}", headers=h).json()["attempt"]["id"] == attempt["id"]
+    assert c.get(f"/coding-lab/assessments/active/{key}", headers=lab.other).json()["attempt"] is None
+
+    starter = attempt["task"]["starter"]
+    if "unit_price" in starter:
+        source = "unit_price = 9\nunits = 6\namount = unit_price * units\nprint(amount)"
+    elif "ticket_price" in starter:
+        source = "ticket_price = 12\nticket_count = 5\ntotal = ticket_price * ticket_count\nprint(total)"
+    else:
+        assert "box_cost" in starter
+        source = "box_cost = 8\nbox_count = 7\norder_total = box_cost * box_count\nprint(order_total)"
+    submitted = c.post(path+"/submit", headers=h, json={"source":source})
+    assert submitted.status_code == 200, submitted.text
+    payload = submitted.json()
+    assert payload["result"]["passed"]
+    assert "checks" not in payload["result"]
+    assert "not broad Python mastery" in payload["result"]["scope"]
+    monkeypatch.setattr(
+        coding_lab.coding_assessment, "evaluate",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("finalized evidence must not re-evaluate")),
+    )
+    replay = c.post(path+"/submit", headers=h, json={"source":source})
+    assert replay.status_code == 200 and replay.json()["result"]["passed"]
+    assert c.post(path+"/submit", headers=h, json={"source":source+"\nprint(0)"}).status_code == 409
+    assert c.get(f"/coding-lab/assessments/active/{key}", headers=h).json()["attempt"] is None
+
+    progress = c.get("/coding-lab/progress", headers=h).json()["concepts"][key]
+    assert progress["independent_assessment"] == {
+        "available": True, "attempts": 1, "passed": True,
+        "latest_passed_version": "1", "evidence_mode": "independent_platform_assessment"
+    }
+    with lab.sessions() as db:
+        row = db.get(CodingAssessmentAttempt, attempt["id"])
+        assert row and row.passed and row.submission_digest
+        assert not hasattr(row, "source")
+
+
+def test_failed_independent_assessment_is_final_but_new_attempt_is_allowed(lab):
+    c, h = lab.client, lab.owner
+    key = "python.variables.v1"
+    c.post(f"/coding-lab/lessons/{key}/predict", headers=h,
+           json={"request_id":str(uuid4()), "value":15})
+    practice = "price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)"
+    c.post(f"/coding-lab/lessons/{key}/submit", headers=h,
+           json={"request_id":str(uuid4()), "source":practice})
+
+    first = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                   json={"request_id":str(uuid4())}).json()
+    starter = first["task"]["starter"]
+    if "unit_price" in starter:
+        wrong = "unit_price = 9\nunits = 6\namount = 54\nprint(amount)"
+    elif "ticket_price" in starter:
+        wrong = "ticket_price = 12\nticket_count = 5\ntotal = 60\nprint(total)"
+    else:
+        assert "box_cost" in starter
+        wrong = "box_cost = 8\nbox_count = 7\norder_total = 56\nprint(order_total)"
+    failed = c.post(f"/coding-lab/assessments/attempt/{first['id']}/submit", headers=h,
+                    json={"source":wrong})
+    assert failed.status_code == 200 and not failed.json()["result"]["passed"]
+    assert "checks" not in failed.json()["result"]
+
+    second = c.post(f"/coding-lab/assessments/{key}/start", headers=h,
+                    json={"request_id":str(uuid4())})
+    assert second.status_code == 201
+    assert second.json()["id"] != first["id"]
+
+
+def test_function_lesson_is_served_checked_and_prerequisite_aware(lab):
+    c, h = lab.client, lab.owner
+    lessons = c.get("/coding-lab/lessons", headers=h).json()["lessons"]
+    function = next(item for item in lessons if item["id"] == "python.functions.v1")
+    assert function["title"] == "Functions and parameters"
+    assert "expected" not in function and "required_events" not in function
+    prediction = c.post("/coding-lab/lessons/python.functions.v1/predict", headers=h,
+                        json={"request_id": str(uuid4()), "value": 12})
+    assert prediction.status_code == 200 and prediction.json()["correct"]
+    source = "def increase(score):\n    updated = score + 5\n    return updated\nresult = increase(10)\nprint(result)"
+    checked = c.post("/coding-lab/lessons/python.functions.v1/submit", headers=h,
+                     json={"request_id": str(uuid4()), "source": source})
+    assert checked.status_code == 200 and checked.json()["passed"]
+    progress = c.get("/coding-lab/progress", headers=h).json()["concepts"]["python.functions.v1"]
+    assert progress["practice_status"] == "practicing"
 
 
 def test_builder_project_task_and_owner_isolation(lab):
@@ -84,7 +228,12 @@ def test_builder_project_task_and_owner_isolation(lab):
     assert c.patch(update_path, headers=lab.other, json={"completed":True}).status_code == 404
     assert c.patch(update_path, headers=h, json={"completed":"true"}).status_code == 422
     assert c.patch(update_path, headers=h, json={"completed":True}).json()["completed"]
-    assert c.get(path, headers=h).json()["tasks"][0]["completed"]
+    detail = c.get(path, headers=h).json()
+    assert detail["tasks"][0]["completed"]
+    assert detail["evidence"] == {"tasks_total":1, "tasks_completed":1,
+                                  "linked_concepts":["python.loops.v1"], "practiced_concepts":[],
+                                  "independently_assessed_concepts":[],
+                                  "basis":"Owner task records, server-checked Coding Lab practice, and versioned independent assessment evidence."}
 
 
 def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
@@ -100,6 +249,36 @@ def test_production_gate_requires_explicit_opt_in_and_postgres(monkeypatch):
     settings.database_url = "postgresql+psycopg://unused"
     monkeypatch.setenv("VERCEL_ENV", "preview")
     assert not coding_lab.enabled()
+
+
+def test_review_preview_branch_is_explicitly_scoped(monkeypatch):
+    settings = SimpleNamespace(is_production=False, environment="production", running_on_vercel=True,
+                               database_url="sqlite://")
+    monkeypatch.setattr(coding_lab, "get_settings", lambda: settings)
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-evidence-slice-20261204")
+    assert coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "feat/placeai-labs-unreviewed")
+    assert not coding_lab.enabled()
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "unreviewed-feature")
+    assert not coding_lab.enabled()
+
+
+def test_practice_state_derivation_does_not_depend_on_lesson_order():
+    lessons = {
+        "advanced": {"prerequisites": ["foundation"]},
+        "foundation": {"prerequisites": []},
+    }
+    result = {
+        key: {"predictions": 1, "correct_predictions": 1, "challenges": 1,
+              "passed_challenges": 1, "hints_used": 0, "practice_status": "not_started"}
+        for key in lessons
+    }
+    demonstrated = coding_lab.derive_practice_states(result, lessons)
+    assert demonstrated == {"foundation", "advanced"}
+    assert result["foundation"]["practice_status"] == "demonstrated"
+    assert result["advanced"]["practice_status"] == "demonstrated"
 
 
 def test_unready_production_schema_is_fail_closed(lab, monkeypatch):
