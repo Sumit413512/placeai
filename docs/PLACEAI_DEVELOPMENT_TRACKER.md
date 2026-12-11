@@ -1,0 +1,161 @@
+# PlaceAI development tracker
+
+**Last updated:** 2026-12-05  
+**Canonical repository:** `Sumit413512/placeai`
+
+## Current verified release state
+
+### Production
+- Vercel project: `placeai-rxpp`
+- Latest production deployment observed in this audit: `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`
+- Production source SHA: `d61baa79a4e3763e625aa79ce60182578facc1c3`
+- Deployment state: READY
+- Production contains Coding Lab/Builder Lab **early-access foundations**.
+- This tracker does not claim the PR #350 enhancements are in production.
+
+### Active preview / PR #350
+- PR: #350 — *Advance PlaceAI labs evidence learning experience*
+- Branch: `feat/placeai-labs-evidence-slice-20261204`
+- Verified functional head: `0ade74d08f355e6ed95dcfc0048d320699557208`
+- Exact-head Vercel preview: `dpl_HNdbdLRGjEStSZ8cwxtcVyNHERAo`
+- Deployment state: READY
+- Preview health: HTTP 200; release SHA exactly matches `0ade74d...`; database/configuration OK; preview database driver SQLite; preview student ready.
+- Unauthenticated `/coding-lab/status`: HTTP 401.
+- Served bootstrap retains the production bootstrap sentinel and loads the versioned application core, workspace experience, roadmap and Lab CSS.
+- Served application core contains the new Learn / Debug / Challenge progressive interaction.
+- Served Lab CSS resolves through canonical PlaceAI logo-palette tokens.
+- Runtime error/fatal scan for the exact preview returned no errors.
+- GitHub checks at `0ade74d...`: PlaceAI CI, Security Audit, Release Integrity and Assessment Capacity Guard all passed.
+- Full CI includes browser regression and isolated PostgreSQL-backed tests. The Lab browser journey passed on this exact head.
+- Production remains unchanged at `d61baa79...`; this preview verification is not a production promotion.
+
+## Implemented and preview-verified at 0ade74d
+
+### Coding Lab
+- Restricted deterministic Python-subset interpreter; no Python bytecode execution.
+- Variables/expressions.
+- Loops/running totals.
+- Conditions/decisions.
+- One-parameter functions, local scope and bounded call stack.
+- Editable examples.
+- Prediction checks.
+- Step trace.
+- Variable before/after state.
+- Call-stack display.
+- Debug starter flow.
+- Independent deterministic challenge.
+- Five-level server-provided hints.
+- Unique-evidence counting to prevent duplicate inflation.
+- Prerequisite-aware practice state/recommendation.
+- Responsive workspace and reduced-motion support.
+- Progressive Learn / Debug / Challenge editor modes so only context-relevant actions are shown.
+- Canonical PlaceAI navy/blue/white Lab palette bindings.
+- Exact reviewed preview-branch allowlist rather than prefix-based preview access.
+- Prerequisite evidence derivation that is independent of lesson dictionary order.
+- Owner-private evidence.
+
+### Builder Lab
+- Private owner-scoped projects.
+- Private owner-scoped tasks.
+- Task-to-concept links.
+- Completion state.
+- Project evidence summary based on task records and server-checked Coding Lab challenge evidence.
+- No claim that this is yet a complete startup/founder workspace.
+
+## Explicitly not complete
+The following remain target capabilities and must not be represented as production-complete:
+- JavaScript execution/tracing.
+- General-purpose secure execution service.
+- Complete competency/knowledge graph.
+- Spaced repetition/retention engine.
+- AI mentor orchestration for labs.
+- General saved source/workspaces outside the bounded Virtual Company simulation.
+- Broader Virtual Company beyond the first verified software-engineering scenario.
+- Broad/formal competency certification beyond the one verified independent assessment slice.
+- Skill Passport public verification.
+- Team/cross-college collaboration.
+- Repository integrations/code review workflow.
+- Mentor/employer review.
+- Earn & Learn marketplace.
+- First institutional pilot.
+- Learning-effectiveness evidence.
+- Advanced institutional learning intelligence.
+
+## Current priority sequence
+
+### CHUNK 0 — permanent governance/control layer
+**Status:** Verified against functional head `0ade74d...`  
+Acceptance:
+- Canonical master requirements committed.
+- Architecture baseline/target committed.
+- Design system committed.
+- Test matrix committed.
+- Regression checklist committed.
+- Known-issues register committed.
+- Deployment log committed.
+- Root AGENTS contract committed.
+- Existing lab tracker linked to canonical tracker.
+- Exact-commit CI/preview rerun after documentation changes.
+
+### CHUNK 1 — independently review current lab slice
+**Status:** Verified preview slice; not production-promoted  
+Goal: validate that the existing four-mission Coding Lab and Builder evidence workflow meets its stated limited expectations.
+Review:
+- correctness and edge cases in interpreter,
+- prerequisite/evidence semantics,
+- duplicate-attempt handling,
+- accessibility,
+- mobile layout,
+- browser journey,
+- owner isolation,
+- preview runtime/logs,
+- design consistency with official palette,
+- no regressions to existing approved features.
+
+Material findings RV-001 through RV-004 have been corrected and verified. Full CI also exposed RV-007, where the production bootstrap had accidentally been overwritten by the application core during mirroring; that regression was fixed and the complete suite passed on `0ade74d...`. RV-005/RV-006 remain explicit scope/release limitations. See `docs/reviews/2026-12-05-labs-slice-independent-review.md`.
+
+### CHUNK 2 — independent assessment evidence foundation
+**Status:** Verified preview slice at `8ed15fa3623c4f56bab66f3910f9f8b1c0334672`  
+Assisted practice is now separated from one bounded, versioned independent PlaceAI assessment workflow for `python.variables.v1`. The assessment has no PlaceAI hint/reference-solution access, remains owner-private, stores version/evaluator provenance and submission digest, is replay-stable after final submission, and explicitly does not claim broad Python mastery or prevention of external tools. Full exact-head CI/security/release gates passed. See `docs/plans/2026-12-05-independent-assessment-slice.md`.
+
+Arrays/lists remain a later curriculum slice. They must not receive an interactive visualiser until the interpreter itself supports bounded list values and real list trace state.
+
+### CHUNK 3 — durable isolated PostgreSQL/Alembic verification
+**Status:** Verified at CI head `464e092d0e4e113ab02f6886bfe9cdf0aeac54a4`  
+Verified:
+- isolated PostgreSQL schema prepared at the production-relevant `0036` boundary,
+- real Alembic `0036 → 0037 → 0038` upgrade executed,
+- assessment table columns, unique constraint, owner indexes and user foreign key verified,
+- RLS and `placeai_backend_runtime` policy verified,
+- runtime/service-role privileges and browser-role denial verified,
+- `0038 → 0037` downgrade verified,
+- re-upgrade to `0038` verified,
+- app-level cross-student ownership denial remains covered by API tests,
+- full CI/browser regression passed after the migration gate.
+
+Not claimed:
+- full empty-database replay from historical revision 0001,
+- production Supabase migration execution,
+- a production database restart/failover exercise.
+
+### CHUNK 4 — first Virtual Company vertical slice
+**Status:** Verified preview slice at `23abe4ed1ee98a5a867a880f4932e1da024b075f`; not production-promoted  
+Verified first scenario:
+- clearly simulated company/role/project/ticket,
+- persisted owner-private state machine: onboarding → investigating → fixing → review → completed,
+- real deterministic bug reproduction and bounded code execution,
+- hidden objective patch evaluation that rejects hardcoded displayed-output spoofing,
+- connected review request and second patch,
+- versioned scenario/evaluator provenance and patch digests,
+- replay-stable completion evidence explicitly labelled as simulated workplace practice, not employment,
+- one-active-session database invariant,
+- PostgreSQL revision `0039` with checks/indexes/FKs/RLS/least-privilege verification and rollback/re-upgrade,
+- refresh recovery in review and after completion,
+- responsive browser journey at 768/390/320,
+- private/no-store/noindex response policy,
+- exact preview health/runtime/log verification.
+
+This is one software-engineering vertical slice, not a complete multi-department Virtual Company. See `docs/reviews/2026-12-05-virtual-company-first-slice-review.md`.
+
+## Release rule
+The active PR remains a draft until the current slice is independently reviewed and all exact-head required gates are green. Production promotion is a separate decision and must not happen automatically from this tracker.
