@@ -21,7 +21,14 @@ def test_recruiter_interface_requires_confirmed_criteria_and_supports_manual_sho
         required_evidence_score:65, all_required_met:false,
         criteria:[{...criteria[0], matched:true, evidence_class:'practice_observed',
           verification:'server_observed_practice', evidence_titles:['PlaceAI practice: python variables'],
-          limitation:'Specific practice, not an independent assessment'}], shortlisted:false};
+          evidence_status:'supported', evidence_proofs:[{criterion_key:'python variables',
+            title:'PlaceAI practice: python variables', evidence_class:'practice_observed',
+            verification:'server_observed_practice', limitation:'Specific practice, not an independent assessment'}],
+          limitation:'Specific practice, not an independent assessment'},
+          {label:'SQL', importance:'preferred', weight:5, matched:false,
+            evidence_status:'unknown', evidence_proofs:[], evidence_titles:[],
+            limitation:'No supportable PlaceAI evidence matched this criterion. This does not prove the candidate lacks the skill.'}],
+        shortlisted:false};
       async function api(path, options={}) {
         if (path === '/recruiters/rolefit/jobs') return [{id:'j1', title:'Engineer Intern', approval_status:'approved', is_active:true}];
         if (path.endsWith('/blueprints/latest')) {
@@ -77,9 +84,10 @@ def test_recruiter_interface_requires_confirmed_criteria_and_supports_manual_sho
             expect(page.locator(".rolefit-candidate h3")).to_have_text("Practice Candidate")
             expect(page.locator(".rolefit-candidate")).to_contain_text("65 / 100 required-evidence support")
             page.locator(".rolefit-candidate summary").click()
-            expect(page.locator(".rolefit-candidate details[open] li strong")).to_have_text("Python variables: Observed practice")
+            expect(page.locator(".rolefit-candidate details[open] li strong").first).to_have_text("Python variables: Observed practice")
             expect(page.locator(".rolefit-candidate details[open]")).to_contain_text("PlaceAI practice: python variables")
             expect(page.locator(".rolefit-candidate details[open]")).to_contain_text("server_observed_practice")
+            expect(page.locator(".rolefit-candidate details[open]")).to_contain_text("SQL: Unknown — no supporting evidence shared")
             page.get_by_role("button", name="Add to shortlist").click()
             expect(page.get_by_role("button", name="Remove from shortlist")).to_have_attribute("aria-pressed", "true")
             page.get_by_role("button", name="Remove from shortlist").click()

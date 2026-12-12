@@ -203,6 +203,7 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
                 required_matched_weight += weight
                 required_weighted_strength += weight * strength
         evidence_titles = []
+        evidence_proofs = []
         seen_titles = set()
         for item in matches:
             folded = item["title"].casefold()
@@ -210,16 +211,28 @@ def score_candidate(criteria: list[dict], evidence_records: list[dict]) -> dict:
                 continue
             seen_titles.add(folded)
             evidence_titles.append(item["title"])
+            # Keep the proof bound to the exact criterion it matched. Titles are
+            # presentation text and are not identity: two records may legitimately
+            # share a title while supporting different skills.
+            evidence_proofs.append({
+                "criterion_key": criterion["criterion_key"],
+                "title": item["title"],
+                "evidence_class": item["evidence_class"],
+                "verification": item["verification"],
+                "limitation": item["limitation"],
+            })
             if len(evidence_titles) >= 3:
                 break
 
         rows.append({
             **criterion,
             "matched": matched,
+            "evidence_status": "supported" if matched else "unknown",
             "evidence_strength": round(strength * 100, 2),
             "evidence_class": strongest["evidence_class"] if strongest else None,
             "verification": strongest["verification"] if strongest else None,
             "evidence_titles": evidence_titles,
+            "evidence_proofs": evidence_proofs,
             "limitation": (
                 strongest["limitation"]
                 if strongest

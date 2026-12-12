@@ -460,6 +460,160 @@ def test_rolefit_missing_evidence_is_not_stated_as_missing_skill(rolefit_app):
         "does not prove the candidate lacks the skill" in item["criteria"][0]["limitation"]
         for item in ranked
     )
+    assert all(item["criteria"][0]["evidence_status"] == "unknown" for item in ranked)
+    assert all(item["criteria"][0]["evidence_proofs"] == [] for item in ranked)
+
+
+def test_real_adapter_consent_explanation_and_withdrawal_evidence_path(rolefit_app):
+    """Exercise the real adapter and APIs without fabricated independent evidence."""
+    from app.utils import create_access_token
+
+    client, recruiter = rolefit_app.client, rolefit_app.headers[0]
+    with rolefit_app.sessions() as db:
+        assessed = db.get(StudentProfile, rolefit_app.assessed_student_id)
+        preferred_only = db.get(StudentProfile, rolefit_app.self_student_id)
+        assessed.skills = ["Python variables", "SQL"]
+        preferred_only.skills = []
+        db.query(CodingEvidence).filter_by(user_id=assessed.user_id).delete()
+        for user_id in (assessed.user_id, preferred_only.user_id):
+            db.add(CodingEvidence(
+                user_id=user_id,
+                request_id=str(uuid4()),
+                lesson_id="python.loops.v1",
+                kind="challenge",
+                correct=True,
+                payload_digest="b" * 64,
+            ))
+        student_headers = {
+            profile.id: {
+                "Authorization": "Bearer " + create_access_token(
+                    profile.user.email, profile.user.auth_version or 1
+                )
+            }
+            for profile in (assessed, preferred_only)
+        }
+        db.commit()
+
+    blueprint = client.post(
+        f"/recruiters/rolefit/jobs/{rolefit_app.campus_job_id}/blueprints",
+        headers=recruiter,
+        json={
+            "request_id": str(uuid4()),
+            "criteria": [
+                {"label": "Python variables", "importance": "required", "weight": 5},
+                {"label": "SQL", "importance": "required", "weight": 5},
+                {"label": "Python loops", "importance": "preferred", "weight": 10},
+            ],
+        },
+    )
+    assert blueprint.status_code == 201, blueprint.text
+    revision = blueprint.json()["id"]
+    sharing = f"/students/rolefit/revisions/{revision}/sharing"
+    consent = {"confirmation": True, "policy_version": CONSENT_POLICY_VERSION}
+    for student_id in (rolefit_app.assessed_student_id, rolefit_app.self_student_id):
+        granted = client.put(sharing, headers=student_headers[student_id], json=consent)
+        assert granted.status_code == 200, granted.text
+        assert granted.json()["sharing"] is True
+
+    run = client.post(
+        f"/recruiters/rolefit/jobs/{rolefit_app.campus_job_id}/runs",
+        headers=recruiter,
+        json={"request_id": str(uuid4()), "role_revision_id": revision},
+    )
+    assert run.status_code == 201, run.text
+    explanation = client.get(
+        f"/recruiters/rolefit/runs/{run.json()['id']}", headers=recruiter
+    )
+    assert explanation.status_code == 200, explanation.text
+    candidates = {row["student_id"]: row for row in explanation.json()["candidates"]}
+
+    assessed = candidates[rolefit_app.assessed_student_id]
+    assert assessed["rank"] == 1
+    assert assessed["all_required_met"] is False
+    assert assessed["required_evidence_score"] == 30.0
+    assert assessed["rolefit_score"] == 47.5
+    by_key = {row["criterion_key"]: row for row in assessed["criteria"]}
+    assert by_key["python variables"]["evidence_class"] == "self_reported"
+    assert by_key["sql"]["evidence_class"] == "self_reported"
+    assert by_key["python loops"]["evidence_class"] == "practice_observed"
+    assert by_key["sql"]["evidence_titles"] == ["sql"]
+    assert by_key["python loops"]["evidence_titles"] == ["PlaceAI practice: python loops"]
+
+    # Every recruiter-visible proof remains criterion-bound and the real adapter
+    # emits no independent assessment for claims or assisted lessons.
+    for key, criterion in by_key.items():
+        assert criterion["evidence_status"] == "supported"
+        assert criterion["evidence_proofs"]
+        assert {proof["criterion_key"] for proof in criterion["evidence_proofs"]} == {key}
+        assert all(
+            proof["evidence_class"] != "independently_assessed"
+            for proof in criterion["evidence_proofs"]
+        )
+
+    preferred = candidates[rolefit_app.self_student_id]
+    assert preferred["rank"] == 2
+    assert preferred["rolefit_score"] == 32.5
+    assert preferred["required_evidence_score"] == 0.0
+    preferred_by_key = {row["criterion_key"]: row for row in preferred["criteria"]}
+    assert preferred_by_key["python loops"]["evidence_class"] == "practice_observed"
+    for key in ("python variables", "sql"):
+        gap = preferred_by_key[key]
+        assert gap["matched"] is False
+        assert gap["evidence_status"] == "unknown"
+        assert gap["evidence_proofs"] == []
+        assert "does not prove the candidate lacks the skill" in gap["limitation"]
+
+    withdrawn = client.delete(
+        sharing, headers=student_headers[rolefit_app.assessed_student_id]
+    )
+    assert withdrawn.status_code == 200 and withdrawn.json() == {"sharing": False}
+    after = client.get(f"/recruiters/rolefit/runs/{run.json()['id']}", headers=recruiter)
+    assert after.status_code == 200
+    assert rolefit_app.assessed_student_id not in {
+        row["student_id"] for row in after.json()["candidates"]
+    }
+
+
+def test_same_title_different_skill_proofs_stay_bound_to_their_criterion():
+    from app import rolefit_engine as engine
+
+    result = engine.score_candidate(
+        [
+            {"label": "SQL", "importance": "required", "weight": 5},
+            {"label": "Python loops", "importance": "preferred", "weight": 5},
+        ],
+        [
+            {
+                "title": "Shared assessment title",
+                "skill_tags": ["SQL"],
+                "evidence_class": "self_reported",
+                "verification": "none",
+                "limitation": "Claim only.",
+            },
+            {
+                "title": "Shared assessment title",
+                "skill_tags": ["Python loops"],
+                "evidence_class": "practice_observed",
+                "verification": "server_observed_practice",
+                "limitation": "Assisted practice only.",
+            },
+        ],
+    )
+    by_key = {row["criterion_key"]: row for row in result["criteria"]}
+    assert by_key["sql"]["evidence_proofs"] == [{
+        "criterion_key": "sql",
+        "title": "Shared assessment title",
+        "evidence_class": "self_reported",
+        "verification": "none",
+        "limitation": "Claim only.",
+    }]
+    assert by_key["python loops"]["evidence_proofs"] == [{
+        "criterion_key": "python loops",
+        "title": "Shared assessment title",
+        "evidence_class": "practice_observed",
+        "verification": "server_observed_practice",
+        "limitation": "Assisted practice only.",
+    }]
 
 
 def test_rolefit_weighted_evidence_and_taxonomy():

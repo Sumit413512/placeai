@@ -165,12 +165,17 @@ export async function mountRecruiterRoleFit({root, api, isCurrent}) {
         why.append(node('summary', 'Why this result?'), evidence);
         for (const item of candidate.criteria || []) {
           const li = node('li');
-          const meaning = item.matched ? evidenceLabels[item.evidence_class] || 'Matching evidence' : 'No supporting evidence found';
+          const meaning = item.matched ? evidenceLabels[item.evidence_class] || 'Matching evidence' : 'Unknown — no supporting evidence shared';
           li.append(node('strong', `${item.label}: ${meaning}`), node('p', item.limitation));
-          if (item.evidence_titles?.length) {
+          const proofs = item.evidence_proofs?.length
+            ? item.evidence_proofs
+            : (item.evidence_titles || []).map(title => ({title, verification: item.verification}));
+          if (proofs.length) {
             const proof = node('ul');
-            for (const title of item.evidence_titles) proof.append(node('li', title));
-            li.append(node('p', `Evidence source: ${item.verification || 'source recorded by PlaceAI'}`), proof);
+            for (const source of proofs) {
+              proof.append(node('li', `${source.title} — ${source.verification || 'source recorded by PlaceAI'}`));
+            }
+            li.append(proof);
           }
           evidence.append(li);
         }
