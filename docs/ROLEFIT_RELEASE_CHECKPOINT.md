@@ -130,12 +130,115 @@ and integrity/provenance state before the adapter can emit `independently_assess
 
 Verification deliberately excluded `scripts/benchmark_rolefit.py` and
 `tests/test_rolefit_benchmark.py`. The targeted real-path/UI set passed `5/5`. The
-broader non-benchmark RoleFit set passed `27`, with `2` dedicated-PostgreSQL retention
-tests skipped because no dedicated PostgreSQL test service was supplied. `ruff check`,
-`git diff --check`, Python bytecode compilation and the mirrored browser asset check
-passed. Chromium exercised the recruiter explanation and student withdrawal UI.
+broader non-benchmark RoleFit set passed `27`; at that checkpoint, `2` dedicated-
+PostgreSQL retention tests were skipped because no dedicated PostgreSQL test service
+was supplied. The follow-up below closes those two skips. `ruff check`,
+`git diff --check`, Python bytecode compilation and the mirrored browser asset check passed.
+Chromium exercised the recruiter explanation and student withdrawal UI.
 
 Unresolved constraints: there is still no eligible live source for verifiable
 criterion-level independent evidence, no real-world accuracy claim is supported by
 this synthetic verification, and release promotion remains blocked until the approved
 private backup is restored and verified in isolation.
+
+## Disposable PostgreSQL retention verification — 11 December 2026
+
+This is local verification layered on preserved commits
+`1af42d0e2a0735559549848cf3a895110889d50a` and
+`b1dbf9302539eed86cfe97c1f8dccbd9bccbfbd7`. It is separate from remote draft #372,
+which remained at `bef72afde05ff9979ca7d0c6a12f065793d8dd48`. Nothing was pushed,
+merged or deployed, and no hosted/existing database, production access, backup
+configuration, real candidate data or benchmark was used.
+
+The repository pins PostgreSQL major version 17 in both `.github/workflows/ci.yml`
+(`postgres:17`) and `docker-compose.yml` (`postgres:17-alpine`). Because the executor
+had no Docker, Podman or PostgreSQL installation, an unprivileged disposable copy of
+PostgreSQL `17.12-0+deb13u1` was downloaded from the pinned Debian snapshot
+`20261207T160000Z`, unpacked under `/tmp/placeai-rolefit-pg.luJHYa`, and initialized
+with locale `C`, UTF-8 and synthetic superuser `placeai_local`. Package SHA-256 values:
+
+- `postgresql-17_17.12-0+deb13u1_amd64.deb`:
+  `72443dcedfa0bdfa79dafdf414c18498b89929eeee1555e987c87154f3082fea`
+- `postgresql-client-17_17.12-0+deb13u1_amd64.deb`:
+  `53466b127f3f6e95c7a30352db7fcdd7b83d2143a03efbdcd005032b5047aa83`
+
+Preparation commands (APT state/cache and all database files were disposable):
+
+```bash
+tmp_root=/tmp/placeai-rolefit-pg.luJHYa
+/usr/bin/apt-get \
+  -o Dir::State=$tmp_root/apt/state \
+  -o Dir::Cache=$tmp_root/apt/cache \
+  -o Dir::Etc::sourcelist=$tmp_root/apt/direct.list \
+  -o Dir::Etc::sourceparts=$tmp_root/apt/etc/parts \
+  -o Dir::Etc::parts=$tmp_root/apt/etc/parts \
+  -o APT::Get::List-Cleanup=0 update
+(cd $tmp_root/packages && /usr/bin/apt-get \
+  -o Dir::State=$tmp_root/apt/state \
+  -o Dir::Cache=$tmp_root/apt/cache \
+  -o Dir::Etc::sourcelist=$tmp_root/apt/direct.list \
+  -o Dir::Etc::sourceparts=$tmp_root/apt/etc/parts \
+  -o Dir::Etc::parts=$tmp_root/apt/etc/parts \
+  download postgresql-17 postgresql-client-17)
+for package_file in $tmp_root/packages/*.deb; do
+  dpkg-deb -x "$package_file" $tmp_root/root
+done
+$tmp_root/root/usr/lib/postgresql/17/bin/initdb \
+  --pgdata=$tmp_root/data --username=placeai_local \
+  --auth-local=trust --auth-host=reject --encoding=UTF8 --locale=C
+```
+
+The sandbox disallows Unix-domain socket creation, so the accepted run used only
+loopback TCP on port `55432`, disabled Unix sockets, and supplied a temporary HBA file
+containing only `127.0.0.1/32 trust` rules. PostgreSQL start, readiness, version check,
+pytest and shutdown were kept in one guarded executor command because detached child
+processes are intentionally terminated at the end of a command cell:
+
+```bash
+set -euo pipefail
+pg_root=/tmp/placeai-rolefit-pg.luJHYa/root/usr/lib/postgresql/17/bin
+pg_data=/tmp/placeai-rolefit-pg.luJHYa/data
+pg_log=/tmp/placeai-rolefit-pg.luJHYa/postgres.log
+cleanup() {
+  "$pg_root/pg_ctl" --pgdata="$pg_data" --mode=fast --wait stop >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+"$pg_root/pg_ctl" --pgdata="$pg_data" --log="$pg_log" \
+  --options="-F -p 55432 -h 127.0.0.1 -c unix_socket_directories='' -c hba_file=/tmp/placeai-rolefit-pg.luJHYa/pg_hba_tcp.conf" \
+  --wait start
+"$pg_root/pg_isready" --host=127.0.0.1 --port=55432 \
+  --username=placeai_local --dbname=postgres
+"$pg_root/psql" --host=127.0.0.1 --port=55432 \
+  --username=placeai_local --dbname=postgres --tuples-only --no-align \
+  --command="SELECT current_setting('server_version'), current_database(), current_user;"
+TEST_POSTGRES_URL='postgresql+psycopg://placeai_local@127.0.0.1:55432/postgres' \
+  uv run --with-requirements requirements.txt \
+  --with-requirements requirements-dev.txt \
+  pytest -vv tests/test_rolefit_retention_postgres.py
+```
+
+Accepted outcome: PostgreSQL reported
+`17.12 (Debian 17.12-0+deb13u1)|postgres|placeai_local`; pytest collected exactly two
+tests and reported `2 passed in 0.58s`, with no skip. The guarded cleanup stopped the
+server; a subsequent `pg_ctl status` reported `no server running`.
+
+Coverage closed by the two actual PostgreSQL tests:
+
+- `test_rolefit_retention_bound_cascade_permissions_and_idempotence` applied actual
+  migration `20261207_rolefit_0005`; verified 250-row dry-run/bounded deletion,
+  null-input safety, the remaining 5 ended rows, idempotent zero result, shortlist
+  cascade, preservation of the one live/regranted match, all 257 consent events and
+  the invalidation record, denial of direct runtime `DELETE`, denial of function
+  execution to `anon`/`authenticated`, RLS-compatible execution and downgrade.
+- `test_rolefit_release_removes_broad_production_defaults` applied actual migrations
+  `20261207_rolefit_0001` through `0005` and hardening migration
+  `20261208_rolefit_0006`; verified removal of broad RoleFit table/function privileges,
+  preservation of an unrelated existing `jobs` privilege, permitted runtime read and
+  retention dry-run, and fail-closed detection of an inherited unexpected `DELETE`
+  grant.
+
+An earlier discarded infrastructure attempt started PostgreSQL in a separate executor
+cell; the executor terminated that background process before pytest, so both tests ran
+without skipping but failed with `connection refused`. No assertion or migration was
+reached in that attempt. Keeping the server and pytest in the same guarded command
+resolved the harness lifecycle issue and produced the accepted result above.
