@@ -88,3 +88,54 @@ human reviewers. Pre-register the role rubric and report counts plus precision@5
 precision@10, qualified-candidate recall, missed-qualified count, pairwise ranking
 agreement, missing-evidence rate, consent rate and median recruiter review time. Split by
 held-out role, not random candidate rows from the same role.
+
+## Isolated real evidence-path verification — 11 December 2026
+
+This slice started from the unchanged draft #372 remote head
+`bef72afde05ff9979ca7d0c6a12f065793d8dd48`. The evidence-path implementation and
+tests are recorded locally in `1af42d0e2a0735559549848cf3a895110889d50a`; they were
+not pushed, merged or deployed because the approved private-backup restore gate is
+still open. Production, backup settings and real candidate data were not accessed.
+
+The isolated in-memory scenario used the existing fictional campus candidates. The
+first candidate had self-reported Python variables and SQL plus a correct assisted
+Python-loops challenge; the second had only that assisted preferred-skill challenge.
+Both candidates used the student consent API. A recruiter then created the match run,
+read the persisted explanation, and the first candidate withdrew through the student
+API. The historical recruiter view immediately hid the withdrawn candidate.
+
+Observed results:
+
+- Candidate 1: `47.5/100` overall evidence support, `30/100` required-evidence
+  support, rank 1, and `all_required_met=false`. Python variables and SQL remained
+  `self_reported`; Python loops remained `practice_observed`.
+- Candidate 2: `32.5/100` overall evidence support, `0/100` required-evidence
+  support, rank 2. Python variables and SQL were explicitly `unknown`, not failed;
+  the preferred Python-loops practice did not satisfy either required skill.
+- Every recruiter-visible proof is now carried as a criterion-bound structured record.
+  The same-title/different-skill test confirmed that presentation text cannot cause a
+  SQL record to support Python loops or vice versa.
+- Neither self-report nor assisted practice produced `independently_assessed`
+  evidence, so the strongest required-skill tier was unavailable in this run.
+
+The already-live mock-assessment source was reviewed but is not eligible for the
+RoleFit independent tier yet. Although it has server-keyed objective grading and
+sandboxed coding evaluation, its persisted question/evaluation contract identifies
+broad sections and categories, not a reviewed canonical skill tag for each question
+plus criterion-specific provenance. Mapping a broad technical, programming, coding or
+overall score to SQL/Python would overstate what was assessed. No draft subsystem was
+imported. A future eligible source must persist a finalized attempt, server-controlled
+rubric/version, canonical skill tag per assessed item, grading method, bounded score
+and integrity/provenance state before the adapter can emit `independently_assessed`.
+
+Verification deliberately excluded `scripts/benchmark_rolefit.py` and
+`tests/test_rolefit_benchmark.py`. The targeted real-path/UI set passed `5/5`. The
+broader non-benchmark RoleFit set passed `27`, with `2` dedicated-PostgreSQL retention
+tests skipped because no dedicated PostgreSQL test service was supplied. `ruff check`,
+`git diff --check`, Python bytecode compilation and the mirrored browser asset check
+passed. Chromium exercised the recruiter explanation and student withdrawal UI.
+
+Unresolved constraints: there is still no eligible live source for verifiable
+criterion-level independent evidence, no real-world accuracy claim is supported by
+this synthetic verification, and release promotion remains blocked until the approved
+private backup is restored and verified in isolation.
