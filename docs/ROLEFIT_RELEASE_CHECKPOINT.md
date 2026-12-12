@@ -1,9 +1,10 @@
 # RoleFit standalone release checkpoint
 
-Status: **exact-head protected preview deployed; production remains unchanged**.
-Pull request #372 head `cd381730ddaf2e951c14d52671cefe71ecc207b6`
-targets the live PlaceAI parent and does not include the unrelated Builder Lab
-stack from draft #370.
+Status: **evidence-path release candidate published; production remains unchanged**.
+Pull request #372 targets the live PlaceAI parent and does not include the
+unrelated Builder Lab stack from draft #370. The independently assessed tier
+remains unavailable unless a criterion-specific, verifiable assessment source is
+connected; self-report and assisted practice are not promoted to that tier.
 
 - Recruiters confirm role-specific weights and manually shortlist. RoleFit estimates
   evidence support, not hiring probability; it never accepts or rejects applicants.
@@ -34,10 +35,15 @@ stack from draft #370.
 - The production database remains at Alembic `20261204_0037`. Read-only inspection
   confirmed all required parent tables, columns and PostgreSQL roles exist, with no
   conflicting RoleFit tables, triggers or functions.
-- Production merge/migration is blocked until a restorable production export is
-  verified. The 10 December scheduled database-recovery run passed its disposable
-  synthetic drill, but its real `export` job was skipped; this is not a production
-  recovery point. Do not treat the workflow's overall green status as backup proof.
+- Private recovery run `48888794315` produced a fresh encrypted production public-
+  schema export, restored it into isolated PostgreSQL 17.12, applied all six RoleFit
+  migrations, verified RLS/least privilege/runtime retention access, exercised the
+  restricted Render startup no-op, rolled back to `20261204_0037` with zero RoleFit
+  residue, and removed temporary restore-only key material. The encrypted manifest
+  and three chunks were independently downloaded from the approved private Drive,
+  hash-checked, reconstructed and matched to the restored archive. A new recovery
+  point less than two hours old is still required immediately before production
+  migration.
 - After that recovery gate: merge the exact reviewed head, keep hosted RoleFit access
   off, verify migration/health/routes, then allow only named synthetic accounts and a
   private synthetic job for the live smoke. Measure ranking usefulness separately
@@ -137,9 +143,37 @@ was supplied. The follow-up below closes those two skips. `ruff check`,
 Chromium exercised the recruiter explanation and student withdrawal UI.
 
 Unresolved constraints: there is still no eligible live source for verifiable
-criterion-level independent evidence, no real-world accuracy claim is supported by
-this synthetic verification, and release promotion remains blocked until the approved
-private backup is restored and verified in isolation.
+criterion-level independent evidence and no real-world accuracy claim is supported by
+this synthetic verification. Production promotion also requires a fresh recovery
+point and a genuinely independent approval on the exact release head; self-approval
+must not substitute for that review.
+
+## Remote publication and production-shaped recovery — 12 December 2026
+
+The three preserved local commits remain unchanged:
+
+- `1af42d0e2a0735559549848cf3a895110889d50a`
+- `b1dbf9302539eed86cfe97c1f8dccbd9bccbfbd7`
+- `704fc73ebed97e56b965377729e77985088b2bb6`
+
+Their exact file trees were published to the existing PR #372 branch as connector-
+authored equivalents because the executor did not retain GitHub CLI credentials:
+
+- `1af42d0e...` tree -> `6e6ebd11f4063eba917018dd692a3a37cfa801ef`
+- `b1dbf930...` tree -> `0060743e0a58d2016e3e9baa8224016dad2547fd`
+- `704fc73e...` tree -> `6a1e7e1c1553c0c5fba9f85c9eeb6eacec6d28d2`
+
+Tree SHA equality was checked before each remote commit was created, so code, tests and
+documentation are byte-equivalent even though commit metadata and therefore commit
+IDs differ. The release branch update used an expected-head lease from
+`bef72afde05ff9979ca7d0c6a12f065793d8dd48`; no force update was used.
+
+Recovery run `48888794315` used the exact then-current migration tree, whose contents
+are unchanged by the evidence-path commits above. It verified 72 source tables -> 72
+restored -> 78 after RoleFit -> 72 after rollback; all six RoleFit tables had RLS,
+the six runtime policies and least-privilege ACLs matched the contract, and the purge
+function ran through the restricted runtime role. This closes the earlier isolated-
+restore gap but does not waive the fresh-backup or independent-review release gates.
 
 ## Disposable PostgreSQL retention verification — 11 December 2026
 
