@@ -126,7 +126,12 @@ def candidate_search(monkeypatch):
         branch="Computer Applications", year=2028, cgpa=8.1,
         skills=["Python"], roles=["Data Analyst"],
     )
-    own_application = Application(student_id=own_candidate.id, job_id=own_job.id)
+    own_application = Application(
+        student_id=own_candidate.id,
+        job_id=own_job.id,
+        ai_match_score=86,
+        ai_match_reasoning="Strong Python evidence; contact asha.personal@example.test or +91 98765 43210.",
+    )
     second_application = Application(student_id=second_own_candidate.id, job_id=own_job.id)
     opted_out_application = Application(student_id=opted_out_candidate.id, job_id=own_job.id)
     other_application = Application(student_id=other_recruiter_candidate.id, job_id=other_job.id)
@@ -404,6 +409,9 @@ def test_candidate_comparison_returns_side_by_side_recruiter_owned_evidence(cand
     assert first["resume"]["evidence_review"]["document_score"] == 84
     assert first["resume"]["evidence_review"]["role_evidence_score"] == 79
     assert first["recruiter_activity"]["application_count"] == 1
+    reasoning = first["recruiter_activity"]["applications"][0]["ai_match_reasoning"]
+    assert "asha.personal@example.test" not in reasoning
+    assert "+91 98765 43210" not in reasoning
     assert first["recruiter_activity"]["applications"][0]["job_title"] == "Backend Engineer"
     assert first["recruiter_activity"]["interview_round_count"] == 1
     assert first["recruiter_activity"]["human_evaluation_count"] == 1
