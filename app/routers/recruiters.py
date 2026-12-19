@@ -398,10 +398,10 @@ def candidate_intelligence(
     return {
         "candidate": {
             "id": student.id,
-            "full_name": _safe_dossier_text(student.full_name, 200),
-            "college": _safe_dossier_text(student.college, 250),
-            "degree": _safe_dossier_text(student.degree, 120),
-            "branch": _safe_dossier_text(student.branch, 120),
+            "full_name": _comparison_text(student.full_name, 200),
+            "college": _comparison_text(student.college, 250),
+            "degree": _comparison_text(student.degree, 120),
+            "branch": _comparison_text(student.branch, 120),
             "graduation_year": student.graduation_year,
             "cgpa": student.cgpa,
             "current_semester": student.current_semester,
@@ -576,9 +576,9 @@ def compare_candidates(
             "recruiter_activity": {
                 "application_count": len(applications),
                 "applications": [{
-                    "job_title": _safe_dossier_text(application.job.title if application.job else None, 200),
+                    "job_title": _comparison_text(application.job.title if application.job else None, 200),
                     "status": application.status.value if hasattr(application.status, "value") else str(application.status),
-                    "pipeline_stage": _safe_dossier_text(application.pipeline_stage_key, 120),
+                    "pipeline_stage": _comparison_text(application.pipeline_stage_key, 120),
                     "ai_match_score": application.ai_match_score,
                     "ai_match_reasoning": _comparison_text(application.ai_match_reasoning, 800),
                 } for application in applications],
