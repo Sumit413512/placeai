@@ -7,6 +7,7 @@ import io
 import os
 import json
 import math
+import re
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -52,6 +53,46 @@ PROMPT_GUARDRAIL = (
 
 
 MAX_AI_REASONING_CHARS = 2000
+
+
+_RANKING_EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+_RANKING_PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)")
+
+
+def _ranking_text(value: object, limit: int = 160) -> str | None:
+    """Bound candidate-provided text and remove obvious direct contact details."""
+    if not isinstance(value, str):
+        return None
+    text = _RANKING_EMAIL_RE.sub("[redacted contact]", value)
+    text = _RANKING_PHONE_RE.sub("[redacted contact]", text)
+    text = " ".join(text.split())
+    return text[:limit] or None
+
+
+def _ranking_list(value: object, *, limit: int = 20, item_limit: int = 120) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    result = []
+    for item in value[:limit]:
+        text = _ranking_text(item, item_limit)
+        if text:
+            result.append(text)
+    return result
+
+
+def _ranking_experience(value: object) -> list[dict[str, str]]:
+    """Keep experience context structured; never send free-form summaries or contact data."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:5]:
+        if not isinstance(row, dict):
+            continue
+        role = _ranking_text(row.get("role"), 120)
+        duration = _ranking_text(row.get("duration"), 60)
+        if role or duration:
+            result.append({key: value for key, value in (("role", role), ("duration", duration)) if value})
+    return result
 
 
 def _normalize_ai_score(value: object) -> float:
@@ -258,43 +299,65 @@ def rank_candidates(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
 
-    applications = list(job.applications)
+    applications = (
+        db.query(Application)
+        .filter(Application.job_id == job.id)
+        .order_by(Application.applied_at.desc())
+        .limit(100)
+        .all()
+    )
     if not applications:
         raise HTTPException(status_code=404, detail="No applicants for this job yet")
 
+    # Give the provider short-lived aliases rather than application/student identifiers.
+    # Candidate context intentionally excludes names, emails, phone numbers, college names,
+    # cover notes, links and free-form resume summaries to reduce privacy and bias exposure.
+    application_by_ref = {}
     candidate_info = []
-    for application in applications:
+    for index, application in enumerate(applications, start=1):
         student = application.student
+        if student is None:
+            continue
+        candidate_ref = f"candidate_{index}"
+        application_by_ref[candidate_ref] = application
+        parsed_resume = student.resume.ai_parsed_data if student.resume else {}
+        parsed_resume = parsed_resume if isinstance(parsed_resume, dict) else {}
         candidate_info.append(
             {
-                "application_id": application.id,
-                "student_id": student.id,
-                "name": student.full_name or "Unknown",
-                "email": student.user.email if student.user else "",
-                "college": student.college or "N/A",
-                "degree": student.degree or "N/A",
-                "cgpa": student.cgpa or "N/A",
-                "graduation_year": student.graduation_year or "N/A",
-                "skills": student.skills,
-                "desired_roles": student.desired_roles,
-                "resume_summary": (
-                    (student.resume.ai_parsed_data or {}).get("summary", "No AI summary available")
-                    if student.resume
-                    else "No resume"
-                ),
-                "cover_note": application.cover_note or "None provided",
+                "candidate_ref": candidate_ref,
+                "degree": _ranking_text(student.degree, 120),
+                "branch": _ranking_text(student.branch, 120),
+                "cgpa": student.cgpa,
+                "graduation_year": student.graduation_year,
+                "self_reported_skills": _ranking_list(student.skills),
+                "desired_roles": _ranking_list(student.desired_roles, limit=12),
+                "resume_extracted_skills": _ranking_list(parsed_resume.get("skills")),
+                "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12),
+                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
             }
         )
+
+    if not candidate_info:
+        raise HTTPException(status_code=404, detail="No applicant profiles are available for ranking")
 
     prompt = f"""
 {PROMPT_GUARDRAIL}
 
-You are an expert technical recruiter AI. Rank the following candidates for the job below.
+You are an expert technical recruiter AI providing decision support, not a hiring decision.
+Rank candidates for the role using only job-related evidence supplied below.
+Do not infer or use names, contact details, college prestige, protected traits, or demographic proxies.
+Use degree, branch, CGPA or graduation year only when the job description explicitly makes them relevant.
+Treat self-reported and resume-extracted details as unverified claims, not verified competencies.
+Do not penalize missing information as proof that a candidate lacks the skill; identify it as missing evidence.
+Give higher relevance to required skills and demonstrated role-related experience than to generic claims.
+Never invent experience, certifications, projects, scores, eligibility or facts.
+Candidate references are temporary aliases. Return every supplied candidate exactly once.
+
 Return ONLY a valid JSON array (no other text) where each element is:
 {{
-  "application_id": "...",
+  "candidate_ref": "candidate_1",
   "score": <number 0-100>,
-  "reasoning": "2-3 sentence explanation of fit"
+  "reasoning": "2-3 sentences explaining job-related evidence and evidence gaps"
 }}
 Sort by score descending.
 
@@ -317,27 +380,34 @@ Candidates:
     if not isinstance(rankings_raw, list):
         raise HTTPException(status_code=502, detail="AI ranking returned an invalid payload.")
 
-    app_map = {application.id: application for application in applications}
     normalized: list[tuple[str, float, str]] = []
     seen: set[str] = set()
     for row in rankings_raw:
         if not isinstance(row, dict):
             raise HTTPException(status_code=502, detail="AI ranking returned an invalid candidate row.")
-        app_id = str(row.get("application_id") or "")
-        if app_id not in app_map or app_id in seen:
-            continue
-        seen.add(app_id)
+        candidate_ref = str(row.get("candidate_ref") or "")
+        if candidate_ref not in application_by_ref:
+            raise HTTPException(status_code=502, detail="AI ranking referenced an unknown candidate.")
+        if candidate_ref in seen:
+            raise HTTPException(status_code=502, detail="AI ranking returned a duplicate candidate.")
+        seen.add(candidate_ref)
         normalized.append(
             (
-                app_id,
+                candidate_ref,
                 _normalize_ai_score(row.get("score")),
                 _bounded_reasoning(row.get("reasoning")),
             )
         )
 
+    missing_candidates = set(application_by_ref) - seen
+    if missing_candidates:
+        raise HTTPException(status_code=502, detail="AI ranking did not return every applicant.")
+
+    normalized.sort(key=lambda item: item[1], reverse=True)
+
     ranked_candidates = []
-    for app_id, score, reasoning in normalized:
-        application = app_map[app_id]
+    for candidate_ref, score, reasoning in normalized:
+        application = application_by_ref[candidate_ref]
         application.ai_match_score = score
         application.ai_match_reasoning = reasoning
         student = application.student
@@ -345,7 +415,6 @@ Candidates:
             AIRankedCandidate(
                 student_id=student.id,
                 full_name=student.full_name,
-                email=student.user.email if student.user else "",
                 college=student.college,
                 cgpa=student.cgpa,
                 skills=student.skills,
