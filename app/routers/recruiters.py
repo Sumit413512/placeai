@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from typing import List, Optional
 
@@ -13,7 +14,7 @@ from app.database import get_db
 from app.dependencies import require_recruiter
 from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
 from app.placement_access import job_is_available
-from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterCandidatePreviewOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
+from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterCandidateCompareRequest, RecruiterCandidatePreviewOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
 from app.services import company_trust_assessment, student_out
 from app.storage import file_download_response
 
@@ -424,6 +425,182 @@ def candidate_intelligence(
         "decision_note": (
             "AI match scores and resume document-review scores are supporting evidence only. "
             "They are not verified competency scores or automated hiring recommendations."
+        ),
+    }
+
+
+def _comparison_text(value, limit: int = 180):
+    if not isinstance(value, str):
+        return None
+    value = re.sub(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", "[redacted contact]", value)
+    value = re.sub(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)", "[redacted contact]", value)
+    value = " ".join(value.split())
+    return value[:limit] or None
+
+
+def _comparison_list(values, *, limit: int = 20):
+    if not isinstance(values, list):
+        return []
+    rows = []
+    for value in values[:limit]:
+        cleaned = _comparison_text(value, 160)
+        if cleaned:
+            rows.append(cleaned)
+    return rows
+
+
+@router.post("/students/compare")
+def compare_candidates(
+    data: RecruiterCandidateCompareRequest,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Compare 2–4 opted-in candidates using only evidence visible to this recruiter."""
+    profile = _profile(current_user, db)
+    if not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+
+    requested_ids = data.student_ids
+    rows = db.query(StudentProfile).filter(StudentProfile.id.in_(requested_ids)).all()
+    candidate_by_id = {row.id: row for row in rows}
+    if len(candidate_by_id) != len(requested_ids):
+        raise HTTPException(status_code=404, detail="One or more candidates are not available")
+    if any(not _can_access_student(profile, candidate_by_id[student_id], db) for student_id in requested_ids):
+        raise HTTPException(status_code=404, detail="One or more candidates are not available")
+
+    comparisons = []
+    for student_id in requested_ids:
+        student = candidate_by_id[student_id]
+        applications = (
+            db.query(Application)
+            .join(Job, Application.job_id == Job.id)
+            .filter(
+                Application.student_id == student.id,
+                Job.recruiter_id == profile.id,
+            )
+            .order_by(Application.applied_at.desc(), Application.id.asc())
+            .limit(50)
+            .all()
+        )
+        application_ids = [application.id for application in applications]
+        interview_rows = []
+        evaluations = []
+        if application_ids:
+            interview_rows = (
+                db.query(InterviewSchedule)
+                .filter(InterviewSchedule.application_id.in_(application_ids))
+                .order_by(InterviewSchedule.scheduled_at.desc())
+                .limit(100)
+                .all()
+            )
+            interview_ids = [row.id for row in interview_rows]
+            if interview_ids:
+                evaluations = (
+                    db.query(InterviewEvaluation)
+                    .filter(InterviewEvaluation.interview_id.in_(interview_ids))
+                    .all()
+                )
+
+        dimensions = ("technical_knowledge", "communication", "problem_solving", "role_fit")
+        averages = {}
+        for dimension in dimensions:
+            values = [
+                getattr(evaluation, dimension)
+                for evaluation in evaluations
+                if getattr(evaluation, dimension) is not None
+            ]
+            averages[dimension] = round(sum(values) / len(values), 1) if values else None
+
+        resume = student.resume
+        parsed = resume.ai_parsed_data if resume else {}
+        parsed = parsed if isinstance(parsed, dict) else {}
+        resume_review = {
+            "available": False,
+            "current": False,
+            "document_score": None,
+            "role_evidence_score": None,
+            "target_role": None,
+            "note": "Resume scores describe document coverage, not verified competency or job suitability.",
+        }
+        if resume:
+            try:
+                from app import resume_evidence as resume_evidence_service
+
+                review = resume_evidence_service.saved_review(student)
+                if review:
+                    current = review.get("target_hash") == resume_evidence_service.target_hash(student)
+                    resume_review.update({
+                        "available": True,
+                        "current": current,
+                        "document_score": review.get("resume_score"),
+                        "role_evidence_score": review.get("role_score") if current else None,
+                        "target_role": _comparison_text(review.get("target_role"), 160) if current else None,
+                    })
+                    if not current:
+                        resume_review["note"] = "The saved role-evidence review is stale; rerun the review before using it."
+            except (TypeError, ValueError, KeyError):
+                pass
+
+        experience = []
+        if isinstance(parsed.get("experience"), list):
+            for item in parsed["experience"][:8]:
+                if not isinstance(item, dict):
+                    continue
+                role = _comparison_text(item.get("role"), 120)
+                duration = _comparison_text(item.get("duration"), 60)
+                if role or duration:
+                    experience.append({"role": role, "duration": duration})
+
+        comparisons.append({
+            "candidate": {
+                "id": student.id,
+                "full_name": _safe_dossier_text(student.full_name, 200),
+                "college": _safe_dossier_text(student.college, 250),
+                "degree": _safe_dossier_text(student.degree, 120),
+                "branch": _safe_dossier_text(student.branch, 120),
+                "graduation_year": student.graduation_year,
+                "cgpa": student.cgpa,
+                "skills": _comparison_list(student.skills, limit=30),
+                "desired_roles": _comparison_list(student.desired_roles, limit=20),
+                "certifications": _comparison_list(student.certifications, limit=30),
+                "verified_profile": bool(student.is_verified),
+            },
+            "resume": {
+                "available": bool(resume),
+                "parsed": bool(resume and resume.is_parsed and parsed),
+                "skills": _comparison_list(parsed.get("skills"), limit=30),
+                "certifications": _comparison_list(parsed.get("certifications"), limit=20),
+                "experience_roles": experience,
+                "evidence_review": resume_review,
+            },
+            "recruiter_activity": {
+                "application_count": len(applications),
+                "applications": [{
+                    "job_title": _safe_dossier_text(application.job.title if application.job else None, 200),
+                    "status": application.status.value if hasattr(application.status, "value") else str(application.status),
+                    "pipeline_stage": _safe_dossier_text(application.pipeline_stage_key, 120),
+                    "ai_match_score": application.ai_match_score,
+                    "ai_match_reasoning": _safe_dossier_text(application.ai_match_reasoning, 800),
+                } for application in applications],
+                "interview_round_count": len(interview_rows),
+                "human_evaluation_count": len(evaluations),
+                "average_human_evaluation": averages,
+            },
+        })
+
+    return {
+        "candidates": comparisons,
+        "comparison_note": (
+            "This is a side-by-side evidence view, not an overall score or automatic winner. "
+            "Self-reported and resume-extracted skills are unverified claims. Missing evidence "
+            "means not recorded here, not that a candidate lacks the skill. Interview averages "
+            "include only human evaluations recorded for this recruiter's own applications. "
+            "Resume scores measure document coverage, not competency."
+        ),
+        "privacy_note": (
+            "Only opted-in candidates available under your recruiter access policy are included. "
+            "Application, interview and evaluation data is limited to your own jobs. "
+            "Personal contact details and private student practice sessions are excluded."
         ),
     }
 
