@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -9,7 +13,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.dependencies import require_recruiter
-from app.models import Application, Job, RecruiterProfile, StudentProfile, User, UserRole
+from app.models import (
+    Application, InterviewEvaluation, InterviewSchedule, Job, MockInterview, Offer,
+    RecruiterProfile, Resume, StudentProfile, User, UserRole,
+)
 from app.routers import recruiters
 
 
@@ -119,11 +126,110 @@ def candidate_search(monkeypatch):
         branch="Computer Applications", year=2028, cgpa=8.1,
         skills=["Python"], roles=["Data Analyst"],
     )
+    own_application = Application(student_id=own_candidate.id, job_id=own_job.id)
+    second_application = Application(student_id=second_own_candidate.id, job_id=own_job.id)
+    opted_out_application = Application(student_id=opted_out_candidate.id, job_id=own_job.id)
+    other_application = Application(student_id=other_recruiter_candidate.id, job_id=other_job.id)
+    foreign_application = Application(student_id=own_candidate.id, job_id=other_job.id)
     db.add_all([
-        Application(student_id=own_candidate.id, job_id=own_job.id),
-        Application(student_id=second_own_candidate.id, job_id=own_job.id),
-        Application(student_id=opted_out_candidate.id, job_id=own_job.id),
-        Application(student_id=other_recruiter_candidate.id, job_id=other_job.id),
+        own_application, second_application, opted_out_application,
+        other_application, foreign_application,
+    ])
+    db.flush()
+
+    own_candidate.phone = "private-contact-number"
+    own_candidate.target_role = "Backend Developer"
+    from app import resume_evidence
+    own_candidate.resume = Resume(
+        original_filename="asha-resume.pdf",
+        filepath="test-only-resume.pdf",
+        is_parsed=True,
+        ai_parsed_data_json=json.dumps({
+            "summary": "Backend engineering student with Python and SQL project experience.",
+            "skills": ["Python", "SQL"],
+            "experience": [{
+                "company": "Acme Labs", "role": "Engineering Intern",
+                "duration": "3 months", "description": "Built an API test harness."
+            }],
+            "education": [{
+                "institution": "Northstar Institute", "degree": "B.Tech",
+                "field": "Computer Science", "year": "2026", "cgpa_or_percentage": "8.7"
+            }],
+            "certifications": ["AWS Cloud Practitioner"],
+            "languages": ["English"],
+            "email": "should-not-be-exposed@example.test",
+        }),
+        evidence_review_json=json.dumps({
+            "version": resume_evidence.VERSION,
+            "target_hash": resume_evidence.target_hash(own_candidate),
+            "resume_score": 84,
+            "role_score": 79,
+            "target_role": "Backend Developer",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+        }),
+    )
+    own_interview = InterviewSchedule(
+        application_id=own_application.id,
+        round_name="Technical Round",
+        scheduled_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        mode="online",
+        status="completed",
+        attendance_status="present",
+        result="proceed",
+    )
+    foreign_interview = InterviewSchedule(
+        application_id=foreign_application.id,
+        round_name="Other Employer Round",
+        scheduled_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        mode="online",
+        status="completed",
+        attendance_status="present",
+        result="proceed",
+    )
+    db.add_all([own_interview, foreign_interview])
+    db.flush()
+    db.add_all([
+        InterviewEvaluation(
+            interview_id=own_interview.id,
+            technical_knowledge=8,
+            communication=9,
+            problem_solving=8,
+            role_fit=9,
+            recommendation="Proceed",
+            notes="Human-reviewed evaluation for this recruiter.",
+        ),
+        InterviewEvaluation(
+            interview_id=foreign_interview.id,
+            technical_knowledge=10,
+            communication=10,
+            problem_solving=10,
+            role_fit=10,
+            recommendation="Proceed",
+            notes="This belongs to another employer and must not appear.",
+        ),
+        Offer(
+            application_id=own_application.id,
+            company_name="Northstar Hiring",
+            role="Backend Engineer",
+            ctc_lpa=8.5,
+            status="issued",
+        ),
+        Offer(
+            application_id=foreign_application.id,
+            company_name="Other Hiring",
+            role="Other Employer Role",
+            ctc_lpa=99.0,
+            status="issued",
+        ),
+        MockInterview(
+            student_id=own_candidate.id,
+            job_id=own_job.id,
+            questions_json='["private practice question"]',
+            answers_json='["private practice answer"]',
+            evaluation_json='{"private":"student practice"}',
+            overall_score=99,
+            overall_feedback="Private practice feedback",
+        ),
     ])
     db.commit()
 
@@ -141,6 +247,8 @@ def candidate_search(monkeypatch):
         yield {
             "client": client,
             "set_talent_pool": lambda enabled: setattr(recruiters.settings, "allow_talent_pool_search", enabled),
+            "own_candidate_id": own_candidate.id,
+            "opted_out_candidate_id": opted_out_candidate.id,
         }
 
     app.dependency_overrides.clear()
@@ -208,3 +316,60 @@ def test_candidate_search_rejects_invalid_filter_ranges(candidate_search):
 
     assert cgpa.status_code == 422
     assert years.status_code == 422
+
+
+
+def test_candidate_dossier_returns_only_recruiter_owned_records_and_shared_resume_evidence(candidate_search):
+    response = candidate_search["client"].get(
+        "/recruiters/students/" + candidate_search["own_candidate_id"] + "/intelligence"
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    candidate = payload["candidate"]
+    assert candidate["full_name"] == "Asha Rao"
+    assert candidate["skills"] == ["Python", "SQL"]
+    assert "phone" not in candidate
+    assert "email" not in candidate
+
+    resume = payload["resume"]
+    assert resume["parsed"] is True
+    assert resume["summary"].startswith("Backend engineering student")
+    assert resume["experience"][0]["company"] == "Acme Labs"
+    assert resume["education"][0]["degree"] == "B.Tech"
+    assert resume["certifications"] == ["AWS Cloud Practitioner"]
+    assert resume["evidence_review"]["current"] is True
+    assert resume["evidence_review"]["resume_score"] == 84
+    assert resume["evidence_review"]["role_score"] == 79
+    assert "email" not in resume
+
+    assert len(payload["applications"]) == 1
+    assert payload["applications"][0]["job_title"] == "Backend Engineer"
+    assert len(payload["interviews"]) == 1
+    assert payload["interviews"][0]["round_name"] == "Technical Round"
+    assert payload["interviews"][0]["evaluation"]["human_reviewed"] is True
+    assert payload["interviews"][0]["evaluation"]["recommendation"] == "Proceed"
+    assert len(payload["offers"]) == 1
+    assert payload["offers"][0]["ctc_lpa"] == 8.5
+    assert "mock_interviews" not in payload
+    assert "private practice" not in json.dumps(payload).lower()
+    assert "another employer" in payload["privacy_note"].lower()
+
+
+def test_candidate_dossier_denies_candidates_who_opted_out(candidate_search):
+    response = candidate_search["client"].get(
+        "/recruiters/students/" + candidate_search["opted_out_candidate_id"] + "/intelligence"
+    )
+    assert response.status_code == 404
+
+
+def test_candidate_intelligence_ui_is_mirrored_and_uses_authorized_dossier():
+    root = Path(__file__).resolve().parents[1]
+    app_js = (root / "app/static/app.js").read_text(encoding="utf-8")
+    public_js = (root / "public/static/app-core.js").read_text(encoding="utf-8")
+
+    assert app_js == public_js
+    assert "/intelligence" in app_js
+    assert "Employer interviews and evaluations" in app_js
+    assert "private student mock-interview practice sessions" not in app_js.lower()
+    assert "candidate dossier" in app_js.lower()
