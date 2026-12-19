@@ -130,7 +130,9 @@ def ranking_context(monkeypatch):
         provider["prompt"] = prompt
         if provider["response"] is not None:
             return provider["response"]
-        refs = re.findall(r'"candidate_ref":\s*"(candidate_\d+)"', prompt)
+        candidate_payload = prompt.split("Candidates:\\n", 1)[1]
+        candidate_rows = json.loads(candidate_payload)
+        refs = [row["candidate_ref"] for row in candidate_rows]
         return json.dumps([
             {"candidate_ref": refs[0], "score": 61, "reasoning": "Some evidence; important gaps remain."},
             {"candidate_ref": refs[1], "score": 91, "reasoning": "Strong role-related skills and experience evidence."},
@@ -161,6 +163,9 @@ def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_c
     assert response.status_code == 200, response.text
     payload = response.json()
     assert [row["ai_match_score"] for row in payload["ranked_candidates"]] == [91, 61]
+    assert payload["total_applicants"] == 2
+    assert payload["ranked_applicants"] == 2
+    assert payload["truncated"] is False
     assert "email" not in payload["ranked_candidates"][0]
     assert payload["ranked_candidates"][0]["ai_match_reasoning"].startswith("Strong role-related")
 
