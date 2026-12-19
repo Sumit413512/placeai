@@ -353,7 +353,7 @@ def test_candidate_dossier_returns_only_recruiter_owned_records_and_shared_resum
     assert payload["offers"][0]["ctc_lpa"] == 8.5
     assert "mock_interviews" not in payload
     assert "private practice" not in json.dumps(payload).lower()
-    assert "another employer" in payload["privacy_note"].lower()
+    assert "your own jobs" in payload["privacy_note"].lower()
 
 
 def test_candidate_dossier_denies_candidates_who_opted_out(candidate_search):
