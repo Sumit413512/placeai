@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_recruiter
-from app.models import Application, Job, RecruiterProfile, StudentProfile, User
+from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
 from app.placement_access import job_is_available
 from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
 from app.services import company_trust_assessment, student_out
@@ -186,6 +186,235 @@ def get_student(student_id: str, current_user: User = Depends(require_recruiter)
     if not student or not _can_access_student(profile, student, db):
         raise HTTPException(status_code=404, detail="Candidate not found or not available in your pipeline")
     return student_out(student)
+
+
+def _safe_dossier_text(value, limit: int = 800):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value[:limit] if value else None
+
+
+def _safe_dossier_list(values, *, limit: int = 12, item_limit: int = 240):
+    if not isinstance(values, list):
+        return []
+    result = []
+    for value in values[:limit]:
+        if isinstance(value, str):
+            text = _safe_dossier_text(value, item_limit)
+            if text:
+                result.append(text)
+    return result
+
+
+def _safe_resume_records(values, allowed_fields: tuple[str, ...], *, limit: int = 8):
+    if not isinstance(values, list):
+        return []
+    result = []
+    for row in values[:limit]:
+        if not isinstance(row, dict):
+            continue
+        cleaned = {}
+        for key in allowed_fields:
+            value = _safe_dossier_text(row.get(key), 500)
+            if value:
+                cleaned[key] = value
+        if cleaned:
+            result.append(cleaned)
+    return result
+
+
+@router.get("/students/{student_id}/intelligence")
+def candidate_intelligence(
+    student_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Return a recruiter-scoped candidate dossier, excluding private student practice activity."""
+    profile = _profile(current_user, db)
+    if not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+
+    student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
+    if not student or not _can_access_student(profile, student, db):
+        raise HTTPException(status_code=404, detail="Candidate not found or not available in your pipeline")
+
+    applications = (
+        db.query(Application)
+        .join(Job, Application.job_id == Job.id)
+        .filter(
+            Application.student_id == student.id,
+            Job.recruiter_id == profile.id,
+        )
+        .order_by(Application.applied_at.desc())
+        .limit(100)
+        .all()
+    )
+    application_ids = [application.id for application in applications]
+
+    interviews = []
+    offers = []
+    if application_ids:
+        interview_rows = (
+            db.query(InterviewSchedule)
+            .filter(InterviewSchedule.application_id.in_(application_ids))
+            .order_by(InterviewSchedule.scheduled_at.desc())
+            .limit(100)
+            .all()
+        )
+        interview_ids = [row.id for row in interview_rows]
+        evaluations = (
+            db.query(InterviewEvaluation)
+            .filter(InterviewEvaluation.interview_id.in_(interview_ids))
+            .all()
+            if interview_ids else []
+        )
+        evaluation_by_interview = {row.interview_id: row for row in evaluations}
+        application_by_id = {row.id: row for row in applications}
+        for interview in interview_rows:
+            application = application_by_id.get(interview.application_id)
+            evaluation = evaluation_by_interview.get(interview.id)
+            interviews.append({
+                "id": interview.id,
+                "application_id": interview.application_id,
+                "job_title": application.job.title if application and application.job else None,
+                "round_name": interview.round_name,
+                "scheduled_at": interview.scheduled_at.isoformat() if interview.scheduled_at else None,
+                "mode": interview.mode,
+                "status": interview.status,
+                "attendance_status": interview.attendance_status,
+                "result": interview.result,
+                "evaluation": ({
+                    "technical_knowledge": evaluation.technical_knowledge,
+                    "communication": evaluation.communication,
+                    "problem_solving": evaluation.problem_solving,
+                    "role_fit": evaluation.role_fit,
+                    "recommendation": _safe_dossier_text(evaluation.recommendation, 120),
+                    "notes": _safe_dossier_text(evaluation.notes, 1200),
+                    "human_reviewed": True,
+                } if evaluation else None),
+            })
+
+        offer_rows = (
+            db.query(Offer)
+            .filter(Offer.application_id.in_(application_ids))
+            .order_by(Offer.created_at.desc())
+            .limit(100)
+            .all()
+        )
+        offers = [{
+            "id": offer.id,
+            "application_id": offer.application_id,
+            "company_name": _safe_dossier_text(offer.company_name, 250),
+            "role": _safe_dossier_text(offer.role, 220),
+            "ctc_lpa": offer.ctc_lpa,
+            "fixed_pay_lpa": offer.fixed_pay_lpa,
+            "variable_pay_lpa": offer.variable_pay_lpa,
+            "location": _safe_dossier_text(offer.location, 220),
+            "joining_date": offer.joining_date.isoformat() if offer.joining_date else None,
+            "status": offer.status,
+            "ppo_status": _safe_dossier_text(offer.ppo_status, 80),
+            "has_offer_letter": bool(offer.offer_letter_path),
+            "created_at": offer.created_at.isoformat() if offer.created_at else None,
+        } for offer in offer_rows]
+
+    resume = student.resume
+    parsed = resume.ai_parsed_data if resume else None
+    parsed = parsed if isinstance(parsed, dict) else {}
+    resume_available = resume is not None
+    resume_evidence = {
+        "available": False,
+        "current": False,
+        "resume_score": None,
+        "role_score": None,
+        "target_role": None,
+        "generated_at": None,
+        "note": "Resume review scores describe document coverage, not verified skills or job suitability.",
+    }
+    if resume_available:
+        try:
+            from app import resume_evidence as resume_evidence_service
+
+            review = resume_evidence_service.saved_review(student)
+            if review:
+                current = review.get("target_hash") == resume_evidence_service.target_hash(student)
+                resume_evidence.update({
+                    "available": True,
+                    "current": current,
+                    "resume_score": review.get("resume_score"),
+                    "role_score": review.get("role_score") if current else None,
+                    "target_role": _safe_dossier_text(review.get("target_role"), 160) if current else None,
+                    "generated_at": _safe_dossier_text(review.get("generated_at"), 80),
+                })
+                if not current:
+                    resume_evidence["note"] = "The saved role review is out of date. Resume scores describe document coverage, not verified skills or job suitability."
+        except (TypeError, ValueError, KeyError):
+            # Resume evidence is optional and must never make the candidate dossier unavailable.
+            pass
+
+    resume_payload = {
+        "available": resume_available,
+        "uploaded_at": resume.uploaded_at.isoformat() if resume and resume.uploaded_at else None,
+        "parsed": bool(resume and resume.is_parsed and parsed),
+        "summary": _safe_dossier_text(parsed.get("summary"), 1200),
+        "skills": _safe_dossier_list(parsed.get("skills")),
+        "experience": _safe_resume_records(
+            parsed.get("experience"), ("company", "role", "duration", "description")
+        ),
+        "education": _safe_resume_records(
+            parsed.get("education"), ("institution", "degree", "field", "year", "cgpa_or_percentage")
+        ),
+        "certifications": _safe_dossier_list(parsed.get("certifications")),
+        "languages": _safe_dossier_list(parsed.get("languages")),
+        "evidence_review": resume_evidence,
+    }
+
+    application_payload = [{
+        "id": application.id,
+        "job_id": application.job_id,
+        "job_title": application.job.title if application.job else None,
+        "company_name": application.job.recruiter.company_name if application.job and application.job.recruiter else None,
+        "job_type": application.job.job_type if application.job else None,
+        "status": application.status.value if hasattr(application.status, "value") else str(application.status),
+        "pipeline_stage": application.pipeline_stage_key,
+        "ai_match_score": application.ai_match_score,
+        "ai_match_reasoning": _safe_dossier_text(application.ai_match_reasoning, 1200),
+        "applied_at": application.applied_at.isoformat() if application.applied_at else None,
+        "updated_at": application.updated_at.isoformat() if application.updated_at else None,
+    } for application in applications]
+
+    return {
+        "candidate": {
+            "id": student.id,
+            "full_name": _safe_dossier_text(student.full_name, 200),
+            "college": _safe_dossier_text(student.college, 250),
+            "degree": _safe_dossier_text(student.degree, 120),
+            "branch": _safe_dossier_text(student.branch, 120),
+            "graduation_year": student.graduation_year,
+            "cgpa": student.cgpa,
+            "current_semester": student.current_semester,
+            "skills": _safe_dossier_list(student.skills, limit=30),
+            "desired_roles": _safe_dossier_list(student.desired_roles, limit=20),
+            "target_role": _safe_dossier_text(student.target_role, 160),
+            "certifications": _safe_dossier_list(student.certifications, limit=30),
+            "ai_summary": _safe_dossier_text(student.ai_summary, 1200),
+            "is_verified": bool(student.is_verified),
+            "profile_updated_at": student.updated_at.isoformat() if student.updated_at else None,
+        },
+        "resume": resume_payload,
+        "applications": application_payload,
+        "interviews": interviews,
+        "offers": offers,
+        "privacy_note": (
+            "This dossier includes only applications, employer interview evaluations and offers "
+            "connected to your own jobs. Private student mock-interview practice sessions and "
+            "personal contact details are not included."
+        ),
+        "decision_note": (
+            "AI match scores and resume document-review scores are supporting evidence only. "
+            "They are not verified competency scores or automated hiring recommendations."
+        ),
+    }
 
 
 @router.get("/students/{student_id}/resume")
