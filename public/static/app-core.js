@@ -1222,8 +1222,78 @@
       $('#app-content').innerHTML = `${pageHead('Job listings','Create public jobs or institution-targeted campus opportunities.','Post a job','open-job-form')}${jobs.length ? `<div class="data-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Visibility</th><th>Approval</th><th>Applications</th><th>Deadline</th><th></th></tr></thead><tbody>${jobs.map(j => `<tr><td><span class="table-primary">${esc(j.title)}</span><span class="table-secondary">${esc(j.company_name || '')} · ${esc(j.location || '')}</span></td><td>${j.visibility === 'campus' ? `Campus<span class="table-secondary">${esc(j.target_organization_name || 'Target institution')}</span>` : 'Public'}</td><td>${statusBadge(j.approval_status)}</td><td>${j.application_count}</td><td>${fmtDate(j.deadline)}</td><td><div class="row-actions"><button class="row-button primary" data-action="view-applicants" data-id="${j.id}">Applicants</button><button class="row-button danger" data-action="delete-job" data-id="${j.id}">Delete</button></div></td></tr>`).join('')}</tbody></table></div></div>` : emptyState('JB','No jobs yet','Post a public role or target a specific institution for campus hiring.',`<button class="button button-primary" data-action="open-job-form">Post first job</button>`)}`;
     } else if (view === 'candidates') {
       setPage('Candidates','Recruiter workspace'); setContextAction();
-      const students = await api('/recruiters/students/search');
-      $('#app-content').innerHTML = `${pageHead('Candidate pipeline','Only candidates available under your deployment privacy policy are shown.')}${students.length ? `<div class="data-panel"><div class="data-toolbar"><input id="candidate-search" class="search-box" placeholder="Filter by name, college or skill"><span class="spacer"></span><span class="table-secondary">${students.length} accessible candidates</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Candidate</th><th>Education</th><th>CGPA</th><th>Skills</th><th></th></tr></thead><tbody id="candidate-body">${students.map(candidateRow).join('')}</tbody></table></div></div>` : emptyState('CD','No candidates in your pipeline','Candidates appear after they apply to one of your jobs. This is an intentional privacy control.')}`; state.lastCandidates=students;
+      const students = await api('/recruiters/students/search?limit=100');
+      state.lastCandidates = students;
+      const renderCandidateResults = rows => {
+        $('#candidate-body').innerHTML = rows.length
+          ? rows.map(candidateRow).join('')
+          : '<tr><td colspan="5"><div class="table-empty-state"><strong>No matching candidates</strong><span>Adjust your filters or clear them to see more eligible candidates.</span></div></td></tr>';
+        $('#candidate-result-count').textContent = rows.length + ' accessible candidate' + (rows.length === 1 ? '' : 's');
+      };
+      $('#app-content').innerHTML = pageHead('Candidate discovery','Search candidates using academic, skill and role criteria. Only candidates available under your recruitment privacy policy are included.') +
+        '<section class="panel">' +
+          '<form id="candidate-filter-form" class="form-stack">' +
+            '<div class="form-two">' +
+              '<label class="field-label">Name or profile search<input id="candidate-search" class="field-input" name="q" maxlength="120" placeholder="Candidate name, college or keyword"></label>' +
+              '<label class="field-label">Skills <span class="optional">Comma separated; matches any skill</span><input class="field-input" name="skills" maxlength="500" placeholder="Python, SQL, React"></label>' +
+            '</div>' +
+            '<div class="form-two">' +
+              '<label class="field-label">Desired role<input class="field-input" name="desired_role" maxlength="120" placeholder="Backend Developer"></label>' +
+              '<label class="field-label">College<input class="field-input" name="college" maxlength="160" placeholder="College or institution"></label>' +
+            '</div>' +
+            '<div class="form-two">' +
+              '<label class="field-label">Degree<input class="field-input" name="degree" maxlength="120" placeholder="B.Tech, B.E., MCA"></label>' +
+              '<label class="field-label">Branch<input class="field-input" name="branch" maxlength="120" placeholder="Computer Science, IT"></label>' +
+            '</div>' +
+            '<div class="form-two">' +
+              '<label class="field-label">Minimum CGPA<input class="field-input" name="min_cgpa" type="number" min="0" max="10" step="0.01" placeholder="0.00"></label>' +
+              '<label class="field-label">Maximum CGPA<input class="field-input" name="max_cgpa" type="number" min="0" max="10" step="0.01" placeholder="10.00"></label>' +
+            '</div>' +
+            '<div class="form-two">' +
+              '<label class="field-label">Graduation year from<input class="field-input" name="graduation_year_from" type="number" min="1970" max="2100" placeholder="2026"></label>' +
+              '<label class="field-label">Graduation year to<input class="field-input" name="graduation_year_to" type="number" min="1970" max="2100" placeholder="2027"></label>' +
+            '</div>' +
+            '<div class="form-footer">' +
+              '<span class="table-secondary">Candidate discovery respects placement opt-in and recruiter access controls.</span>' +
+              '<div class="row-actions">' +
+                '<button class="button button-secondary" type="reset">Clear filters</button>' +
+                '<button class="button button-primary" type="submit">Apply filters</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>' +
+        '</section>' +
+        '<div class="data-panel">' +
+          '<div class="data-toolbar"><strong>Candidate results</strong><span class="spacer"></span><span id="candidate-result-count" class="table-secondary"></span></div>' +
+          '<div class="table-wrap"><table class="data-table"><thead><tr><th>Candidate</th><th>Education</th><th>CGPA</th><th>Skills</th><th></th></tr></thead><tbody id="candidate-body"></tbody></table></div>' +
+        '</div>';
+      renderCandidateResults(students);
+      const filterForm = $('#candidate-filter-form');
+      const loadFilteredCandidates = async () => {
+        const params = new URLSearchParams();
+        for (const [key, rawValue] of new FormData(filterForm).entries()) {
+          const value = String(rawValue).trim();
+          if (value) params.set(key, value);
+        }
+        params.set('limit', '100');
+        const submit = filterForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const rows = await api('/recruiters/students/search?' + params.toString());
+          state.lastCandidates = rows;
+          renderCandidateResults(rows);
+        } catch (error) {
+          toast('Candidate search failed', error.message || 'Please try again.', 'error');
+        } finally {
+          submit.disabled = false;
+        }
+      };
+      filterForm.addEventListener('submit', event => {
+        event.preventDefault();
+        loadFilteredCandidates();
+      });
+      filterForm.addEventListener('reset', () => {
+        window.setTimeout(loadFilteredCandidates, 0);
+      });
     } else if (view === 'analytics') {
       setPage('Analytics','Recruiter insights'); setContextAction();
       const [a,e] = await Promise.all([api('/recruiters/analytics'),api('/enterprise/analytics/recruiter')]);
@@ -1767,7 +1837,6 @@
 
   document.addEventListener('input',e=>{
     if(e.target.id==='job-search') filterStudentJobs();
-    if(e.target.id==='candidate-search'&&state.lastCandidates){const term=e.target.value.toLowerCase();$('#candidate-body').innerHTML=state.lastCandidates.filter(s=>`${s.full_name||''} ${s.college||''} ${(s.skills||[]).join(' ')}`.toLowerCase().includes(term)).map(candidateRow).join('');}
     if(e.target.id==='institution-student-search'&&state.lastStudents){const term=e.target.value.toLowerCase();$('#institution-student-body').innerHTML=state.lastStudents.filter(s=>`${s.full_name||''} ${s.branch||''} ${(s.skills||[]).join(' ')}`.toLowerCase().includes(term)).map(institutionStudentRow).join('');}
   });
 
