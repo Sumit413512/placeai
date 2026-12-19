@@ -1598,7 +1598,102 @@
 
   async function viewApplicants(jobId){ const apps=await api(`/jobs/${jobId}/applicants`); const job=(state.lastJobs||[]).find(x=>x.id===jobId); openModal(`<span class="section-kicker">Candidate pipeline</span><h2>${esc(job?.title||'Job applicants')}</h2><p class="form-intro">${apps.length} applicant${apps.length===1?'':'s'}. AI ranking is an optional review aid; final placement decisions remain human-controlled.</p>${apps.length?`<div class="candidate-pipeline-list">${apps.map(a=>`<article class="candidate-pipeline-card"><div class="candidate-identity"><span class="candidate-avatar">${initials(a.student?.full_name||'Student')}</span><div><strong>${esc(a.student?.full_name||'Student')}</strong><small>${esc((a.student?.skills||[]).slice(0,4).join(' · ')||'Skills not listed')}</small></div></div><div class="candidate-facts"><div><span>CGPA</span><strong>${a.student?.cgpa??'—'}</strong></div><div><span>AI match</span><strong>${a.ai_match_score!=null?Math.round(a.ai_match_score):'—'}</strong>${a.ai_match_reasoning?`<button class="reason-link" type="button" data-action="show-ai-reason" data-reason="${esc(a.ai_match_reasoning)}">View reasoning</button>`:''}</div><div><span>Current status</span>${statusBadge(a.status)}</div></div><div class="candidate-stage-action"><label>Move candidate<select class="filter-select application-status-select" data-job="${jobId}" data-id="${a.id}"><option value="">Select next status…</option><option>shortlisted</option><option>interview</option><option>offered</option><option>hired</option><option>rejected</option></select></label></div></article>`).join('')}</div><div class="form-footer candidate-pipeline-footer"><span>Ranking scores should be reviewed together with resume, eligibility and interview evidence.</span><button class="button button-secondary" data-action="rank-candidates" data-id="${jobId}">Run AI-assisted ranking</button></div>`:emptyState('AP','No applicants yet','Applications will appear here when students submit.')}`); }
 
-  async function viewCandidate(id){ const s=await api(`/recruiters/students/${id}`); openModal(`<span class="section-kicker">Candidate profile</span><h2>${esc(s.full_name||'Candidate')}</h2><p class="form-intro">${esc(s.degree||'')} ${s.branch?`· ${esc(s.branch)}`:''} ${s.cgpa!=null?`· CGPA ${s.cgpa}`:''}</p><div class="ai-box"><div class="ai-box-head"><span>SKILLS</span>${s.is_verified?statusBadge('approved'):statusBadge('pending')}</div>${tags(s.skills)}</div>${s.ai_summary?`<div class="ai-box"><div class="ai-box-head"><span>AI-ASSISTED SUMMARY</span></div><p>${esc(s.ai_summary)}</p></div>`:''}<div class="form-footer"><button class="button button-secondary" data-action="download-candidate-resume" data-id="${id}">Open resume</button></div>`); }
+  async function viewCandidate(id) {
+    const dossier = await api('/recruiters/students/' + encodeURIComponent(id) + '/intelligence');
+    const candidate = dossier.candidate || {};
+    const resume = dossier.resume || {};
+    const applications = dossier.applications || [];
+    const interviews = dossier.interviews || [];
+    const offers = dossier.offers || [];
+    const resumeEvidence = resume.evidence_review || {};
+    const recordList = (rows, fields) => (rows || []).map(row => {
+      const heading = fields.map(key => row[key]).filter(Boolean).join(' · ');
+      const description = row.description ? '<p>' + esc(row.description) + '</p>' : '';
+      return '<article class="operation-card"><strong>' + esc(heading || 'Record') + '</strong>' + description + '</article>';
+    }).join('');
+    const applicationCards = applications.length ? applications.map(item =>
+      '<article class="operation-card"><div class="operation-card-top">' + statusBadge(item.status) +
+      '<small>' + esc(fmtDate(item.applied_at)) + '</small></div><h3>' + esc(item.job_title || 'Role') +
+      '</h3><p>' + esc(item.company_name || 'Company') + ' · ' + esc(item.job_type || '') + '</p>' +
+      (item.pipeline_stage ? '<p>Pipeline stage: ' + esc(item.pipeline_stage.replaceAll('-', ' ')) + '</p>' : '') +
+      (item.ai_match_score != null ? '<p><strong>AI match: ' + esc(String(Math.round(item.ai_match_score))) +
+      '/100</strong></p>' : '<p>AI match not scored yet.</p>') +
+      (item.ai_match_reasoning ? '<p>' + esc(item.ai_match_reasoning) + '</p>' : '') + '</article>'
+    ).join('') : '<p class="table-secondary">No applications to your jobs are recorded for this candidate.</p>';
+    const interviewCards = interviews.length ? interviews.map(item => {
+      const evaluation = item.evaluation || {};
+      const evaluationHtml = item.evaluation
+        ? '<div class="ai-box"><div class="ai-box-head"><span>HUMAN INTERVIEW EVALUATION</span><span class="status-pill">Reviewed</span></div>' +
+          '<p>Technical: ' + esc(String(evaluation.technical_knowledge ?? '—')) +
+          '/10 · Communication: ' + esc(String(evaluation.communication ?? '—')) +
+          '/10 · Problem solving: ' + esc(String(evaluation.problem_solving ?? '—')) +
+          '/10 · Role fit: ' + esc(String(evaluation.role_fit ?? '—')) + '/10</p>' +
+          (evaluation.recommendation ? '<p><strong>Recommendation:</strong> ' + esc(evaluation.recommendation) + '</p>' : '') +
+          (evaluation.notes ? '<p>' + esc(evaluation.notes) + '</p>' : '') + '</div>'
+        : '<p class="table-secondary">No human evaluation saved for this round.</p>';
+      return '<article class="operation-card"><div class="operation-card-top">' +
+        statusBadge(item.status || 'scheduled') + '<small>' + esc(fmtDate(item.scheduled_at)) +
+        '</small></div><h3>' + esc(item.round_name || 'Interview') + '</h3><p>' +
+        esc(item.job_title || 'Role') + ' · ' + esc(item.attendance_status || 'Attendance pending') +
+        (item.result ? ' · ' + esc(item.result) : '') + '</p>' + evaluationHtml + '</article>';
+    }).join('') : '<p class="table-secondary">No employer interview records are available for your applications.</p>';
+    const offerCards = offers.length ? offers.map(item =>
+      '<article class="operation-card"><div class="operation-card-top">' +
+      statusBadge(item.status || 'issued') + '<small>' + esc(fmtDate(item.created_at)) +
+      '</small></div><h3>' + esc(item.role || 'Offer') + '</h3><p>' +
+      esc(item.company_name || 'Company') + ' · ' +
+      (item.ctc_lpa != null ? esc(String(item.ctc_lpa)) + ' LPA' : 'Compensation not recorded') +
+      (item.location ? ' · ' + esc(item.location) : '') + '</p>' +
+      (item.joining_date ? '<p>Joining: ' + esc(fmtDate(item.joining_date)) + '</p>' : '') +
+      (item.ppo_status ? '<p>PPO: ' + esc(item.ppo_status) + '</p>' : '') + '</article>'
+    ).join('') : '<p class="table-secondary">No offer records are available for your applications.</p>';
+    const resumeEvidenceHtml = resumeEvidence.available
+      ? '<div class="metric-grid"><article class="metric-card"><small>Resume document review</small><strong>' +
+        (resumeEvidence.resume_score != null ? esc(String(resumeEvidence.resume_score)) + '/100' : '—') +
+        '</strong><span>Document coverage only</span></article><article class="metric-card"><small>Role evidence review</small><strong>' +
+        (resumeEvidence.current && resumeEvidence.role_score != null ? esc(String(resumeEvidence.role_score)) + '/100' : '—') +
+        '</strong><span>' + esc(resumeEvidence.current ? (resumeEvidence.target_role || 'Current target') : 'Review out of date') +
+        '</span></article></div><p class="table-secondary">' + esc(resumeEvidence.note || '') + '</p>'
+      : '<p class="table-secondary">No saved resume evidence review is available.</p>';
+    const resumeHtml = resume.available
+      ? '<section class="panel"><div class="panel-head"><div><h3>Resume intelligence</h3><p>' +
+        esc(resume.parsed ? 'Structured resume data is available.' : 'Resume uploaded; structured parsing is not available yet.') +
+        '</p></div><button class="button button-secondary" data-action="download-candidate-resume" data-id="' +
+        esc(candidate.id) + '">Open resume PDF</button></div>' +
+        (resume.summary ? '<p>' + esc(resume.summary) + '</p>' : '') +
+        (resume.skills?.length ? '<h4>Resume skills</h4>' + tags(resume.skills) : '') +
+        (resume.experience?.length ? '<h4>Experience and projects</h4><div class="card-grid">' +
+          recordList(resume.experience, ['role', 'company', 'duration']) + '</div>' +
+          resume.experience.map(row => row.description ? '<p>' + esc(row.description) + '</p>' : '').join('') : '') +
+        (resume.education?.length ? '<h4>Resume education</h4><div class="card-grid">' +
+          recordList(resume.education, ['degree', 'field', 'institution', 'year']) + '</div>' : '') +
+        (resume.certifications?.length ? '<h4>Resume certifications</h4>' + tags(resume.certifications) : '') +
+        (resume.languages?.length ? '<h4>Languages</h4>' + tags(resume.languages) : '') +
+        '<h4>Resume evidence review</h4>' + resumeEvidenceHtml + '</section>'
+      : '<section class="panel"><h3>Resume intelligence</h3><p class="table-secondary">No resume has been shared with this recruiter.</p></section>';
+    const profileHtml = '<div class="profile-trust-layout"><section class="panel"><div class="panel-head"><div><h3>Candidate overview</h3><p>' +
+      esc(candidate.degree || 'Education not listed') + ' · ' + esc(candidate.branch || 'Branch not listed') + '</p></div>' +
+      statusBadge(candidate.is_verified ? 'approved' : 'pending') + '</div>' +
+      '<div class="metric-grid"><article class="metric-card"><small>CGPA</small><strong>' +
+      esc(candidate.cgpa != null ? String(candidate.cgpa) : '—') + '</strong></article><article class="metric-card"><small>Graduation year</small><strong>' +
+      esc(candidate.graduation_year != null ? String(candidate.graduation_year) : '—') + '</strong></article><article class="metric-card"><small>Semester</small><strong>' +
+      esc(candidate.current_semester != null ? String(candidate.current_semester) : '—') + '</strong></article></div>' +
+      (candidate.target_role ? '<p><strong>Target role:</strong> ' + esc(candidate.target_role) + '</p>' : '') +
+      (candidate.desired_roles?.length ? '<h4>Desired roles</h4>' + tags(candidate.desired_roles) : '') +
+      '<h4>Profile skills</h4>' + tags(candidate.skills || []) +
+      (candidate.certifications?.length ? '<h4>Profile certifications</h4>' + tags(candidate.certifications) : '') +
+      (candidate.ai_summary ? '<h4>Candidate summary</h4><p>' + esc(candidate.ai_summary) + '</p>' : '') +
+      '<p class="table-secondary">College: ' + esc(candidate.college || 'Not listed') + '</p></section></div>';
+    openModal('<span class="section-kicker">Hiring intelligence · candidate dossier</span><h2>' +
+      esc(candidate.full_name || 'Candidate') + '</h2><p class="form-intro">A consolidated view of shared profile evidence and this recruiter’s own hiring activity.</p>' +
+      profileHtml + resumeHtml +
+      '<section class="panel"><div class="panel-head"><div><h3>Applications to your jobs</h3><p>' +
+      applications.length + ' authorized application record(s)</p></div></div><div class="card-grid">' + applicationCards + '</div></section>' +
+      '<section class="panel"><h3>Employer interviews and evaluations</h3><div class="card-grid">' + interviewCards + '</div></section>' +
+      '<section class="panel"><h3>Offer outcomes</h3><div class="card-grid">' + offerCards + '</div></section>' +
+      '<p class="table-secondary">' + esc(dossier.privacy_note || '') + '</p><p class="trust-disclaimer">' +
+      esc(dossier.decision_note || '') + '</p>');
+  }
 
 
   async function loadLearningVideoPreview(id, button) {
