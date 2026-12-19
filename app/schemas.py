@@ -184,6 +184,21 @@ class StudentProfileOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RecruiterCandidatePreviewOut(BaseModel):
+    """Minimal candidate-directory fields; personal contact data stays out of search results."""
+
+    id: str
+    full_name: Optional[str] = None
+    college: Optional[str] = None
+    degree: Optional[str] = None
+    branch: Optional[str] = None
+    graduation_year: Optional[int] = None
+    cgpa: Optional[float] = None
+    skills: List[str] = []
+    has_resume: bool = False
+    is_verified: bool = False
+
+
 class ResumeOut(BaseModel):
     id: str
     original_filename: str
