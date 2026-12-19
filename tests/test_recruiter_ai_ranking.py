@@ -113,6 +113,13 @@ def ranking_context(monkeypatch):
     job_id = job.id
     application_ids = [row.id for row in applications]
     student_ids = [row.student_id for row in applications]
+    ordered_applications = (
+        db.query(Application)
+        .filter(Application.job_id == job_id)
+        .order_by(Application.applied_at.desc(), Application.id.asc())
+        .all()
+    )
+    expected_top_student_id = ordered_applications[1].student_id
 
     def database():
         with sessions() as session:
@@ -147,6 +154,7 @@ def ranking_context(monkeypatch):
             "job_id": job_id,
             "application_ids": application_ids,
             "student_ids": student_ids,
+            "expected_top_student_id": expected_top_student_id,
             "sessions": sessions,
         }
 
@@ -168,7 +176,7 @@ def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_c
     assert payload["truncated"] is False
     assert "email" not in payload["ranked_candidates"][0]
     assert payload["ranked_candidates"][0]["ai_match_reasoning"].startswith("Strong role-related")
-    assert payload["ranked_candidates"][0]["student_id"] == ranking_context["student_ids"][1]
+    assert payload["ranked_candidates"][0]["student_id"] == ranking_context["expected_top_student_id"]
 
     prompt = ranking_context["provider"]["prompt"]
     forbidden = [
