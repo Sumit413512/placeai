@@ -279,6 +279,9 @@ def test_candidate_search_applies_academic_skill_and_role_filters(candidate_sear
     assert len(rows) == 1
     assert rows[0]["full_name"] == "Asha Rao"
     assert rows[0]["cgpa"] == 8.7
+    assert "phone" not in rows[0]
+    assert "email" not in rows[0]
+    assert "linkedin_url" not in rows[0]
 
 
 def test_candidate_search_keeps_recruiter_scope_and_student_opt_in(candidate_search):
