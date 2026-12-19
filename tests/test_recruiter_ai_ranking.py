@@ -168,6 +168,7 @@ def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_c
     assert payload["truncated"] is False
     assert "email" not in payload["ranked_candidates"][0]
     assert payload["ranked_candidates"][0]["ai_match_reasoning"].startswith("Strong role-related")
+    assert payload["ranked_candidates"][0]["student_id"] == ranking_context["student_ids"][1]
 
     prompt = ranking_context["provider"]["prompt"]
     forbidden = [
@@ -211,6 +212,10 @@ def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_c
         [
             {"candidate_ref": "candidate_1", "score": 90, "reasoning": "Valid."},
             {"candidate_ref": "unknown_candidate", "score": 80, "reasoning": "Unknown."},
+        ],
+        [
+            {"candidate_ref": "candidate_1", "score": 90, "reasoning": ""},
+            {"candidate_ref": "candidate_2", "score": 80, "reasoning": "Valid."},
         ],
     ],
 )
