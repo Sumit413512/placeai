@@ -13,7 +13,7 @@ from app.database import get_db
 from app.dependencies import require_recruiter
 from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
 from app.placement_access import job_is_available
-from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
+from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterCandidatePreviewOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
 from app.services import company_trust_assessment, student_out
 from app.storage import file_download_response
 
@@ -95,7 +95,7 @@ def company_trust(current_user: User = Depends(require_recruiter), db: Session =
     return company_trust_assessment(_profile(current_user, db), db)
 
 
-@router.get("/students/search", response_model=List[StudentProfileOut])
+@router.get("/students/search", response_model=List[RecruiterCandidatePreviewOut])
 def search_students(
     q: str | None = Query(default=None, max_length=120),
     skills: str | None = Query(default=None, max_length=500),
@@ -176,7 +176,18 @@ def search_students(
             if role_term in (student.target_role or "").casefold()
             or any(role_term in str(role).casefold() for role in student.desired_roles)
         ]
-    return [student_out(student) for student in students[:limit]]
+    return [{
+        "id": student.id,
+        "full_name": student.full_name,
+        "college": student.college,
+        "degree": student.degree,
+        "branch": student.branch,
+        "graduation_year": student.graduation_year,
+        "cgpa": student.cgpa,
+        "skills": _safe_dossier_list(student.skills, limit=30),
+        "has_resume": student.resume is not None,
+        "is_verified": bool(student.is_verified),
+    } for student in students[:limit]]
 
 
 @router.get("/students/{student_id}", response_model=StudentProfileOut)
