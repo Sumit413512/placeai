@@ -1671,7 +1671,7 @@
         (resume.languages?.length ? '<h4>Languages</h4>' + tags(resume.languages) : '') +
         '<h4>Resume evidence review</h4>' + resumeEvidenceHtml + '</section>'
       : '<section class="panel"><h3>Resume intelligence</h3><p class="table-secondary">No resume has been shared with this recruiter.</p></section>';
-    const profileHtml = '<div class="profile-trust-layout"><section class="panel"><div class="panel-head"><div><h3>Candidate overview</h3><p>' +
+    const profileHtml = '<section class="panel"><div class="panel-head"><div><h3>Candidate overview</h3><p>' +
       esc(candidate.degree || 'Education not listed') + ' · ' + esc(candidate.branch || 'Branch not listed') + '</p></div>' +
       statusBadge(candidate.is_verified ? 'approved' : 'pending') + '</div>' +
       '<div class="metric-grid"><article class="metric-card"><small>CGPA</small><strong>' +
@@ -1683,7 +1683,7 @@
       '<h4>Profile skills</h4>' + tags(candidate.skills || []) +
       (candidate.certifications?.length ? '<h4>Profile certifications</h4>' + tags(candidate.certifications) : '') +
       (candidate.ai_summary ? '<h4>Candidate summary</h4><p>' + esc(candidate.ai_summary) + '</p>' : '') +
-      '<p class="table-secondary">College: ' + esc(candidate.college || 'Not listed') + '</p></section></div>';
+      '<p class="table-secondary">College: ' + esc(candidate.college || 'Not listed') + '</p></section>';
     openModal('<span class="section-kicker">Hiring intelligence · candidate dossier</span><h2>' +
       esc(candidate.full_name || 'Candidate') + '</h2><p class="form-intro">A consolidated view of shared profile evidence and this recruiter’s own hiring activity.</p>' +
       profileHtml + resumeHtml +
