@@ -248,7 +248,10 @@ def candidate_search(monkeypatch):
             "client": client,
             "set_talent_pool": lambda enabled: setattr(recruiters.settings, "allow_talent_pool_search", enabled),
             "own_candidate_id": own_candidate.id,
+            "second_own_candidate_id": second_own_candidate.id,
             "opted_out_candidate_id": opted_out_candidate.id,
+            "other_recruiter_candidate_id": other_recruiter_candidate.id,
+            "unconnected_candidate_id": unconnected_candidate.id,
         }
 
     app.dependency_overrides.clear()
@@ -376,3 +379,107 @@ def test_candidate_intelligence_ui_is_mirrored_and_uses_authorized_dossier():
     assert "Employer interviews and evaluations" in app_js
     assert "private student mock-interview practice sessions" not in app_js.lower()
     assert "candidate dossier" in app_js.lower()
+
+
+
+def test_candidate_comparison_returns_side_by_side_recruiter_owned_evidence(candidate_search):
+    response = candidate_search["client"].post(
+        "/recruiters/students/compare",
+        json={
+            "student_ids": [
+                candidate_search["own_candidate_id"],
+                candidate_search["second_own_candidate_id"],
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert len(payload["candidates"]) == 2
+    by_name = {row["candidate"]["full_name"]: row for row in payload["candidates"]}
+
+    first = by_name["Asha Rao"]
+    assert first["candidate"]["cgpa"] == 8.7
+    assert first["resume"]["available"] is True
+    assert first["resume"]["evidence_review"]["document_score"] == 84
+    assert first["resume"]["evidence_review"]["role_evidence_score"] == 79
+    assert first["recruiter_activity"]["application_count"] == 1
+    assert first["recruiter_activity"]["applications"][0]["job_title"] == "Backend Engineer"
+    assert first["recruiter_activity"]["interview_round_count"] == 1
+    assert first["recruiter_activity"]["human_evaluation_count"] == 1
+    assert first["recruiter_activity"]["average_human_evaluation"] == {
+        "technical_knowledge": 8.0,
+        "communication": 9.0,
+        "problem_solving": 8.0,
+        "role_fit": 9.0,
+    }
+
+    second = by_name["Rohan Shah"]
+    assert second["resume"]["available"] is False
+    assert second["resume"]["evidence_review"]["document_score"] is None
+    assert second["recruiter_activity"]["application_count"] == 1
+    assert second["recruiter_activity"]["interview_round_count"] == 0
+    assert second["recruiter_activity"]["human_evaluation_count"] == 0
+    assert all(value is None for value in second["recruiter_activity"]["average_human_evaluation"].values())
+
+    serialized = json.dumps(payload).lower()
+    assert "private-contact-number" not in serialized
+    assert "should-not-be-exposed@example.test" not in serialized
+    assert "other employer role" not in serialized
+    assert "other employer round" not in serialized
+    assert "private student practice" not in serialized
+    assert "automatic winner" in payload["comparison_note"].lower()
+
+
+@pytest.mark.parametrize("candidate_key", ["opted_out_candidate_id", "other_recruiter_candidate_id"])
+def test_candidate_comparison_hides_opted_out_and_other_recruiter_candidates(candidate_search, candidate_key):
+    response = candidate_search["client"].post(
+        "/recruiters/students/compare",
+        json={
+            "student_ids": [
+                candidate_search["own_candidate_id"],
+                candidate_search[candidate_key],
+            ]
+        },
+    )
+
+    assert response.status_code == 404
+
+
+def test_candidate_comparison_allows_talent_pool_candidates_but_marks_missing_evidence(candidate_search):
+    candidate_search["set_talent_pool"](True)
+    response = candidate_search["client"].post(
+        "/recruiters/students/compare",
+        json={
+            "student_ids": [
+                candidate_search["own_candidate_id"],
+                candidate_search["unconnected_candidate_id"],
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    rows = response.json()["candidates"]
+    unconnected = next(row for row in rows if row["candidate"]["full_name"] == "Ira Das")
+    assert unconnected["recruiter_activity"]["application_count"] == 0
+    assert unconnected["recruiter_activity"]["interview_round_count"] == 0
+    assert unconnected["resume"]["available"] is False
+
+
+@pytest.mark.parametrize(
+    "student_ids",
+    [
+        [],
+        ["one"],
+        ["one", "one"],
+        ["one", "two", "three", "four", "five"],
+        ["one", " "],
+    ],
+)
+def test_candidate_comparison_rejects_invalid_selection(student_ids, candidate_search):
+    response = candidate_search["client"].post(
+        "/recruiters/students/compare",
+        json={"student_ids": student_ids},
+    )
+
+    assert response.status_code == 422
