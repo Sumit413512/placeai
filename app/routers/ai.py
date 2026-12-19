@@ -8,7 +8,7 @@ import os
 import json
 import math
 import re
-from typing import List
+from typing import Any, List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 try:
@@ -153,7 +153,7 @@ def call_gemini(_client, prompt: str) -> str:
     """Route OpenAI primary -> OpenAI backup -> Gemini fallback."""
     return call_ai_text(prompt)
 
-def extract_json_from_response(text: str) -> dict:
+def extract_json_from_response(text: str) -> Any:
     """Extract a JSON object from an AI provider response that may contain markdown fences."""
     text = text.strip()
     # Remove markdown code fences if present
@@ -392,11 +392,14 @@ Candidates:
         if candidate_ref in seen:
             raise HTTPException(status_code=502, detail="AI ranking returned a duplicate candidate.")
         seen.add(candidate_ref)
+        reasoning = _bounded_reasoning(row.get("reasoning"))
+        if not reasoning:
+            raise HTTPException(status_code=502, detail="AI ranking returned an empty candidate explanation.")
         normalized.append(
             (
                 candidate_ref,
                 _normalize_ai_score(row.get("score")),
-                _bounded_reasoning(row.get("reasoning")),
+                reasoning,
             )
         )
 
