@@ -377,7 +377,6 @@ class AIResumeParseResult(BaseModel):
 class AIRankedCandidate(BaseModel):
     student_id: str
     full_name: Optional[str] = None
-    email: str
     college: Optional[str] = None
     cgpa: Optional[float] = None
     skills: List[str]
