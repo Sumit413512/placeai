@@ -5,6 +5,7 @@ from collections import Counter
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -95,27 +96,87 @@ def company_trust(current_user: User = Depends(require_recruiter), db: Session =
 
 
 @router.get("/students/search", response_model=List[StudentProfileOut])
-def search_students(skills: Optional[str] = Query(None), min_cgpa: Optional[float] = Query(None), college: Optional[str] = Query(None), graduation_year: Optional[int] = Query(None), limit: int = Query(50, ge=1, le=100), current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
+def search_students(
+    q: str | None = Query(default=None, max_length=120),
+    skills: str | None = Query(default=None, max_length=500),
+    desired_role: str | None = Query(default=None, max_length=120),
+    college: str | None = Query(default=None, max_length=160),
+    degree: str | None = Query(default=None, max_length=120),
+    branch: str | None = Query(default=None, max_length=120),
+    min_cgpa: float | None = Query(default=None, ge=0, le=10),
+    max_cgpa: float | None = Query(default=None, ge=0, le=10),
+    graduation_year: int | None = Query(default=None, ge=1970, le=2100),
+    graduation_year_from: int | None = Query(default=None, ge=1970, le=2100),
+    graduation_year_to: int | None = Query(default=None, ge=1970, le=2100),
+    limit: int = Query(default=100, ge=1, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Search only placement-opted-in candidates within the recruiter's allowed scope."""
     profile = _profile(current_user, db)
     if not profile.is_verified:
         raise HTTPException(status_code=403, detail="Recruiter account is awaiting verification")
+    if min_cgpa is not None and max_cgpa is not None and min_cgpa > max_cgpa:
+        raise HTTPException(status_code=422, detail="Minimum CGPA cannot exceed maximum CGPA")
+    if graduation_year_from is not None and graduation_year_to is not None and graduation_year_from > graduation_year_to:
+        raise HTTPException(status_code=422, detail="Graduation year range is invalid")
+
     query = db.query(StudentProfile).filter(StudentProfile.placement_opt_in.is_(True))
     if not settings.allow_talent_pool_search:
-        ids = _candidate_ids(profile, db)
-        if not ids:
+        candidate_ids = _candidate_ids(profile, db)
+        if not candidate_ids:
             return []
-        query = query.filter(StudentProfile.id.in_(ids))
+        query = query.filter(StudentProfile.id.in_(candidate_ids))
+
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(or_(
+            StudentProfile.full_name.ilike(term),
+            StudentProfile.college.ilike(term),
+            StudentProfile.degree.ilike(term),
+            StudentProfile.branch.ilike(term),
+        ))
+    if college and college.strip():
+        query = query.filter(StudentProfile.college.ilike(f"%{college.strip()}%"))
+    if degree and degree.strip():
+        query = query.filter(StudentProfile.degree.ilike(f"%{degree.strip()}%"))
+    if branch and branch.strip():
+        query = query.filter(StudentProfile.branch.ilike(f"%{branch.strip()}%"))
     if min_cgpa is not None:
         query = query.filter(StudentProfile.cgpa >= min_cgpa)
-    if college:
-        query = query.filter(StudentProfile.college.ilike(f"%{college}%"))
-    if graduation_year:
+    if max_cgpa is not None:
+        query = query.filter(StudentProfile.cgpa <= max_cgpa)
+    if graduation_year is not None:
         query = query.filter(StudentProfile.graduation_year == graduation_year)
-    students = query.order_by(StudentProfile.updated_at.desc()).limit(300).all()
-    if skills:
-        wanted = {s.strip().lower() for s in skills.split(",") if s.strip()}
-        students = [s for s in students if wanted.intersection({x.lower() for x in s.skills})]
-    return [student_out(s) for s in students[:limit]]
+    if graduation_year_from is not None:
+        query = query.filter(StudentProfile.graduation_year >= graduation_year_from)
+    if graduation_year_to is not None:
+        query = query.filter(StudentProfile.graduation_year <= graduation_year_to)
+
+    # Skills and desired roles are stored as JSON text. Read a bounded candidate set,
+    # then compare parsed profile values rather than relying on fragile substring SQL.
+    students = query.order_by(StudentProfile.updated_at.desc()).limit(500).all()
+    wanted_skills = {
+        value.strip().casefold()
+        for value in (skills or "").split(",")
+        if value.strip()
+    }
+    if wanted_skills:
+        students = [
+            student for student in students
+            if wanted_skills.intersection(
+                str(value).strip().casefold() for value in student.skills if str(value).strip()
+            )
+        ]
+
+    role_term = (desired_role or "").strip().casefold()
+    if role_term:
+        students = [
+            student for student in students
+            if role_term in (student.target_role or "").casefold()
+            or any(role_term in str(role).casefold() for role in student.desired_roles)
+        ]
+    return [student_out(student) for student in students[:limit]]
 
 
 @router.get("/students/{student_id}", response_model=StudentProfileOut)
