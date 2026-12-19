@@ -580,7 +580,7 @@ def compare_candidates(
                     "status": application.status.value if hasattr(application.status, "value") else str(application.status),
                     "pipeline_stage": _safe_dossier_text(application.pipeline_stage_key, 120),
                     "ai_match_score": application.ai_match_score,
-                    "ai_match_reasoning": _safe_dossier_text(application.ai_match_reasoning, 800),
+                    "ai_match_reasoning": _comparison_text(application.ai_match_reasoning, 800),
                 } for application in applications],
                 "interview_round_count": len(interview_rows),
                 "human_evaluation_count": len(evaluations),
