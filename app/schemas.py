@@ -209,6 +209,19 @@ class ResumeOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RecruiterCandidateCompareRequest(BaseModel):
+    student_ids: List[str] = Field(min_length=2, max_length=4)
+
+    @field_validator("student_ids")
+    @classmethod
+    def validate_student_ids(cls, values: List[str]) -> List[str]:
+        cleaned = [value.strip() for value in values if isinstance(value, str)]
+        if len(cleaned) != len(values) or any(not value or len(value) > 128 for value in cleaned):
+            raise ValueError("Candidate IDs must be non-empty strings of at most 128 characters.")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Select each candidate only once.")
+        return cleaned
+
 class RecruiterProfileCreate(BaseModel):
     full_name: Optional[str] = Field(None, max_length=200)
     company_name: Optional[str] = Field(None, max_length=250)
