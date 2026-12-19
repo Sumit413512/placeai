@@ -130,7 +130,7 @@ def ranking_context(monkeypatch):
         provider["prompt"] = prompt
         if provider["response"] is not None:
             return provider["response"]
-        candidate_payload = prompt.split("Candidates:\\n", 1)[1]
+        candidate_payload = prompt.split("Candidates:\n", 1)[1]
         candidate_rows = json.loads(candidate_payload)
         refs = [row["candidate_ref"] for row in candidate_rows]
         return json.dumps([
