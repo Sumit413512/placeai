@@ -1,0 +1,228 @@
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.dependencies import require_recruiter
+from app.models import Application, Job, RecruiterProfile, Resume, StudentProfile, User, UserRole
+from app.routers import ai as ai_router
+
+
+@pytest.fixture
+def ranking_context(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    db = sessions()
+
+    recruiter_user = User(
+        email="recruiter@example.test",
+        username="ranking-recruiter",
+        hashed_password="test-only",
+        role=UserRole.recruiter,
+        is_active=True,
+    )
+    db.add(recruiter_user)
+    db.flush()
+    recruiter = RecruiterProfile(
+        user_id=recruiter_user.id,
+        company_name="Northstar Hiring",
+        is_verified=True,
+    )
+    db.add(recruiter)
+    db.flush()
+    job = Job(
+        recruiter_id=recruiter.id,
+        title="Backend Engineer",
+        description="Build Python APIs. Requires Python, SQL and production API experience.",
+        required_skills_json='["Python", "SQL"]',
+        preferred_roles_json='["Backend Developer"]',
+        experience_required="Relevant API experience",
+    )
+    db.add(job)
+    db.flush()
+
+    applications = []
+    for index, (name, email, skills) in enumerate([
+        ("Asha Rao", "asha.personal@example.test", ["Python", "SQL"]),
+        ("Rohan Shah", "rohan.personal@example.test", ["Java", "Spring"]),
+    ], start=1):
+        user = User(
+            email=email,
+            username=f"candidate-{index}",
+            hashed_password="test-only",
+            role=UserRole.student,
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        student = StudentProfile(
+            user_id=user.id,
+            full_name=name,
+            college=f"Prestige College {index}",
+            degree="B.Tech",
+            branch="Computer Science",
+            graduation_year=2026,
+            cgpa=8.4 + index / 10,
+            phone=f"987654321{index}",
+        )
+        student.skills = skills
+        student.desired_roles = ["Backend Developer"]
+        student.resume = Resume(
+            original_filename="resume.pdf",
+            filepath=f"resume-{index}.pdf",
+        )
+        student.resume.ai_parsed_data = {
+            "summary": f"{name} contact {email} phone {student.phone}; private resume summary must not be sent",
+            "skills": skills,
+            "certifications": ["AWS Cloud Practitioner"],
+            "experience": [{
+                "company": "Private Employer",
+                "role": "Backend Intern",
+                "duration": "6 months",
+                "description": f"Contact {email}; detailed free text is excluded",
+            }],
+        }
+        student.resume.is_parsed = True
+        db.add(student)
+        db.flush()
+        application = Application(
+            student_id=student.id,
+            job_id=job.id,
+            cover_note=f"Private cover note from {name} with {email}",
+            ai_match_score=0,
+            ai_match_reasoning="previous score",
+        )
+        db.add(application)
+        db.flush()
+        applications.append(application)
+
+    db.commit()
+    job_id = job.id
+    application_ids = [row.id for row in applications]
+    student_ids = [row.student_id for row in applications]
+
+    def database():
+        with sessions() as session:
+            yield session
+
+    app = FastAPI()
+    app.include_router(ai_router.router)
+    app.dependency_overrides[get_db] = database
+    app.dependency_overrides[require_recruiter] = lambda: recruiter_user
+    app.dependency_overrides[ai_router.recruiter_ai_guard] = lambda: None
+
+    provider = {"response": None, "prompt": None}
+
+    def fake_call_gemini(_client, prompt):
+        provider["prompt"] = prompt
+        if provider["response"] is not None:
+            return provider["response"]
+        refs = re.findall(r'"candidate_ref":\s*"(candidate_\d+)"', prompt)
+        return json.dumps([
+            {"candidate_ref": refs[0], "score": 61, "reasoning": "Some evidence; important gaps remain."},
+            {"candidate_ref": refs[1], "score": 91, "reasoning": "Strong role-related skills and experience evidence."},
+        ])
+
+    monkeypatch.setattr(ai_router, "call_gemini", fake_call_gemini)
+
+    with TestClient(app) as client:
+        yield {
+            "client": client,
+            "provider": provider,
+            "job_id": job_id,
+            "application_ids": application_ids,
+            "student_ids": student_ids,
+            "sessions": sessions,
+        }
+
+    app.dependency_overrides.clear()
+    db.close()
+    engine.dispose()
+
+
+def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_context):
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}"
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert [row["ai_match_score"] for row in payload["ranked_candidates"]] == [91, 61]
+    assert "email" not in payload["ranked_candidates"][0]
+    assert payload["ranked_candidates"][0]["ai_match_reasoning"].startswith("Strong role-related")
+
+    prompt = ranking_context["provider"]["prompt"]
+    forbidden = [
+        "Asha Rao",
+        "Rohan Shah",
+        "asha.personal@example.test",
+        "rohan.personal@example.test",
+        "Prestige College",
+        "Private cover note",
+        "private resume summary must not be sent",
+        "987654321",
+        *ranking_context["application_ids"],
+        *ranking_context["student_ids"],
+    ]
+    for value in forbidden:
+        assert value not in prompt
+
+    assert '"candidate_ref": "candidate_1"' in prompt
+    assert '"self_reported_skills"' in prompt
+    assert '"resume_extracted_certifications"' in prompt
+    assert "college prestige" in prompt.lower()
+    assert "protected traits" in prompt.lower()
+
+    with ranking_context["sessions"]() as db:
+        saved = [
+            db.get(Application, application_id)
+            for application_id in ranking_context["application_ids"]
+        ]
+        assert sorted(row.ai_match_score for row in saved) == [61, 91]
+        assert all(row.ai_match_reasoning != "previous score" for row in saved)
+
+
+@pytest.mark.parametrize(
+    "model_rows",
+    [
+        [{"candidate_ref": "candidate_1", "score": 90, "reasoning": "Partial response."}],
+        [
+            {"candidate_ref": "candidate_1", "score": 90, "reasoning": "First result."},
+            {"candidate_ref": "candidate_1", "score": 80, "reasoning": "Duplicate result."},
+        ],
+        [
+            {"candidate_ref": "candidate_1", "score": 90, "reasoning": "Valid."},
+            {"candidate_ref": "unknown_candidate", "score": 80, "reasoning": "Unknown."},
+        ],
+    ],
+)
+def test_ai_candidate_ranking_fails_closed_on_incomplete_duplicate_or_unknown_refs(
+    ranking_context,
+    model_rows,
+):
+    ranking_context["provider"]["response"] = json.dumps(model_rows)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}"
+    )
+
+    assert response.status_code == 502, response.text
+    with ranking_context["sessions"]() as db:
+        saved = [
+            db.get(Application, application_id)
+            for application_id in ranking_context["application_ids"]
+        ]
+        assert [row.ai_match_score for row in saved] == [0, 0]
+        assert all(row.ai_match_reasoning == "previous score" for row in saved)
