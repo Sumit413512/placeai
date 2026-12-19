@@ -299,15 +299,16 @@ def rank_candidates(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
 
+    total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
+    if not total_applicants:
+        raise HTTPException(status_code=404, detail="No applicants for this job yet")
     applications = (
         db.query(Application)
         .filter(Application.job_id == job.id)
-        .order_by(Application.applied_at.desc())
+        .order_by(Application.applied_at.desc(), Application.id.asc())
         .limit(100)
         .all()
     )
-    if not applications:
-        raise HTTPException(status_code=404, detail="No applicants for this job yet")
 
     # Give the provider short-lived aliases rather than application/student identifiers.
     # Candidate context intentionally excludes names, emails, phone numbers, college names,
@@ -427,6 +428,9 @@ Candidates:
     return AIRankResult(
         job_id=job.id,
         job_title=job.title,
+        total_applicants=total_applicants,
+        ranked_applicants=len(ranked_candidates),
+        truncated=total_applicants > len(ranked_candidates),
         ranked_candidates=ranked_candidates,
     )
 
