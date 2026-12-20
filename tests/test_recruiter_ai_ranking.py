@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
@@ -140,10 +142,21 @@ def ranking_context(monkeypatch):
         candidate_payload = prompt.split("Candidates:\n", 1)[1]
         candidate_rows = json.loads(candidate_payload)
         refs = [row["candidate_ref"] for row in candidate_rows]
-        return json.dumps([
-            {"candidate_ref": refs[0], "score": 61, "reasoning": "Some evidence; important gaps remain."},
-            {"candidate_ref": refs[1], "score": 91, "reasoning": "Strong role-related skills and experience evidence."},
-        ])
+        if len(refs) == 2:
+            rows = [
+                {"candidate_ref": refs[0], "score": 61, "reasoning": "Some evidence; important gaps remain."},
+                {"candidate_ref": refs[1], "score": 91, "reasoning": "Strong role-related skills and experience evidence."},
+            ]
+        else:
+            rows = [
+                {
+                    "candidate_ref": ref,
+                    "score": 75,
+                    "reasoning": "Role-related evidence is available; confirm details during human review.",
+                }
+                for ref in refs
+            ]
+        return json.dumps(rows)
 
     monkeypatch.setattr(ai_router, "call_gemini", fake_call_gemini)
 
@@ -244,3 +257,122 @@ def test_ai_candidate_ranking_fails_closed_on_incomplete_duplicate_or_unknown_re
         ]
         assert [row.ai_match_score for row in saved] == [0, 0]
         assert all(row.ai_match_reasoning == "previous score" for row in saved)
+
+
+
+def test_ai_candidate_ranking_clears_stale_scores_outside_recent_100(ranking_context):
+    """A successful capped run invalidates AI-only scores on older excluded applications."""
+    with ranking_context["sessions"]() as db:
+        oldest = (
+            db.query(Application)
+            .filter(Application.job_id == ranking_context["job_id"])
+            .order_by(Application.applied_at.asc(), Application.id.asc())
+            .first()
+        )
+        newest_time = oldest.applied_at + timedelta(days=1)
+        extra_ids = []
+        for index in range(100):
+            user = User(
+                email=f"extra-candidate-{index}@example.test",
+                username=f"extra-candidate-{index}",
+                hashed_password="test-only",
+                role=UserRole.student,
+                is_active=True,
+            )
+            db.add(user)
+            db.flush()
+            student = StudentProfile(
+                user_id=user.id,
+                full_name=f"Extra Candidate {index}",
+                college="Northstar Institute",
+                degree="B.Tech",
+                branch="Computer Science",
+                graduation_year=2026,
+                cgpa=8.0,
+            )
+            student.skills = ["Python", "SQL"]
+            student.desired_roles = ["Backend Developer"]
+            db.add(student)
+            db.flush()
+            application = Application(
+                student_id=student.id,
+                job_id=ranking_context["job_id"],
+                ai_match_score=88.0,
+                ai_match_reasoning="stale score from an earlier run",
+                applied_at=newest_time + timedelta(seconds=index),
+            )
+            db.add(application)
+            db.flush()
+            extra_ids.append(application.id)
+        db.commit()
+
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}"
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total_applicants"] == 102
+    assert payload["ranked_applicants"] == 100
+    assert payload["truncated"] is True
+
+    with ranking_context["sessions"]() as db:
+        excluded = [db.get(Application, application_id) for application_id in ranking_context["application_ids"]]
+        ranked = [db.get(Application, application_id) for application_id in extra_ids]
+        assert all(row.ai_match_score is None for row in excluded)
+        assert all(row.ai_match_reasoning is None for row in excluded)
+        assert all(row.ai_match_score == 75.0 for row in ranked)
+        assert all("stale score" not in (row.ai_match_reasoning or "") for row in ranked)
+
+
+def test_ai_ranking_reasoning_redacts_contacts_and_rejects_non_text():
+    reasoning = (
+        "Contact candidate@example.test or +91 98765 43210. "
+        + "x" * (ai_router.MAX_AI_REASONING_CHARS + 200)
+    )
+    cleaned = ai_router._bounded_reasoning(reasoning)
+    assert "candidate@example.test" not in cleaned
+    assert "+91 98765 43210" not in cleaned
+    assert "[redacted contact]" in cleaned
+    assert len(cleaned) <= ai_router.MAX_AI_REASONING_CHARS
+    assert ai_router._bounded_reasoning({"private": "value"}) == ""
+    assert ai_router._bounded_reasoning(["not", "text"]) == ""
+
+
+def test_ai_ranking_rejects_boolean_scores():
+    with pytest.raises(Exception):
+        ai_router._normalize_ai_score(True)
+
+
+def test_ai_ranking_commit_failure_rolls_back_and_does_not_log_sql_parameters(
+    ranking_context,
+    monkeypatch,
+    caplog,
+):
+    original_commit = Session.commit
+    rollback_calls = {"count": 0}
+    original_rollback = Session.rollback
+
+    def fail_commit(session):
+        session.flush()
+        raise SQLAlchemyError("private-candidate@example.test SECRET_SQL_PARAMETER")
+
+    def count_rollback(session):
+        rollback_calls["count"] += 1
+        return original_rollback(session)
+
+    monkeypatch.setattr(Session, "commit", fail_commit)
+    monkeypatch.setattr(Session, "rollback", count_rollback)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}"
+    )
+    assert response.status_code == 503, response.text
+    assert rollback_calls["count"] >= 1
+    assert "private-candidate@example.test" not in caplog.text
+    assert "SECRET_SQL_PARAMETER" not in caplog.text
+
+    monkeypatch.setattr(Session, "commit", original_commit)
+    monkeypatch.setattr(Session, "rollback", original_rollback)
+    with ranking_context["sessions"]() as db:
+        rows = [db.get(Application, application_id) for application_id in ranking_context["application_ids"]]
+        assert [row.ai_match_score for row in rows] == [0, 0]
+        assert all(row.ai_match_reasoning == "previous score" for row in rows)
