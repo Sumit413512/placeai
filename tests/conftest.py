@@ -8,8 +8,6 @@ import os
 import tempfile
 from pathlib import Path
 
-import pytest
-
 
 _configured_database_url = os.environ.get("DATABASE_URL", "").strip()
 _uses_persistent_default_sqlite = _configured_database_url in {
