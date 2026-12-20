@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import io
 import json
+import logging
+import math
 import re
 import unicodedata
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 try:
@@ -25,6 +28,7 @@ from app.storage import read_file_bytes
 from app.routers.ai import PROMPT_GUARDRAIL, extract_json_from_response
 
 router = APIRouter(prefix="/ai", tags=["AI Features ✨"])
+logger = logging.getLogger(__name__)
 
 _MAX_RESUME_TEXT = 24_000
 
@@ -143,6 +147,84 @@ def _merge_profile_skills(existing: list[str] | None, parsed: list[str]) -> list
     return _dedupe_strings([*(existing or []), *parsed], limit=150, item_limit=120)
 
 
+def _resume_ai_error() -> HTTPException:
+    return HTTPException(status_code=502, detail="AI service returned an invalid resume structure")
+
+
+def _strict_resume_string(value: Any, *, limit: int) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise _resume_ai_error()
+        if isinstance(value, float) and not math.isfinite(value):
+            raise _resume_ai_error()
+    text = unicodedata.normalize("NFKC", str(value))
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:limit]
+
+
+def _validate_resume_payload(data: Any) -> dict[str, Any]:
+    """Validate and normalize all AI output before any ORM object is mutated."""
+    if not isinstance(data, dict) or not data:
+        raise _resume_ai_error()
+
+    list_fields = {
+        "skills": (150, 120),
+        "certifications": (80, 240),
+        "languages": (40, 80),
+    }
+    normalized: dict[str, Any] = {}
+    for field, (max_items, item_limit) in list_fields.items():
+        values = data.get(field, [])
+        if not isinstance(values, list):
+            raise _resume_ai_error()
+        clean_values: list[str] = []
+        seen: set[str] = set()
+        for value in values[:max_items]:
+            if not isinstance(value, str):
+                raise _resume_ai_error()
+            item = _strict_resume_string(value, limit=item_limit).strip("•·,;| ")
+            if len(item) < 2:
+                continue
+            key = item.casefold()
+            if key not in seen:
+                seen.add(key)
+                clean_values.append(item)
+        normalized[field] = clean_values
+
+    record_fields = {
+        "experience": ("company", "role", "duration", "description"),
+        "education": ("institution", "degree", "field", "year", "cgpa_or_percentage"),
+    }
+    for field, allowed in record_fields.items():
+        values = data.get(field, [])
+        if not isinstance(values, list):
+            raise _resume_ai_error()
+        rows: list[dict[str, str]] = []
+        for value in values[:40]:
+            if not isinstance(value, dict):
+                raise _resume_ai_error()
+            row: dict[str, str] = {}
+            for key in allowed:
+                row[key] = _strict_resume_string(
+                    value.get(key),
+                    limit=3000 if key == "description" else 500,
+                )
+            if any(row.values()):
+                rows.append(row)
+        normalized[field] = rows
+
+    summary = data.get("summary")
+    if summary is not None and not isinstance(summary, str):
+        raise _resume_ai_error()
+    normalized["summary"] = _strict_resume_string(summary, limit=3000) or None
+
+    if not any(normalized[field] for field in (*list_fields, *record_fields)) and not normalized["summary"]:
+        raise _resume_ai_error()
+    return normalized
+
+
 @router.post(
     "/parse-resume",
     dependencies=[Depends(student_ai_guard)],
@@ -188,28 +270,39 @@ FULL RESUME TEXT
 ---
 """
     raw = call_ai_text(prompt, reasoning_effort="low", max_output_tokens=3500)
-    data = extract_json_from_response(raw)
-    if not isinstance(data, dict):
-        raise HTTPException(status_code=502, detail="AI service returned an invalid resume structure")
+    if not isinstance(raw, str) or not raw.strip():
+        raise HTTPException(status_code=502, detail="AI service returned an empty resume response")
 
-    skills = _dedupe_strings(data.get("skills"), limit=150, item_limit=120)
-    result = {
-        "skills": skills,
-        "experience": _normalize_records(data.get("experience"), ("company", "role", "duration", "description")),
-        "education": _normalize_records(data.get("education"), ("institution", "degree", "field", "year", "cgpa_or_percentage")),
-        "certifications": _dedupe_strings(data.get("certifications"), limit=80, item_limit=240),
-        "languages": _dedupe_strings(data.get("languages"), limit=40, item_limit=80),
-        "summary": _clean_string(data.get("summary"), 3000) or None,
-    }
-    resume.ai_parsed_data = result
-    resume.is_parsed = True
-    profile.skills = _merge_profile_skills(profile.skills, skills)
-    if result["certifications"]:
-        profile.certifications = _dedupe_strings(
-            [*(profile.certifications or []), *result["certifications"]], limit=100, item_limit=240
-        )
-    db.commit()
-    return AIResumeParseResult(**result)
+    data = extract_json_from_response(raw)
+    normalized = _validate_resume_payload(data)
+    validated_result = AIResumeParseResult.model_validate(normalized)
+    persisted_result = validated_result.model_dump(mode="json")
+    skills = persisted_result["skills"]
+
+    # No ORM mutation occurs until the complete payload has been normalized and validated.
+    try:
+        resume.ai_parsed_data = persisted_result
+        resume.is_parsed = True
+        profile.skills = _merge_profile_skills(profile.skills, skills)
+        if persisted_result["certifications"]:
+            profile.certifications = _dedupe_strings(
+                [*(profile.certifications or []), *persisted_result["certifications"]],
+                limit=100,
+                item_limit=240,
+            )
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Resume parse persistence failed (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Resume data could not be saved. Please try again.",
+        ) from None
+    except Exception:
+        db.rollback()
+        raise
+
+    return validated_result
 
 
 @router.post(
