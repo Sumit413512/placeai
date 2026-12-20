@@ -306,7 +306,7 @@ def test_institution_bulk_student_csv_import():
 def test_enterprise_placement_operations_suite():
     """Smoke the V3 enterprise workflows without calling any external AI provider."""
     from datetime import datetime, timedelta, timezone
-    from app.models import Application, Job, PlacementDrive, RecruiterProfile, StudentProfile
+    from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, PlacementDrive, RecruiterProfile, StudentProfile
 
     tpo = login("tpo@northstar.example.com", "AdminPass123!")
     recruiter = login("recruiter@acme.example.com", "RecruiterPass123!")
@@ -424,6 +424,38 @@ def test_enterprise_placement_operations_suite():
     r = client.post(f"/enterprise/attendance/check-in?token={token}", headers=auth(student))
     assert r.status_code == 200 and r.json()["checked_in"] is True
 
+    # Two additional interview rounds must not count one application as multiple candidates.
+    from datetime import datetime, timedelta, timezone
+    db = SessionLocal()
+    try:
+        first_interview = InterviewSchedule(
+            application_id=app_id, round_name="Technical 1",
+            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1),
+            status="completed",
+        )
+        second_interview = InterviewSchedule(
+            application_id=app_id, round_name="Technical 2",
+            scheduled_at=datetime.now(timezone.utc) + timedelta(days=2),
+            status="completed",
+        )
+        db.add_all([first_interview, second_interview])
+        db.flush()
+        db.add_all([
+            InterviewEvaluation(
+                interview_id=first_interview.id, technical_knowledge=0,
+                communication=10, problem_solving=4, role_fit=4,
+                recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
+            ),
+            InterviewEvaluation(
+                interview_id=second_interview.id, technical_knowledge=10,
+                communication=4, problem_solving=10, role_fit=4,
+                recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
+            ),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
     # Attention centre + Analytics 2.0 + recruiter intelligence.
     r = client.get("/enterprise/attention-centre", headers=auth(tpo))
     assert r.status_code == 200 and "signals" in r.json()
@@ -431,6 +463,35 @@ def test_enterprise_placement_operations_suite():
     assert r.status_code == 200 and "drive_conversion" in r.json() and "unplaced_segmentation" in r.json() and "monthly_placement_trend" in r.json()
     r = client.get("/enterprise/analytics/recruiter", headers=auth(recruiter))
     assert r.status_code == 200 and "skill_availability" in r.json() and "campus_comparison" in r.json()
+    recruiter_analytics = r.json()
+    assert recruiter_analytics["applications"] == 1
+    assert recruiter_analytics["interviews"] == 1
+    assert recruiter_analytics["interview_rounds"] == 3
+    assert recruiter_analytics["interview_conversion"] == 100.0
+    assert recruiter_analytics["offers"] == 1
+    assert recruiter_analytics["offer_conversion"] == 100.0
+    assert recruiter_analytics["job_analytics"] == [{
+        "job_id": job_id,
+        "job_title": "Graduate Software Engineer",
+        "is_active": True,
+        "applications": 1,
+        "qualified_candidates": 0,
+        "interviewed_candidates": 1,
+        "offered_candidates": 1,
+        "interview_conversion": 100.0,
+        "offer_conversion": 100.0,
+    }]
+    assert recruiter_analytics["evaluation_summary"] == {
+        "evaluations": 3,
+        "average_ratings": {
+            "technical_knowledge": 6.0,
+            "communication": 7.33,
+            "problem_solving": 7.67,
+            "role_fit": 5.33,
+        },
+        "recommendations": {"hire": 2, "proceed": 1},
+    }
+    assert "PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK" not in str(recruiter_analytics)
 
     # Role-scoped command search: role title, company, skill and location should be searchable.
     r = client.get("/enterprise/search?q=Graduate", headers=auth(recruiter))

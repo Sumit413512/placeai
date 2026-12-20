@@ -83,6 +83,9 @@ def test_every_workspace_page_remains_readable_and_operable(browser, layout_acco
         else:
             root = page.locator("#app-content")
             root.locator(".page-head, .roadmap-photo-hero, .placeai-photo-hero, #study-calendar-title").first.wait_for(state="visible")
+            if role == "recruiter" and view == "analytics":
+                root.get_by_text("Hiring funnel by job", exact=True).wait_for(state="visible")
+                root.get_by_text("Human interview evaluations", exact=True).wait_for(state="visible")
         for width in (1440, 768, 390, 320):
             page.set_viewport_size({"width": width, "height": 1000})
             # Chromium can acknowledge resize before the new layout is painted.
