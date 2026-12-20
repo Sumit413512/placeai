@@ -1,0 +1,143 @@
+# PlaceAI deployment log
+
+This log records observed deployment evidence. It does not authorise promotion.
+
+## 2026-12-05 audit baseline
+
+### Production
+- Project: `placeai-rxpp`
+- Deployment ID: `dpl_HC8GCbCuRABfWtBLesmv3K8xZhnv`
+- State: READY
+- Git ref: `main`
+- Git SHA: `d61baa79a4e3763e625aa79ce60182578facc1c3`
+- Commit message begins: `Release Coding Lab and Builder Lab early-access foundations`
+- Meaning: early-access labs foundation is in production. PR #350 enhancements are not thereby production.
+
+### PR #350 preview before governance-file commits
+- PR: #350
+- Branch: `feat/placeai-labs-evidence-slice-20261204`
+- SHA: `a4f6c0417f1d9de50b05495738c27a6033c8004b`
+- Deployment ID: `dpl_4W91XCQzNxpNBaJCSfeQX2q3rYeJ`
+- Deployment state: READY
+- Health: HTTP 200
+- Health release SHA: exact match to `a4f6c041...`
+- Preview DB driver reported: SQLite
+- Preview student ready: true
+- Unauthenticated `/coding-lab/status`: HTTP 401
+- GitHub Actions observed:
+  - PlaceAI CI: success
+  - PlaceAI Security Audit: success
+  - PlaceAI Release Integrity: success
+  - PlaceAI Assessment Capacity Guard: success
+- Production impact from this preview: none.
+
+## Required entry for every future preview
+Record:
+- date,
+- branch,
+- exact SHA,
+- deployment ID,
+- state,
+- health SHA,
+- relevant CI conclusions,
+- browser journey result,
+- security/permission result,
+- runtime error scan,
+- unresolved blockers.
+
+## Required entry for production
+In addition to the above record:
+- production authorisation,
+- staged production build ID where applicable,
+- rollback candidate,
+- canonical domain smoke,
+- direct Vercel origin smoke,
+- database migration/version,
+- post-deploy error scan,
+- monitoring gaps.
+
+Never write "production verified" without exact-deployment post-release checks.
+
+
+## 2026-12-05 PR #350 independent-review verification
+
+### Intermediate head that correctly failed CI
+- SHA: `d993c5708d991a935664254e8cc220a3a2f1b829`
+- Vercel preview: `dpl_DA5nhSmGuLTytZE3gR431FQqN8Uh` — READY and healthy.
+- Release Integrity: success.
+- Security Audit: success.
+- Assessment Capacity Guard: success.
+- PlaceAI CI: **failure**.
+- Root cause: a mirroring change accidentally replaced `public/static/app.js` (the production bootstrap loader) with the application runtime. Broad regression tests correctly detected missing bootstrap sentinel, deduplication behavior and preserved workspace/roadmap assets.
+- Action: restored the verified bootstrap contract; kept the updated runtime only in `public/static/app-core.js`; bumped Lab/Core cache versions.
+- Production impact: none.
+
+### Repaired exact functional head
+- SHA: `0ade74d08f355e6ed95dcfc0048d320699557208`
+- Branch: `feat/placeai-labs-evidence-slice-20261204`
+- Deployment ID: `dpl_HNdbdLRGjEStSZ8cwxtcVyNHERAo`
+- Deployment: READY.
+- Health: HTTP 200.
+- Health release SHA: exact match to `0ade74d...`.
+- Database/configuration: OK.
+- Preview DB driver: SQLite.
+- Preview student ready: true.
+- Unauthenticated `/coding-lab/status`: HTTP 401.
+- Served production bootstrap sentinel: present.
+- Versioned `app-core.js`: present.
+- Versioned Lab CSS: present.
+- Workspace experience and career-roadmap bootstrap assets: present.
+- Progressive Learn / Debug / Challenge runtime markers: present.
+- Canonical PlaceAI Lab palette tokens: present.
+- Runtime error/fatal scan: no errors in the verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- CI evidence includes `tests/test_labs_browser.py: OK`, critical Python static analysis success and release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains on `d61baa79a4e3763e625aa79ce60182578facc1c3`.
+
+
+## 2026-12-05 PR #350 independent-assessment verified preview
+- Functional SHA: `8ed15fa3623c4f56bab66f3910f9f8b1c0334672`
+- Exact Vercel preview: `dpl_2VpzzNHrmgRrFbsaiw5JAoq443GY`
+- Preview state: READY.
+- Health release SHA: exact match to `8ed15fa...`.
+- Preview database: isolated SQLite by design.
+- Anonymous `/coding-lab/status`: HTTP 401.
+- Production bootstrap sentinel: present.
+- Runtime assets: `app-core.js?v=20261205-independent-assessment4` and matching Lab CSS served.
+- Progressive Learn / Debug / Challenge practice remains present.
+- Independent verification workspace served with pause/resume, concept-scoped hint lock and narrow evidence wording.
+- Runtime error/fatal scan: no errors in verification window.
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- CI evidence: `tests/test_labs_browser.py: OK`; critical Python static analysis: `All checks passed!`; release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none. Production remains unchanged.
+- Remaining persistence limitation: preview success does not verify the Alembic migration chain or durable production PostgreSQL behavior.
+
+
+## 2026-12-05 PR #350 PostgreSQL migration boundary verification
+- CI SHA: `464e092d0e4e113ab02f6886bfe9cdf0aeac54a4`
+- PlaceAI Release Integrity: success.
+- PlaceAI Security Audit: success.
+- PlaceAI Assessment Capacity Guard: success.
+- PlaceAI CI: success.
+- Isolated PostgreSQL migration evidence:
+  - prepared minimum schema for revision `20261203_0036`,
+  - Alembic stamped `20261203_0036`,
+  - upgraded `20261203_0036 → 20261204_0037`,
+  - upgraded `20261204_0037 → 20261205_0038`,
+  - verifier reported `PlaceAI migration verification: head 0038 OK`,
+  - downgraded `20261205_0038 → 20261204_0037`,
+  - verifier reported `downgrade to 0037 OK`,
+  - re-upgraded `0037 → 0038`,
+  - verifier again reported `head 0038 OK`.
+- Migration verifier checks assessment columns, unique constraint, owner indexes, foreign key, RLS, runtime policy and role privileges.
+- Full regression evidence after migration gate:
+  - `tests/test_labs_browser.py: OK`,
+  - critical Python static analysis: `All checks passed!`,
+  - release hygiene: `RELEASE CHECK PASSED`.
+- Production impact: none.
