@@ -424,7 +424,7 @@ def test_enterprise_placement_operations_suite():
     r = client.post(f"/enterprise/attendance/check-in?token={token}", headers=auth(student))
     assert r.status_code == 200 and r.json()["checked_in"] is True
 
-    # Two interview rounds for one application must count as one interviewed candidate.
+    # Two additional interview rounds must not count one application as multiple candidates.
     from datetime import datetime, timedelta, timezone
     db = SessionLocal()
     try:
@@ -466,7 +466,7 @@ def test_enterprise_placement_operations_suite():
     recruiter_analytics = r.json()
     assert recruiter_analytics["applications"] == 1
     assert recruiter_analytics["interviews"] == 1
-    assert recruiter_analytics["interview_rounds"] == 2
+    assert recruiter_analytics["interview_rounds"] == 3
     assert recruiter_analytics["interview_conversion"] == 100.0
     assert recruiter_analytics["offers"] == 1
     assert recruiter_analytics["offer_conversion"] == 100.0
