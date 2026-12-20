@@ -228,6 +228,7 @@ def generate_market_roadmap(
     db: Session,
     profile: StudentProfile,
     request_data: dict[str, Any],
+    evidence_snapshot: dict[str, Any] | None = None,
     gateway_token: str | None = None,
     provider_diagnostics: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, str]], str]:
@@ -244,6 +245,14 @@ def generate_market_roadmap(
     evidence = {
         "student": _profile_context(profile),
         "student_input": request_data,
+        "placeai_skill_passport_evidence": evidence_snapshot or {
+            "version": "placeai-roadmap-evidence-1",
+            "supportable_record_count": 0,
+            "counts": {},
+            "skill_tags": [],
+            "items": [],
+            "note": "No supportable private PlaceAI evidence is currently available for this roadmap.",
+        },
         "placeai_public_market_context": _public_market_context(db),
     }
     today = date.today().isoformat()
@@ -259,6 +268,18 @@ and current job-market evidence. Do not claim a skill is in demand unless curren
 Create a realistic learning roadmap grounded in BOTH:
 1. the student's current profile and explicit interests/goals, and
 2. the current market research you perform now.
+
+STARTING-POINT EVIDENCE RULES:
+- student_input.current_skills are SELF-REPORTED starting claims. Preserve them as the student's input.
+- placeai_skill_passport_evidence is a separate private evidence snapshot. Use each record only according to its
+  evidence_class, verification and limitation.
+- Do NOT remove or contradict a self-reported skill merely because PlaceAI has no evidence for it.
+- Do NOT infer broad mastery, employability, hiring readiness or job readiness from PlaceAI evidence or skill tags.
+- practice_observed is assisted practice, not independent verification.
+- simulated_workplace is simulation, not employment.
+- project_contribution is student-recorded, not independent skill verification.
+- PlaceAI evidence may justify a validation/reinforcement step, but it MUST NOT be cited as evidence of current market demand.
+- Market-demand claims must come only from the fresh web research and cited public-market evidence.
 
 The plan must be actionable for a student, not a generic list. Avoid guaranteeing employment, salary,
 interviews or placement. Do not recommend unethical shortcuts. Estimate time based on the requested

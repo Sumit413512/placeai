@@ -201,3 +201,11 @@ def segmented_policy_compatibility(monkeypatch):
     """Keep coverage of the optional future segmented policy, explicitly disabled today."""
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "student_unified_access", False)
+
+
+def test_roadmap_routes_are_private_no_store_and_noindex():
+    source = open("app/app.py", encoding="utf-8").read()
+    private_block = source.split('if path.startswith((', 1)[1].split(')):', 1)[0]
+    assert '"/roadmap"' in private_block
+    assert 'response.headers["Cache-Control"] = "private, no-store"' in source
+    assert 'response.headers["X-Robots-Tag"] = "noindex, nofollow"' in source

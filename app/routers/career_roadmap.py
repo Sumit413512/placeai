@@ -15,6 +15,7 @@ from app.roadmap_access import ensure_roadmap_access, roadmap_access_status
 from app.roadmap_models import CareerRoadmap
 from app.roadmap_market import safe_gateway_diagnostics
 from app.roadmap_service import generate_market_roadmap
+from app import skill_passport
 
 router = APIRouter(prefix="/roadmap", tags=["Career Roadmap"])
 LOGGER = logging.getLogger("placeai.roadmap")
@@ -115,7 +116,8 @@ def _record_generation_failure(
 
 
 def _serialize(row: CareerRoadmap) -> dict[str, Any]:
-    roadmap = row.roadmap
+    roadmap = dict(row.roadmap)
+    evidence_snapshot = roadmap.pop("placeai_evidence_snapshot", {})
     return {
         "id": row.id,
         "title": row.title,
@@ -125,6 +127,7 @@ def _serialize(row: CareerRoadmap) -> dict[str, Any]:
         "input": row.request_input,
         "market_snapshot": row.market_snapshot,
         "roadmap": roadmap,
+        "evidence_snapshot": evidence_snapshot if isinstance(evidence_snapshot, dict) else {},
         "sources": row.sources,
         "estimated_days": roadmap.get("estimated_days"),
         "weekly_hours": roadmap.get("weekly_hours"),
@@ -207,6 +210,7 @@ def generate_roadmap(
     access = ensure_roadmap_access(current_user, db)
     profile = _profile(current_user, db)
     request_data = request.model_dump()
+    evidence_snapshot = skill_passport.roadmap_evidence_snapshot(db, current_user, limit=12)
     provider_diagnostics: dict[str, Any] = {}
     LOGGER.info(
         "Career roadmap generation started access_source=%s region=%s target_role_present=%s",
@@ -219,6 +223,7 @@ def generate_roadmap(
             db=db,
             profile=profile,
             request_data=request_data,
+            evidence_snapshot=evidence_snapshot,
             gateway_token=http_request.headers.get("x-vercel-oidc-token"),
             provider_diagnostics=provider_diagnostics,
         )
@@ -271,6 +276,8 @@ def generate_roadmap(
         len(sources),
         len(roadmap.get("phases") or []),
     )
+    roadmap = dict(roadmap)
+    roadmap["placeai_evidence_snapshot"] = evidence_snapshot
 
     row = CareerRoadmap(
         student_id=profile.id,
@@ -308,6 +315,7 @@ def generate_roadmap(
         "target_role": row.target_role,
         "target_field": row.target_field,
         "source_count": len(sources),
+        "supportable_evidence_count": int(evidence_snapshot.get("supportable_record_count") or 0),
         "access_source": access["access_source"],
         **safe_gateway_diagnostics(provider_diagnostics),
     }

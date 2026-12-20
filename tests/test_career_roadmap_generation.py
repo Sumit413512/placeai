@@ -7,9 +7,10 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from app import roadmap_market
+from app import roadmap_market, roadmap_service
 from app.roadmap_market import _extract_sources
 from app.roadmap_service import normalize_roadmap_payload
+from app.routers import career_roadmap
 
 
 def test_normalize_roadmap_uses_phase_duration_as_canonical_total():
@@ -644,3 +645,154 @@ def test_gateway_diagnostics_reject_arbitrary_values():
         "response": "private response",
     }) == {}
     assert roadmap_market.safe_gateway_diagnostics(None) == {}
+
+
+def test_roadmap_generation_prompt_separates_self_reported_skills_from_placeai_evidence(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(roadmap_service, "_public_market_context", lambda db: {
+        "public_placeai_jobs_sampled": 0,
+        "frequent_public_role_titles": [],
+        "frequent_required_skills": [],
+    })
+
+    payload = {
+        "title": "Backend Engineer Career Roadmap",
+        "market_snapshot": {
+            "region": "India",
+            "target_roles": ["Backend Engineer"],
+            "demand_signals": ["Current signal"],
+            "in_demand_skills": ["Python", "SQL"],
+            "tools_and_technologies": ["Python"],
+            "entry_level_expectations": ["Build practical projects"],
+            "market_notes": ["Market changes over time"],
+        },
+        "weekly_hours": 10,
+        "learning_pattern": {
+            "recommended_style": "Project-first",
+            "weekly_cycle": "Learn, build, review",
+            "daily_session": "Focused practice",
+            "revision_strategy": "Weekly review",
+        },
+        "phases": [{
+            "phase": 1,
+            "name": "Foundation",
+            "days": 30,
+            "outcomes": ["Build one backend exercise"],
+            "skills": [{"name": "Python", "level": "working", "why": "Current market evidence"}],
+            "projects": [],
+            "practice": ["Write and test code"],
+            "milestone": "Complete the exercise",
+        }],
+        "advanced_next_steps": [],
+        "portfolio_plan": [],
+        "interview_preparation": [],
+    }
+
+    def fake_search(prompt, *, gateway_token=None):
+        seen["prompt"] = prompt
+        seen["gateway_token"] = gateway_token
+        return json.dumps(payload), [{"title": "Market source", "url": "https://example.com/market"}], "gpt-test"
+
+    monkeypatch.setattr(roadmap_service, "search_current_market", fake_search)
+
+    request_data = {
+        "interests": [],
+        "target_roles": ["Backend Engineer"],
+        "target_fields": ["Software"],
+        "current_skills": ["Python", "FastAPI"],
+        "experience_level": "beginner",
+        "market_region": "India",
+        "hours_per_week": 10,
+        "desired_timeline_days": 90,
+        "learning_style": None,
+        "goals_constraints": None,
+    }
+    snapshot = {
+        "version": "placeai-roadmap-evidence-1",
+        "supportable_record_count": 1,
+        "counts": {
+            "independently_assessed": 1,
+            "simulated_workplace": 0,
+            "practice_observed": 0,
+            "project_contribution": 0,
+        },
+        "skill_tags": ["python", "variables"],
+        "items": [{
+            "evidence_class": "independently_assessed",
+            "title": "Variables and expressions",
+            "verification": "specific_placeai_assessment",
+            "limitation": "Specific PlaceAI assessment evidence; not broad skill mastery.",
+            "skill_tags": ["python", "variables"],
+        }],
+        "note": "No mastery score.",
+    }
+    profile = SimpleNamespace(
+        degree="B.Tech",
+        branch="CSE",
+        graduation_year=2027,
+        cgpa=None,
+        skills=["Python", "FastAPI"],
+        desired_roles=["Backend Engineer"],
+        certifications=[],
+        resume=None,
+    )
+
+    roadmap, sources, model = roadmap_service.generate_market_roadmap(
+        db=object(),
+        profile=profile,
+        request_data=request_data,
+        evidence_snapshot=snapshot,
+        gateway_token="runtime-token",
+    )
+
+    prompt = seen["prompt"]
+    assert '"current_skills": [' in prompt
+    assert '"Python"' in prompt and '"FastAPI"' in prompt
+    assert '"placeai_skill_passport_evidence"' in prompt
+    assert "Specific PlaceAI assessment evidence; not broad skill mastery." in prompt
+    assert "current_skills are SELF-REPORTED starting claims" in prompt
+    assert "Do NOT remove or contradict a self-reported skill" in prompt
+    assert "Do NOT infer broad mastery, employability, hiring readiness or job readiness" in prompt
+    assert "MUST NOT be cited as evidence of current market demand" in prompt
+    assert seen["gateway_token"] == "runtime-token"
+    assert roadmap["title"] == "Backend Engineer Career Roadmap"
+    assert sources == [{"title": "Market source", "url": "https://example.com/market"}]
+    assert model == "gpt-test"
+
+
+def test_saved_roadmap_serializes_server_evidence_snapshot_separately():
+    snapshot = {
+        "version": "placeai-roadmap-evidence-1",
+        "supportable_record_count": 1,
+        "counts": {"independently_assessed": 1},
+        "skill_tags": ["python"],
+        "items": [],
+        "note": "Separate evidence.",
+    }
+    row = SimpleNamespace(
+        id="roadmap-1",
+        title="Backend Roadmap",
+        target_role="Backend Engineer",
+        target_field="Software",
+        market_region="India",
+        request_input={"current_skills": ["Python", "FastAPI"]},
+        market_snapshot={"region": "India"},
+        roadmap={
+            "estimated_days": 90,
+            "weekly_hours": 10,
+            "phases": [],
+            "disclaimer": "Guidance only.",
+            "placeai_evidence_snapshot": snapshot,
+        },
+        sources=[{"title": "Source", "url": "https://example.com"}],
+        ai_provider="openai",
+        ai_model="gpt-test",
+        created_at="2026-12-05T00:00:00Z",
+        updated_at="2026-12-05T00:00:00Z",
+    )
+
+    serialized = career_roadmap._serialize(row)
+    assert serialized["input"]["current_skills"] == ["Python", "FastAPI"]
+    assert serialized["evidence_snapshot"] == snapshot
+    assert "placeai_evidence_snapshot" not in serialized["roadmap"]
+    assert serialized["sources"] == [{"title": "Source", "url": "https://example.com"}]

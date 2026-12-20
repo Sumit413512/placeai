@@ -620,3 +620,208 @@ def test_full_assessment_ordering_is_stable_within_each_section():
     assert [item["question"] for item in ordered] == [
         "technical-a", "technical-b", "coding-a", "coding-b"
     ]
+
+
+def _blueprint_questions_for_evidence_injection():
+    questions = []
+    qid = 1
+    for section, _, count in mock_interview_v2.ASSESSMENT_BLUEPRINT:
+        for index in range(count):
+            questions.append({
+                "question_id": qid,
+                "question": f"{section} baseline {index + 1}",
+                "section": section,
+                "category": section,
+                "difficulty": "medium",
+                "answer_type": "audio" if section in {"resume", "role", "situational"} else (
+                    "video" if section == "behavioral" else ("code" if section == "coding" else "mcq")
+                ),
+                "options": [],
+                "correct_answer": "",
+            })
+            qid += 1
+    return questions
+
+
+@pytest.mark.parametrize(
+    "evidence,required_text",
+    [
+        ({
+            "evidence_class": "independently_assessed",
+            "title": "Variables and expressions",
+            "assessment_version": "1",
+            "verification": "specific_placeai_assessment",
+            "limitation": "One specific PlaceAI assessment; not broad skill mastery.",
+        }, "passed independent assessment record"),
+        ({
+            "evidence_class": "simulated_workplace",
+            "title": "Junior Backend Developer · CART-214",
+            "ticket_id": "CART-214",
+            "scenario_version": "1",
+            "verification": "placeai_simulation",
+            "limitation": "Simulated workplace evidence; not employment history.",
+        }, "simulation, not employment"),
+        ({
+            "evidence_class": "project_contribution",
+            "title": "Calculate total",
+            "project_title": "Campus expense tracker",
+            "concept_title": "Variables and expressions",
+            "verification": "student_recorded_contribution",
+            "limitation": "Student-recorded Builder contribution; not independent skill verification.",
+        }, "student-recorded"),
+    ],
+)
+def test_evidence_defence_replaces_one_resume_item_without_changing_blueprint(evidence, required_text):
+    questions = _blueprint_questions_for_evidence_injection()
+    before_ids = [item["question_id"] for item in questions]
+    expected_resume_slot = [item for item in questions if item["section"] == "resume"][-1]
+    expected_resume_id = expected_resume_slot["question_id"]
+    expected_resume_difficulty = expected_resume_slot["difficulty"]
+    before_counts = {
+        section: sum(item["section"] == section for item in questions)
+        for section, _, _ in mock_interview_v2.ASSESSMENT_BLUEPRINT
+    }
+
+    injected = mock_interview_v2._inject_evidence_defence_question(
+        questions,
+        job=_demo_job(),
+        evidence_context=[evidence],
+    )
+
+    assert injected == 1
+    assert len(questions) == 50
+    assert [item["question_id"] for item in questions] == before_ids
+    assert {
+        section: sum(item["section"] == section for item in questions)
+        for section, _, _ in mock_interview_v2.ASSESSMENT_BLUEPRINT
+    } == before_counts
+    assert sum(item["section"] == "resume" for item in questions) == 4
+    grounded = [item for item in questions if item.get("evidence_grounding")]
+    assert len(grounded) == 1
+    assert grounded[0]["answer_type"] == "audio"
+    assert grounded[0]["section"] == "resume"
+    assert grounded[0]["question_id"] == expected_resume_id
+    assert grounded[0]["difficulty"] == expected_resume_difficulty
+    assert required_text.lower() in grounded[0]["question"].lower()
+    assert "score" not in grounded[0]
+    assert set(grounded[0]["evidence_grounding"]) == {
+        "evidence_class", "title", "verification", "limitation"
+    }
+
+
+def test_evidence_defence_does_nothing_without_supportable_context():
+    questions = _blueprint_questions_for_evidence_injection()
+    original = json.loads(json.dumps(questions))
+    assert mock_interview_v2._inject_evidence_defence_question(
+        questions, job=_demo_job(), evidence_context=[]
+    ) == 0
+    assert questions == original
+
+
+def test_question_generation_prompt_receives_only_bounded_evidence_context():
+    evidence = [{
+        "evidence_class": "independently_assessed",
+        "title": "Variables and expressions",
+        "assessment_version": "1",
+        "verification": "specific_placeai_assessment",
+        "limitation": "One specific PlaceAI assessment; not broad skill mastery.",
+    }]
+    prompt = mock_interview_v2._question_prompt(
+        profile=_demo_profile(),
+        job=_demo_job(),
+        focus="balanced",
+        difficulty="mixed",
+        count=50,
+        avoid=[],
+        evidence_context=evidence,
+    )
+    assert '"placeai_evidence"' in prompt
+    assert "Variables and expressions" in prompt
+    assert "does not grant" in prompt
+    assert "not broad skill mastery" in prompt
+    assert "Do NOT cite, paraphrase or build a question around PLACEAI_EVIDENCE" in prompt
+    for forbidden in ("submission_digest", "source_id", "workspace_source", "initial_patch_digest"):
+        assert forbidden not in prompt
+
+
+def test_evidence_context_is_metadata_only_when_ai_generation_falls_back(monkeypatch):
+    monkeypatch.setattr(
+        mock_interview_v2, "_call_interview_ai",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("provider down")),
+    )
+    evidence = [{
+        "evidence_class": "project_contribution",
+        "title": "Calculate total",
+        "project_title": "Campus expense tracker",
+        "verification": "student_recorded_contribution",
+        "limitation": "Student-recorded Builder contribution; not independent skill verification.",
+    }]
+    questions, meta = mock_interview_v2._generate_unique_questions(
+        profile=_demo_profile(),
+        job=_demo_job(),
+        focus="balanced",
+        difficulty="mixed",
+        count=5,
+        previous=[],
+        evidence_context=evidence,
+    )
+    assert len(questions) == 5
+    assert meta["evidence_context_count"] == 1
+    assert "bounded supportable PlaceAI evidence" in meta["grounding"]
+    # Practice generation remains ordinary in this slice; deterministic defence
+    # injection is reserved for the standardized assessment start path.
+    assert not any(item.get("evidence_grounding") for item in questions)
+
+
+def test_subjective_grading_explicitly_gives_prior_evidence_zero_credit():
+    item = {
+        "question_id": 1,
+        "question": (
+            "PlaceAI has a passed independent assessment record for Variables and expressions. "
+            "Using a fresh example, explain the concept and how you would verify it."
+        ),
+        "answer": "I would use variables to calculate a total and test normal and boundary inputs.",
+        "section": "resume",
+        "category": "resume",
+        "difficulty": "hard",
+        "evidence_grounding": {
+            "evidence_class": "independently_assessed",
+            "verification": "specific_placeai_assessment",
+        },
+    }
+    prompt = mock_interview_v2._subjective_prompt(
+        profile=_demo_profile(),
+        job=_demo_job(),
+        items=[item],
+    )
+    assert "earns ZERO score credit" in prompt
+    assert "Grade only what the candidate demonstrates in the CURRENT answer" in prompt
+    # Internal grounding metadata is not passed to the subjective evaluator.
+    assert "specific_placeai_assessment" not in prompt
+
+
+def test_practice_fallback_is_bounded_when_ai_is_down_and_skill_pool_is_small(monkeypatch):
+    profile = _demo_profile()
+    profile.skills = ["Python"]
+    job = _demo_job()
+    job.required_skills = ["Python"]
+
+    monkeypatch.setattr(
+        mock_interview_v2,
+        "_call_interview_ai",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("provider down")),
+    )
+    questions, meta = mock_interview_v2._generate_unique_questions(
+        profile=profile,
+        job=job,
+        focus="balanced",
+        difficulty="mixed",
+        count=15,
+        previous=[],
+    )
+
+    assert len(questions) == 15
+    assert meta["generation_mode"] == "resilient_fallback"
+    normalized = [mock_interview_v2._question_norm(item["question"]) for item in questions]
+    assert len(set(normalized)) == 15
+    assert any("Practice checkpoint" in item["question"] for item in questions)
