@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import require_student
 from app.models import User
-from app.lab_models import BuilderProject, BuilderTask
+from app.lab_models import BuilderProject, BuilderTask, CodingAssessmentAttempt, CodingEvidence
 from app.routers.coding_lab import require_labs, lesson_key, limit
 from app.study_service import lock_owner
 from app.coding_lab_engine import public_lesson
@@ -69,7 +69,9 @@ def create(body: ProjectInput, request: Request, user: User = Depends(require_st
     if db.query(BuilderProject).filter_by(owner_id=user.id).count() >= 20:
         raise HTTPException(409, "Project limit reached.")
     row = BuilderProject(owner_id=user.id, request_id=str(body.request_id), title=body.title, problem=body.problem)
-    db.add(row); db.commit(); db.refresh(row)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
     return project_data(row)
 
 
@@ -77,7 +79,25 @@ def create(body: ProjectInput, request: Request, user: User = Depends(require_st
 def detail(project_id: str, user: User = Depends(require_student), db: Session = Depends(get_db)):
     row = owned(db, user, project_id)
     tasks = db.query(BuilderTask).filter_by(project_id=row.id).order_by(BuilderTask.created_at, BuilderTask.id).all()
-    return {**project_data(row), "tasks": [task_data(task) for task in tasks]}
+    linked = sorted({task.concept_id for task in tasks if task.concept_id})
+    passed = {concept for (concept,) in db.query(CodingEvidence.lesson_id).filter(
+        CodingEvidence.user_id == user.id, CodingEvidence.kind == "challenge",
+        CodingEvidence.correct.is_(True), CodingEvidence.lesson_id.in_(linked or [""])).distinct().all()}
+    independently_assessed = {concept for (concept,) in db.query(CodingAssessmentAttempt.concept_id).filter(
+        CodingAssessmentAttempt.user_id == user.id,
+        CodingAssessmentAttempt.state == "submitted",
+        CodingAssessmentAttempt.passed.is_(True),
+        CodingAssessmentAttempt.concept_id.in_(linked or [""])).distinct().all()}
+    return {**project_data(row), "tasks": [task_data(task) for task in tasks],
+            "evidence": {"tasks_total": len(tasks),
+                         "tasks_completed": sum(1 for task in tasks if task.completed),
+                         "linked_concepts": linked,
+                         "practiced_concepts": sorted(passed),
+                         "independently_assessed_concepts": sorted(independently_assessed),
+                         "basis": (
+                             "Owner task records, server-checked Coding Lab practice, and "
+                             "versioned independent assessment evidence."
+                         )}}
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
@@ -95,7 +115,9 @@ def task(project_id: str, body: TaskInput, request: Request, user: User = Depend
     if db.query(BuilderTask).filter_by(project_id=row.id).count() >= 100:
         raise HTTPException(409, "Task limit reached.")
     item = BuilderTask(project_id=row.id, request_id=str(body.request_id), title=body.title, concept_id=body.concept_id)
-    db.add(item); db.commit(); db.refresh(item)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
     return task_data(item)
 
 

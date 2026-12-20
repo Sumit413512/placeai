@@ -181,6 +181,19 @@ def normalize_roadmap_payload(payload: dict[str, Any], *, request_data: dict[str
     }
 
 
+def _attach_evidence_snapshot(
+    roadmap: dict[str, Any],
+    evidence_snapshot: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Attach only the server-owned snapshot after provider normalization."""
+    output = dict(roadmap)
+    snapshot = evidence_snapshot if isinstance(evidence_snapshot, dict) else {}
+    output["_placeai_evidence_snapshot"] = json.loads(
+        json.dumps(snapshot, ensure_ascii=False)
+    )
+    return output
+
+
 def _public_market_context(db: Session) -> dict[str, Any]:
     rows = (
         db.query(Job)
@@ -228,22 +241,39 @@ def generate_market_roadmap(
     db: Session,
     profile: StudentProfile,
     request_data: dict[str, Any],
+    evidence_snapshot: dict[str, Any] | None = None,
     gateway_token: str | None = None,
     provider_diagnostics: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, str]], str]:
     if os.getenv("ROADMAP_RESEARCH_PROVIDER", "").lower() == "public":
         try:
-            payload, sources, model = build_public_market_roadmap(request_data)
+            payload, sources, model = build_public_market_roadmap(
+                request_data,
+                evidence_snapshot=evidence_snapshot,
+            )
             normalized = normalize_roadmap_payload(payload, request_data=request_data)
             if not normalized["phases"]:
                 raise PublicMarketFallbackUnavailable("No actionable phases")
-            return normalized, sources, model
+            return _attach_evidence_snapshot(normalized, evidence_snapshot), sources, model
         except PublicMarketFallbackUnavailable as error:
             raise HTTPException(503, {"code": "CURRENT_MARKET_RESEARCH_UNAVAILABLE",
                                      "message": "Fresh public-market evidence is insufficient for this role and region. Try another target or retry later; no unsupported demand claims were generated."}) from error
     evidence = {
         "student": _profile_context(profile),
-        "student_input": request_data,
+        "student_input": {
+            **request_data,
+            "current_skills_semantics": (
+                "Student-reported starting point. Do not treat these skills as verified unless separately supported "
+                "by placeai_supportable_evidence."
+            ),
+        },
+        "placeai_supportable_evidence": evidence_snapshot or {
+            "version": "placeai-roadmap-evidence-1",
+            "records": [],
+            "supportable_tags": [],
+            "record_count": 0,
+            "scoring": False,
+        },
         "placeai_public_market_context": _public_market_context(db),
     }
     today = date.today().isoformat()
@@ -259,6 +289,18 @@ and current job-market evidence. Do not claim a skill is in demand unless curren
 Create a realistic learning roadmap grounded in BOTH:
 1. the student's current profile and explicit interests/goals, and
 2. the current market research you perform now.
+
+STARTING-POINT EVIDENCE RULES:
+- student_input.current_skills and student.profile_skills are self-reported, not verified capability.
+- placeai_supportable_evidence is server-owned, narrow evidence context. It does not prove broad mastery,
+  employability, hiring readiness or employment.
+- For market-priority skills with supportable evidence, prefer deepen/apply/transfer steps rather than pretending
+  the student has mastered the whole skill.
+- For self-reported market-priority skills without supportable evidence, include a validation step before treating
+  the skill as established.
+- For market-priority skills that are neither reported nor supported, include learn/build/verify steps.
+- Simulated workplace evidence is simulation, not employment. Builder contributions are student-recorded.
+- Do not place, recreate or modify the server evidence snapshot in your JSON output; PlaceAI attaches it after normalization.
 
 The plan must be actionable for a student, not a generic list. Avoid guaranteeing employment, salary,
 interviews or placement. Do not recommend unethical shortcuts. Estimate time based on the requested
@@ -316,7 +358,10 @@ Student and PlaceAI evidence:
         if provider_exc.status_code != 503:
             raise
         try:
-            public_payload, sources, model = build_public_market_roadmap(request_data)
+            public_payload, sources, model = build_public_market_roadmap(
+                request_data,
+                evidence_snapshot=evidence_snapshot,
+            )
             normalized = normalize_roadmap_payload(public_payload, request_data=request_data)
             if not normalized["phases"]:
                 raise PublicMarketFallbackUnavailable("Public market fallback returned no actionable phases")
@@ -327,7 +372,7 @@ Student and PlaceAI evidence:
                 len(sources),
                 len(normalized["phases"]),
             )
-            return normalized, sources, model
+            return _attach_evidence_snapshot(normalized, evidence_snapshot), sources, model
         except PublicMarketFallbackUnavailable:
             LOGGER.warning("Career roadmap live public-market fallback unavailable")
             raise provider_exc
@@ -359,4 +404,4 @@ Student and PlaceAI evidence:
                 "message": "Current-market research did not return an actionable learning plan. Please try again.",
             },
         )
-    return normalized, sources, model
+    return _attach_evidence_snapshot(normalized, evidence_snapshot), sources, model

@@ -52,7 +52,7 @@ ASSET_INJECTION = (
     f'<script src="/static/integration-readiness.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/ai-readiness.js?v={ASSET_VERSION}" defer></script>\n'
     f'<script src="/static/workspace-experience.js?v=20261123-student-guidance1" defer></script>\n'
-    f'<script src="/static/career-roadmap.js?v=20261123-student-guidance1" defer></script>\n'
+    f'<script src="/static/career-roadmap.js?v=20261205-evidence-start1" defer></script>\n'
     f'<script src="/static/legal-links.js?v=20261202-account-routing" defer></script>\n'
 )
 

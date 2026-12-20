@@ -8,14 +8,14 @@ import pytest
 from app.billing_models import StudentSubscription
 from app.database import Base, SessionLocal, engine
 from app.models import AuditEvent, Organization, StudentProfile, User, UserRole, generate_uuid, utcnow
-from app.routers.career_roadmap import _record_generation_failure
+from app.routers.career_roadmap import _record_generation_failure, _serialize
 from app.roadmap_access import (
     CAREER_ROADMAP_FEATURE_CODE,
     CAREER_ROADMAP_ONE_TIME_PRICE_PAISE,
     ensure_roadmap_access,
     roadmap_access_status,
 )
-from app.roadmap_models import StudentFeaturePurchase
+from app.roadmap_models import CareerRoadmap, StudentFeaturePurchase
 from app.student_entitlements import student_access_status
 from app.utils import get_hashed_password
 
@@ -201,3 +201,79 @@ def segmented_policy_compatibility(monkeypatch):
     """Keep coverage of the optional future segmented policy, explicitly disabled today."""
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "student_unified_access", False)
+
+
+def test_saved_roadmap_serializes_generation_time_evidence_snapshot_separately():
+    snapshot = {
+        "version": "placeai-roadmap-evidence-1",
+        "records": [{
+            "evidence_class": "independently_assessed",
+            "title": "Variables and expressions",
+            "tags": ["python", "variables"],
+            "verification": "specific_placeai_assessment",
+            "limitation": "Specific assessment evidence; not broad skill mastery.",
+        }],
+        "supportable_tags": ["python", "variables"],
+        "record_count": 1,
+        "scoring": False,
+    }
+    row = CareerRoadmap(
+        student_id="student-1",
+        title="Backend roadmap",
+        target_role="Backend Engineer",
+        market_region="India",
+        ai_provider="test",
+        ai_model="test",
+    )
+    row.request_input = {
+        "target_roles": ["Backend Engineer"],
+        "target_fields": [],
+        "interests": ["backend"],
+        "current_skills": ["Python", "SQL"],
+        "market_region": "India",
+        "hours_per_week": 10,
+    }
+    row.market_snapshot = {"region": "India", "in_demand_skills": ["Python", "SQL"]}
+    row.roadmap = {
+        "title": "Backend roadmap",
+        "estimated_days": 60,
+        "weekly_hours": 10,
+        "phases": [],
+        "disclaimer": "Guidance only.",
+        "_placeai_evidence_snapshot": snapshot,
+    }
+    row.sources = [{"title": "Source", "url": "https://example.com"}]
+
+    payload = _serialize(row)
+    assert payload["input"]["current_skills"] == ["Python", "SQL"]
+    assert payload["evidence_snapshot"] == snapshot
+    assert "_placeai_evidence_snapshot" not in payload["roadmap"]
+
+    # Serialization must reflect the stored generation-time snapshot rather than
+    # recomputing from whatever evidence the student may earn later.
+    later_evidence = {"supportable_tags": ["python", "sql"], "record_count": 2}
+    assert payload["evidence_snapshot"] != later_evidence
+    assert payload["evidence_snapshot"]["supportable_tags"] == ["python", "variables"]
+
+
+def test_old_saved_roadmap_without_evidence_snapshot_remains_readable():
+    row = CareerRoadmap(
+        student_id="student-old",
+        title="Legacy roadmap",
+        market_region="India",
+    )
+    row.request_input = {"current_skills": ["Python"]}
+    row.market_snapshot = {"region": "India"}
+    row.roadmap = {
+        "title": "Legacy roadmap",
+        "estimated_days": 90,
+        "weekly_hours": 8,
+        "phases": [],
+        "disclaimer": "Guidance only.",
+    }
+    row.sources = []
+
+    payload = _serialize(row)
+    assert payload["evidence_snapshot"] is None
+    assert payload["roadmap"]["title"] == "Legacy roadmap"
+    assert payload["input"]["current_skills"] == ["Python"]

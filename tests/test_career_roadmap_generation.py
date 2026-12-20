@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from app import roadmap_market
 from app.roadmap_market import _extract_sources
 from app.roadmap_service import normalize_roadmap_payload
+from app.routers.career_roadmap import CareerRoadmapRequest
 
 
 def test_normalize_roadmap_uses_phase_duration_as_canonical_total():
@@ -644,3 +645,23 @@ def test_gateway_diagnostics_reject_arbitrary_values():
         "response": "private response",
     }) == {}
     assert roadmap_market.safe_gateway_diagnostics(None) == {}
+
+
+def test_client_cannot_supply_server_owned_roadmap_evidence_snapshot():
+    request = CareerRoadmapRequest.model_validate({
+        "target_roles": ["Backend Engineer"],
+        "current_skills": ["Python", "SQL"],
+        "market_region": "India",
+        "hours_per_week": 10,
+        "evidence_snapshot": {
+            "supportable_tags": ["fabricated"],
+            "records": [{"title": "client fabricated evidence"}],
+        },
+        "_placeai_evidence_snapshot": {
+            "supportable_tags": ["fabricated-internal"],
+        },
+    })
+    payload = request.model_dump()
+    assert payload["current_skills"] == ["Python", "SQL"]
+    assert "evidence_snapshot" not in payload
+    assert "_placeai_evidence_snapshot" not in payload

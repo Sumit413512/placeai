@@ -63,3 +63,31 @@ def test_roadmap_failures_use_safe_actionable_codes():
     assert "CURRENT_MARKET_SOURCES_MISSING" in roadmap
     assert "Your roadmap was not generated from stale assumptions." in roadmap
     assert "toast('Roadmap generation failed', error.message" not in roadmap
+
+
+def test_career_roadmap_distinguishes_reported_skills_from_supportable_evidence():
+    roadmap = Path("app/static/career-roadmap.js").read_text(encoding="utf-8")
+    public_roadmap = Path("public/static/career-roadmap.js").read_text(encoding="utf-8")
+
+    assert roadmap == public_roadmap
+    assert "evidenceStartingPointHtml" in roadmap
+    assert "Your PlaceAI evidence starting point" in roadmap
+    assert "Reported + related evidence" in roadmap
+    assert "Reported only — validate next" in roadmap
+    assert "No score is generated" in roadmap
+    assert "not broad mastery or hiring readiness" in roadmap
+    assert "Simulation is not employment" in roadmap
+    assert "const supportableSkills = new Set" in roadmap
+    assert ".filter(skill => !supportableSkills.has(normalizeSkill(skill)))" in roadmap
+    assert roadmap.index("evidenceStartingPointHtml(latest, esc)") < roadmap.index("roadmapHtml(latest, esc, fmtDate)")
+
+
+def test_career_roadmap_evidence_module_is_cache_versioned_everywhere():
+    app_py = Path("app/app.py").read_text(encoding="utf-8")
+    loader = Path("public/static/app.js").read_text(encoding="utf-8")
+    gateway = Path("render_proxy.py").read_text(encoding="utf-8")
+
+    expected = "career-roadmap.js?v=20261205-evidence-start1"
+    assert expected in app_py
+    assert expected in loader
+    assert expected in gateway
