@@ -124,7 +124,7 @@ def _bounded_reasoning(value: object) -> str:
     """Accept text only; redact identifiers before truncation so no partial contact leaks remain."""
     if not isinstance(value, str):
         return ""
-    text = re.sub(r"[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]", " ", value)
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", value)
     text = _RANKING_EMAIL_RE.sub("[redacted contact]", text)
     text = _RANKING_PHONE_RE.sub("[redacted contact]", text)
     return text.strip()[:MAX_AI_REASONING_CHARS]
