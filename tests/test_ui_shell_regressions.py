@@ -140,3 +140,38 @@ def test_auth_role_focus_contract_and_mirror_equivalence() -> None:
     assert 'id="auth-create-title"' in embedded
     assert 'id="auth-reset-title"' in embedded
     assert 'aria-label="Dialog"' in embedded
+
+
+def test_resume_passport_alignment_keeps_workspace_mirrors_and_bootstrap_contract() -> None:
+    core = (ROOT / "app/static/app.js").read_text(encoding="utf-8")
+    public_core = (ROOT / "public/static/app-core.js").read_text(encoding="utf-8")
+    css = (ROOT / "app/static/app.css").read_text(encoding="utf-8")
+    public_css = (ROOT / "public/static/app.css").read_text(encoding="utf-8")
+    loader = (ROOT / "public/static/app.js").read_text(encoding="utf-8")
+    html = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
+    public_html = (ROOT / "public/index.html").read_text(encoding="utf-8")
+    embedded = (ROOT / "app/embedded_pages.py").read_text(encoding="utf-8")
+
+    assert core == public_core
+    assert css == public_css
+    assert html == public_html
+    assert "__PLACEAI_PRODUCTION_BOOTSTRAP__" in loader
+    assert "app-core.js?v=20261205-resume-passport1" in loader
+    assert "app.js?v=20261205-resume-passport1" in html
+    assert "app.js?v=20261205-resume-passport1" in embedded
+    assert "/static/app.css?v=20261205-resume-passport1" in html
+    assert "/static/app.css?v=20261205-resume-passport1" in embedded
+
+    assert 'id="resume-passport-alignment"' in core
+    assert "PlaceAI evidence alignment" in core
+    assert "does not change ATS score" in core
+    assert "ats_score_effect" not in core  # UI consumes categories, never a hidden score.
+    assert ".resume-passport-alignment" in css
+    assert "resume-passport-status" in css
+
+
+def test_resume_private_surface_is_never_publicly_cacheable() -> None:
+    response = client.get("/students/resume/evidence?include_preparation=false")
+    assert response.status_code in {401, 403}
+    assert response.headers.get("cache-control") == "private, no-store"
+    assert response.headers.get("x-robots-tag") == "noindex, nofollow"
