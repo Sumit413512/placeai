@@ -267,7 +267,7 @@ def test_ai_candidate_ranking_sanitizes_before_database_persistence(monkeypatch)
 
     monkeypatch.setattr(ai_router, "get_gemini_client", lambda: object())
     def fake_ranking_response(_client, prompt):
-        candidate_rows = json.loads(prompt.split("Candidates:\\n", 1)[1])
+        candidate_rows = json.loads(prompt.split("Candidates:\n", 1)[1])
         return json.dumps([
             {
                 "candidate_ref": row["candidate_ref"],
