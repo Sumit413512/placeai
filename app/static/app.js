@@ -63,6 +63,7 @@
   navIcons['learning-hub'] = navIcons.documents;
   navIcons['study-tracker'] = navIcons.roadmap;
   navIcons['coding-lab'] = navIcons.documents;
+  navIcons['virtual-company'] = navIcons.opportunities;
   navIcons['builder-lab'] = navIcons.roadmap;
   navIcons['verified-jobs'] = navIcons.opportunities;
   navIcons['external-opportunities'] = navIcons.opportunities;
@@ -314,7 +315,13 @@
       items = [...items, ['Account','billing','Plan & billing']];
     }
     if (state.me.role === 'student' && state.codingLabEnabled) {
-      items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
+      items = items.flatMap(item => {
+        if(item[1] !== 'learning-hub')return [item];
+        const labs=[['Learning','learning-hub',item[2]],['Learning','coding-lab','Coding Lab']];
+        if(state.virtualCompanyEnabled)labs.push(['Learning','virtual-company','Virtual Company']);
+        labs.push(['Learning','builder-lab','Builder Lab']);
+        return labs;
+      });
     }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
@@ -616,11 +623,19 @@
       try { state.studentAccess = await api('/billing/status'); } catch { state.studentAccess = null; }
     }
     state.codingLabEnabled = false;
+    state.virtualCompanyEnabled = false;
     state.labStorageMode = null;
     state.labLessonId = null;
     state.builderProjectId = null;
     if (state.me.role === 'student') {
-      try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
+      try {
+        const labs = await api('/coding-lab/status');
+        state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode;
+        if(state.codingLabEnabled){
+          try{const company=await api('/virtual-company/status');state.virtualCompanyEnabled=company.enabled===true;}
+          catch{state.virtualCompanyEnabled=false;}
+        }
+      } catch { /* existing workspace remains available */ }
     }
     mountNav();
     await updateNotificationBadge();
@@ -969,75 +984,344 @@
     const [data, progress] = await Promise.all([api('/coding-lab/lessons'), api('/coding-lab/progress')]);
     if (state.view !== 'coding-lab') return;
     const root = document.createElement('section');
-    root.className = 'panel';
-    root.style.minWidth='0';
-    root.innerHTML = '<div class="panel-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · restricted Python</span></div>'+
-      '<p data-lab-storage></p><p data-lab-progress aria-live="polite"></p><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
-      '<label>Concept <select data-lab-lesson></select></label> <label>Language <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label>'+
-      '<div class="dashboard-grid"><section class="panel"><h3 data-lab-title></h3><p data-lab-explanation></p><p data-lab-challenge></p>'+
+    root.className = 'lab-workspace';
+    root.innerHTML = '<div class="panel-head lab-head"><div><h2>Python fundamentals</h2><p>Predict, execute, inspect and fix.</p></div><span>Early access · deterministic restricted runtime</span></div>'+
+      '<p data-lab-storage class="lab-note"></p><p data-lab-recommendation class="lab-recommendation"></p><nav data-lab-path class="lab-path" aria-label="Coding Lab learning missions"></nav><button type="button" data-lab-return class="button button-secondary" hidden>Return to project</button>'+
+      '<div class="lab-grid"><aside class="panel lab-sidebar"><h3>Learning path</h3><label>Concept <select data-lab-lesson></select></label><label>Explanation <select data-lab-language><option value="explanation">English</option><option value="hinglish">Hinglish</option></select></label><p data-lab-progress aria-live="polite"></p><section data-lab-verification class="lab-verification" hidden><strong>Independent verification</strong><p data-lab-verification-copy></p><button type="button" class="button button-secondary" data-lab-action="verify-start">Verify independently</button></section></aside>'+
+      '<section class="panel lab-editor"><div class="lab-editor-head"><div><h3 data-lab-title></h3><p data-lab-mode-copy class="lab-note"></p></div><button type="button" class="button button-secondary" data-lab-action="focus" aria-pressed="false">Focus editor</button></div><p data-lab-explanation></p><p data-lab-challenge hidden></p>'+
+      '<section data-lab-assessment class="lab-assessment-panel" hidden><div class="lab-assessment-head"><div><span class="lab-assessment-badge">Independent assessment</span><h4 data-lab-assessment-title></h4></div><button type="button" class="button button-secondary" data-lab-action="verify-exit">Pause verification</button></div><p data-lab-assessment-prompt></p><p data-lab-assessment-policy class="lab-note"></p></section>'+
+      '<div class="lab-mode-switcher" data-lab-mode-switcher role="group" aria-label="Learning mode"><button type="button" data-lab-mode="example" aria-pressed="true">Learn</button><button type="button" data-lab-mode="debug" aria-pressed="false">Debug</button><button type="button" data-lab-mode="practice" aria-pressed="false">Challenge</button></div>'+
       '<label>Code editor <textarea data-lab-code rows="10" maxlength="1500" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="example">Example</button><button type="button" class="button button-secondary" data-lab-action="debug">Break &amp; fix</button><button type="button" class="button button-secondary" data-lab-action="practice">Challenge</button></div>'+
-      '<label>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
-      '<div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit">Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint">Get hint</button></div>'+
+      '<label data-lab-predict-block>Predict the example output <input type="number" min="-1000000" max="1000000" step="1" data-lab-prediction></label>'+
+      '<div class="row-actions lab-context-actions"><button type="button" class="button button-secondary" data-lab-action="predict">Check prediction</button><button type="button" class="button button-primary" data-lab-action="run">Run code</button><button type="button" class="button button-secondary" data-lab-action="submit" hidden>Check solution</button><button type="button" class="button button-secondary" data-lab-action="hint" hidden>Get hint</button><button type="button" class="button button-primary" data-lab-action="assessment-submit" hidden>Submit verification</button></div>'+
       '<p data-lab-status role="status" aria-live="polite"></p></section>'+
-      '<section class="panel"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button></div>'+
-      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
+      '<section class="panel lab-trace"><h3>Execution visualizer</h3><div class="row-actions"><button type="button" class="button button-secondary" data-lab-action="prev" disabled>Previous</button><button type="button" class="button button-secondary" data-lab-action="next" disabled>Next step</button><button type="button" class="button button-secondary" data-lab-action="play" disabled>Play trace</button></div>'+
+      '<p data-lab-step aria-live="polite">Run code to inspect the trace.</p><pre data-lab-line style="white-space:pre-wrap"></pre><h4>Call stack</h4><pre data-lab-stack style="white-space:pre-wrap">Global scope</pre><h4>Variables before → after</h4><pre data-lab-vars style="white-space:pre-wrap"></pre><h4>Output at this step</h4><pre data-lab-output style="white-space:pre-wrap"></pre><h4>Final output</h4><pre data-lab-final style="white-space:pre-wrap"></pre></section></div>';
     document.querySelector('#app-content').replaceChildren(root);
     const q = selector => root.querySelector(selector);
     const selector = q('[data-lab-lesson]'), code = q('[data-lab-code]'), status = q('[data-lab-status]');
-    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false;
+    let lesson = data.lessons[0], trace = [], position = 0, executed = '', busy = false, hintLevel = 0, playTimer = null, mode = 'example', assessmentMode = false, assessmentAttempt = null;
     let evidence = progress.concepts;
     q('[data-lab-storage]').textContent = (state.labStorageMode==='temporary' ? 'Temporary preview storage; records may disappear. ' : '')+'Practice evidence only. Trace values are interpreter state, not physical memory.';
     const back=q('[data-lab-return]');back.hidden=!state.builderProjectId;back.onclick=()=>navigate('builder-lab');
-    function showProgress(){const p=evidence[lesson.id];q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' challenges passed' : '';}
+    function showProgress(){
+      const p=evidence[lesson.id];
+      q('[data-lab-progress]').textContent=p ? 'Practice: '+p.correct_predictions+'/'+p.predictions+' predictions correct · '+p.passed_challenges+'/'+p.challenges+' unique challenges passed · '+p.hints_used+' hint levels used · '+p.practice_status.replaceAll('_',' ') : '';
+      const next=data.lessons.find(item=>item.id===progress.recommended_lesson_id);
+      q('[data-lab-recommendation]').textContent=next?'Recommended next: '+next.title+'. '+progress.recommendation_reason:progress.recommendation_reason;
+      const path=q('[data-lab-path]');path.replaceChildren(...data.lessons.map((item,index)=>{
+        const button=document.createElement('button'), itemProgress=evidence[item.id];
+        button.type='button';button.className='lab-mission '+(item.id===lesson.id?'is-current ':'')+'is-'+(itemProgress?.practice_status||'not_started');
+        button.dataset.labLessonButton=item.id;button.setAttribute('aria-current',item.id===lesson.id?'step':'false');button.disabled=assessmentMode;
+        button.innerHTML='<span class="lab-mission-number">'+String(index+1).padStart(2,'0')+'</span><span><strong></strong><small></small></span>';
+        button.querySelector('strong').textContent=item.title;button.querySelector('small').textContent=(itemProgress?.practice_status||'not_started').replaceAll('_',' ');
+        button.onclick=()=>{if(assessmentMode)return;selector.value=item.id;load();};return button;
+      }));
+      const verification=p?.independent_assessment, card=q('[data-lab-verification]'), verify=q('[data-lab-action="verify-start"]'), copy=q('[data-lab-verification-copy]');
+      card.hidden=!verification?.available;
+      if(verification?.available){
+        const ready=p.practice_status==='demonstrated';
+        verify.disabled=!ready||assessmentMode;
+        if(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id&&!assessmentMode){
+          copy.textContent='Independent verification is paused. Resume it to continue; PlaceAI hints remain disabled until the attempt is submitted.';
+          verify.textContent='Resume verification';
+        }else if(verification.passed){
+          copy.textContent='Version '+verification.latest_passed_version+' passed. This is concept-specific evidence, not broad Python mastery.';
+          verify.textContent='Try another verification';
+        }else if(ready){
+          copy.textContent='Practice evidence is ready. Verify this concept without PlaceAI hints or reference solutions.';
+          verify.textContent='Verify independently';
+        }else{
+          copy.textContent='Complete the required practice evidence to unlock independent verification.';
+          verify.textContent='Verify independently';
+        }
+      }
+    }
     for (const item of data.lessons) selector.add(new Option(item.title,item.id));
     if(state.labLessonId&&data.lessons.some(l=>l.id===state.labLessonId)){selector.value=state.labLessonId;state.labLessonId=null;}
     function step() {
       const current = trace[position];
+      const tracePanel=q('.lab-trace');tracePanel.classList.remove('is-stepping');
+      if(current)requestAnimationFrame(()=>tracePanel.classList.add('is-stepping'));
       q('[data-lab-action="prev"]').disabled = !current || position === 0;
       q('[data-lab-action="next"]').disabled = !current || position >= trace.length - 1;
       q('[data-lab-step]').textContent = current ? 'Step '+(position+1)+' of '+trace.length+' · line '+current.line+' · '+current.event : 'Run code to inspect the trace.';
       q('[data-lab-line]').textContent = current ? executed.split('\n')[current.line-1] || '' : '';
+      q('[data-lab-stack]').textContent = current && current.stack?.length ? current.stack.map((frame,index)=>String(index+1)+'. '+frame.name+'('+Object.entries(frame.locals).map(([name,value])=>name+'='+value).join(', ')+')').join('\n') : 'Global scope';
       q('[data-lab-vars]').textContent = current ? Object.keys({...current.before,...current.variables}).map(k=>k+': '+(current.before[k] ?? '—')+' → '+(current.variables[k] ?? '—')).join('\n') : '';
       q('[data-lab-output]').textContent = current ? current.output.join('\n') : '';
     }
-    function reset() {trace=[];position=0;executed='';q('[data-lab-final]').textContent='';step();}
+    function reset() {clearInterval(playTimer);trace=[];position=0;executed='';q('[data-lab-action="play"]').disabled=true;q('[data-lab-final]').textContent='';step();}
     function explain(){q('[data-lab-explanation]').textContent=lesson[q('[data-lab-language]').value];}
+    function activateAssessment(attempt,recovered=false){
+      assessmentMode=true;assessmentAttempt=attempt;hintLevel=0;
+      const task=attempt.task;
+      q('[data-lab-assessment]').hidden=false;
+      q('[data-lab-assessment-title]').textContent=task.title+' · version '+attempt.assessment_version;
+      q('[data-lab-assessment-prompt]').textContent=task.prompt;
+      q('[data-lab-assessment-policy]').textContent=task.assistance_policy;
+      q('[data-lab-action="verify-exit"]').textContent=attempt.state==='submitted'?'Return to practice':'Pause verification';
+      q('[data-lab-mode-switcher]').hidden=true;
+      q('[data-lab-explanation]').hidden=true;
+      q('[data-lab-challenge]').hidden=true;
+      q('[data-lab-predict-block]').hidden=true;
+      q('[data-lab-action="predict"]').hidden=true;
+      q('[data-lab-action="submit"]').hidden=true;
+      q('[data-lab-action="hint"]').hidden=true;
+      q('[data-lab-action="assessment-submit"]').hidden=attempt.state==='submitted';
+      q('[data-lab-path]').hidden=true;
+      q('[data-lab-recommendation]').hidden=true;
+      selector.disabled=true;q('[data-lab-language]').disabled=true;
+      q('[data-lab-mode-copy]').textContent='Independent verification · PlaceAI answer assistance is disabled.';
+      code.value=task.starter;status.textContent=recovered?'Active independent assessment resumed. Your previous draft is not stored by PlaceAI.':'Independent assessment started. Run your code as needed, then submit once for verification.';
+      reset();showProgress();
+    }
+    function exitAssessment(){
+      const paused=assessmentAttempt?.state==='started';
+      assessmentMode=false;if(!paused)assessmentAttempt=null;
+      q('[data-lab-assessment]').hidden=true;
+      q('[data-lab-action="assessment-submit"]').hidden=true;
+      q('[data-lab-path]').hidden=false;
+      q('[data-lab-recommendation]').hidden=false;
+      q('[data-lab-mode-switcher]').hidden=false;
+      q('[data-lab-explanation]').hidden=false;
+      selector.disabled=false;q('[data-lab-language]').disabled=false;
+      setMode('example');showProgress();
+      status.textContent=paused?'Independent verification paused. Resume it before using PlaceAI hints for this concept.':'';
+    }
+    async function enterAssessment(){
+      const p=evidence[lesson.id];
+      if(!p?.independent_assessment?.available)throw new Error('Independent verification is not available for this concept yet.');
+      if(p.practice_status!=='demonstrated')throw new Error('Complete the required practice evidence first.');
+      const active=await api('/coding-lab/assessments/active/'+encodeURIComponent(lesson.id));
+      let attempt=active.attempt;
+      if(!attempt)attempt=await api('/coding-lab/assessments/'+encodeURIComponent(lesson.id)+'/start',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID()})});
+      if(!root.isConnected||state.view!=='coding-lab')return;
+      activateAssessment(attempt,Boolean(active.attempt));
+    }
+    async function resumeActiveAssessment(){
+      const current=lesson.id,p=evidence[current];
+      if(assessmentMode||p?.practice_status!=='demonstrated'||!p?.independent_assessment?.available)return;
+      try{
+        const active=await api('/coding-lab/assessments/active/'+encodeURIComponent(current));
+        if(active.attempt&&root.isConnected&&state.view==='coding-lab'&&lesson.id===current&&!assessmentMode)activateAssessment(active.attempt,true);
+      }catch{/* resume is optional; normal practice remains available */}
+    }
+    function setMode(nextMode, loadCode=true) {
+      if(assessmentMode)return;
+      mode=nextMode;
+      hintLevel=0;
+      for(const item of root.querySelectorAll('[data-lab-mode]')) item.setAttribute('aria-pressed',String(item.dataset.labMode===mode));
+      q('[data-lab-predict-block]').hidden=mode!=='example';
+      q('[data-lab-action="predict"]').hidden=mode!=='example';
+      q('[data-lab-action="submit"]').hidden=mode!=='practice';
+      q('[data-lab-action="hint"]').hidden=mode==='example'||(assessmentAttempt?.state==='started'&&assessmentAttempt.concept_id===lesson.id);
+      q('[data-lab-challenge]').hidden=mode!=='practice';
+      q('[data-lab-mode-copy]').textContent=mode==='example'
+        ? 'Predict first, run the example, then inspect how each step changes state.'
+        : mode==='debug'
+          ? 'Repair the deliberate mistake. Run often and use graduated hints only when needed.'
+          : 'Solve the task yourself, run your code, then use the server check when you are ready.';
+      if(loadCode){
+        code.value=lesson[mode==='practice'?'starter':mode];
+        status.textContent='';
+        reset();
+      }
+    }
     function load() {
       lesson=data.lessons.find(item=>item.id===selector.value)||data.lessons[0];
       q('[data-lab-title]').textContent=lesson.title;
       q('[data-lab-challenge]').textContent=lesson.challenge;
-      code.value=lesson.example; q('[data-lab-prediction]').value=''; status.textContent=''; explain(); reset(); showProgress();
+      q('[data-lab-prediction]').value=''; status.textContent=''; explain(); setMode('example'); showProgress();void resumeActiveAssessment();
     }
     selector.onchange=load; q('[data-lab-language]').onchange=explain;
     code.oninput=reset; load();
     root.onclick=async event=>{
+      const modeButton=event.target.closest('[data-lab-mode]');
+      if(modeButton){
+        if(!busy)setMode(modeButton.dataset.labMode);
+        return;
+      }
       const button=event.target.closest('[data-lab-action]');
       if(!button||busy)return;
       const action=button.dataset.labAction;
+      if(action==='verify-exit'){exitAssessment();return;}
+      if(action==='verify-start'){
+        busy=true;button.disabled=true;status.textContent='Opening independent verification…';
+        try{await enterAssessment();}catch(error){if(root.isConnected)status.textContent=error.message||'Unable to start verification.';}
+        finally{busy=false;if(root.isConnected&&!assessmentMode)button.disabled=false;}
+        return;
+      }
+      if(assessmentMode&&['hint','predict','submit'].includes(action))return;
       if(action==='prev'||action==='next'){position+=action==='prev'?-1:1;step();return;}
-      if(action==='example'||action==='debug'||action==='practice'){code.value=lesson[action==='practice'?'starter':action];reset();status.textContent='';return;}
-      if(action==='hint'){status.textContent=lesson.hint;return;}
+      if(action==='focus'){
+        const focused=root.classList.toggle('lab-focus');button.setAttribute('aria-pressed',String(focused));button.textContent=focused?'Show learning panels':'Focus editor';return;
+      }
+      if(action==='play'){
+        clearInterval(playTimer);position=0;step();button.disabled=true;
+        playTimer=setInterval(()=>{if(position>=trace.length-1){clearInterval(playTimer);button.disabled=false;return;}position+=1;step();},650);
+        return;
+      }
       const submitted=code.value;
       let body={source:submitted,request_id:crypto.randomUUID()}, path='/coding-lab/run';
+      if(action==='hint'){
+        hintLevel=Math.min(5,hintLevel+1);path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/hint';body={level:hintLevel,request_id:crypto.randomUUID()};
+      }
       if(action==='predict'){
         const input=q('[data-lab-prediction]');
         if(input.value.trim()===''||!input.checkValidity()){status.textContent='Enter a whole-number prediction.';return;}
         path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/predict';body={value:Number(input.value),request_id:crypto.randomUUID()};
       }else if(action==='submit'){path='/coding-lab/lessons/'+encodeURIComponent(lesson.id)+'/submit';}
-      busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent='Checking…';
-      if(action!=='predict')reset();
+      else if(action==='assessment-submit'){
+        if(!assessmentMode||!assessmentAttempt)return;
+        path='/coding-lab/assessments/attempt/'+encodeURIComponent(assessmentAttempt.id)+'/submit';body={source:submitted};
+      }
+      busy=true;button.disabled=true;selector.disabled=true;code.disabled=true;status.textContent=action==='assessment-submit'?'Submitting independent evidence…':'Checking…';
+      if(action!=='predict'&&action!=='assessment-submit')reset();
       try{
         const result=await api(path,{method:'POST',body:JSON.stringify(body)});
         if(!root.isConnected||state.view!=='coding-lab')return;
-        if(action==='predict'||action==='submit'){try{evidence=(await api('/coding-lab/progress')).concepts;showProgress();}catch{/* original assessment succeeded; refresh history on next visit */}}
+        if(action==='predict'||action==='submit'||action==='hint'||action==='assessment-submit'){try{const updated=await api('/coding-lab/progress');evidence=updated.concepts;progress.recommended_lesson_id=updated.recommended_lesson_id;progress.recommendation_reason=updated.recommendation_reason;showProgress();}catch{/* original action succeeded; refresh history on next visit */}}
+        if(action==='hint'){status.textContent='Hint '+result.level+'/5: '+result.guidance;return;}
         if(action==='predict'){status.textContent=(result.correct?'Correct. ':'Not quite. ')+'Actual example output: '+result.actual;return;}
-        trace=result.trace;executed=submitted;position=0;step();
+        if(action==='assessment-submit'){
+          assessmentAttempt=result.attempt;q('[data-lab-action="assessment-submit"]').hidden=true;
+          q('[data-lab-action="verify-exit"]').textContent='Return to practice';
+          status.textContent=result.result.feedback+' '+result.result.scope;
+          return;
+        }
+        trace=result.trace;executed=submitted;position=0;step();q('[data-lab-action="play"]').disabled=trace.length<2;
         q('[data-lab-final]').textContent=result.output.join('\n')||'(no output)';
         status.textContent=result.feedback||'Execution completed.';
       }catch(error){if(root.isConnected)status.textContent=error.message||'Unable to run. Try again.';}
-      finally{busy=false;button.disabled=false;selector.disabled=false;code.disabled=false;}
+      finally{busy=false;button.disabled=false;selector.disabled=assessmentMode;code.disabled=false;}
     };
+  }
+
+
+  // Clearly simulated professional experience. Server state drives every transition.
+  async function renderVirtualCompany() {
+    setPage('Virtual Company','Professional simulation');setContextAction();
+    const [scenario,activeResponse,latestResponse]=await Promise.all([
+      api('/virtual-company/scenario'),
+      api('/virtual-company/active'),
+      api('/virtual-company/latest')
+    ]);
+    if(state.view!=='virtual-company')return;
+    const root=document.createElement('section');root.className='lab-workspace virtual-company-workspace';
+    root.innerHTML='<div class="panel-head"><div><span class="vc-simulated-badge">Simulated workplace</span><h2>Ship an engineering ticket in simulation</h2><p>Work through a realistic software workflow: reproduce a bug, patch it, respond to review and prove the final behavior.</p></div></div>'+
+      '<p data-vc-storage role="note"></p><div data-vc-stages class="vc-stage-strip" aria-label="Simulation progress"></div>'+
+      '<p data-vc-status role="status" aria-live="polite"></p><div data-vc-main></div>';
+    document.querySelector('#app-content').replaceChildren(root);
+    const q=s=>root.querySelector(s),main=q('[data-vc-main]'),status=q('[data-vc-status]'),stageStrip=q('[data-vc-stages]');
+    q('[data-vc-storage]').textContent=state.labStorageMode==='temporary'
+      ? 'Preview storage is temporary. This environment is for product verification, not durable student records.'
+      : 'Private PlaceAI simulation workspace. This is not employment or an employer-issued experience record.';
+    const stageOrder=['onboarding','investigating','fixing','review','completed'];
+    const stageLabels={onboarding:'Onboard',investigating:'Reproduce',fixing:'Fix',review:'Review',completed:'Complete'};
+    let busy=false,startRequestId=crypto.randomUUID();
+
+    function paintStages(session){
+      const current=session?stageOrder.indexOf(session.state):0;
+      const completed=session?.state==='completed';
+      stageStrip.replaceChildren(...stageOrder.map((stage,index)=>{
+        const done=Boolean(session)&&(index<current||(completed&&index===current));
+        const item=document.createElement('span');item.className='vc-stage'+(done?' is-done':'')+(index===current?' is-current':'');
+        item.textContent=stageLabels[stage];item.setAttribute('aria-label',(index+1)+' of '+stageOrder.length+': '+stageLabels[stage]);if(index===current)item.setAttribute('aria-current','step');return item;
+      }));
+    }
+    function roleSummary(s){
+      return '<div class="vc-summary-grid"><div><small>Simulated company</small><strong>'+esc(s.company)+'</strong></div><div><small>Role</small><strong>'+esc(s.role)+'</strong></div><div><small>Project</small><strong>'+esc(s.project)+'</strong></div><div><small>Ticket</small><strong>'+esc(s.ticket_id)+'</strong></div></div>';
+    }
+    async function work(fn){
+      if(busy)return;busy=true;
+      for(const button of root.querySelectorAll('[data-vc-action]'))button.disabled=true;
+      try{await fn();}
+      catch(error){if(root.isConnected)status.textContent=error.message||'Unable to complete this simulation action.';}
+      finally{
+        busy=false;
+        if(root.isConnected)for(const button of root.querySelectorAll('[data-vc-action]'))button.disabled=false;
+      }
+    }
+    function renderEmpty(){
+      paintStages(null);
+      main.innerHTML='<article class="panel vc-start-card">'+roleSummary(scenario)+
+        '<h3>'+esc(scenario.title)+'</h3><p>'+esc(scenario.onboarding)+'</p><p class="lab-note">'+esc(scenario.architecture)+'</p>'+
+        '<button type="button" class="button button-primary" data-vc-action="start">Start simulated role</button></article>';
+      q('[data-vc-action="start"]').onclick=()=>work(async()=>{
+        status.textContent='Creating your private simulation workspace…';
+        const session=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:startRequestId,scenario_id:scenario.id})});
+        startRequestId=crypto.randomUUID();status.textContent='Workspace ready.';renderSession(session);
+      });
+    }
+    function historyMarkup(session){
+      const items=(session.history||[]).slice(-6).map(item=>'<li><strong>'+esc(item.event_type.replaceAll('_',' '))+'</strong><span>'+esc(item.outcome.replaceAll('_',' '))+'</span></li>').join('');
+      return items?'<ol class="vc-history">'+items+'</ol>':'';
+    }
+    function renderSession(session){
+      paintStages(session);
+      const common='<div class="panel vc-context"><span class="vc-simulated-badge">Simulation · '+esc(session.scenario.company)+'</span>'+roleSummary(session.scenario)+'</div>';
+      if(session.state==='onboarding'){
+        main.innerHTML=common+'<article class="panel"><h3>1. Team onboarding</h3><p>'+esc(session.scenario.onboarding)+'</p><h4>Architecture note</h4><p>'+esc(session.scenario.architecture)+'</p><p class="lab-note">Read the context before joining the sprint. The next action is server-recorded.</p><button type="button" class="button button-primary" data-vc-action="onboard">Join sprint</button></article>';
+        let requestId=crypto.randomUUID();
+        q('[data-vc-action="onboard"]').onclick=()=>work(async()=>{
+          status.textContent='Joining the simulated sprint…';
+          const updated=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/onboarding',{method:'POST',body:JSON.stringify({request_id:requestId})});
+          status.textContent='Onboarding complete. Reproduce the ticket defect next.';renderSession(updated);
+        });return;
+      }
+      if(session.state==='investigating'){
+        main.innerHTML=common+'<article class="panel"><h3>2. Reproduce '+esc(session.scenario.ticket_id)+'</h3><p>'+esc(session.scenario.ticket)+'</p><pre class="vc-code-preview"><code></code></pre><div class="vc-output" data-vc-output>Expected requirement: 25 × 3 = 75. Reproduce the existing code before changing it.</div><button type="button" class="button button-primary" data-vc-action="reproduce">Reproduce bug</button></article>';
+        q('.vc-code-preview code').textContent=session.workspace_source;
+        let requestId=crypto.randomUUID();
+        q('[data-vc-action="reproduce"]').onclick=()=>work(async()=>{
+          status.textContent='Running the existing implementation…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/reproduce',{method:'POST',body:JSON.stringify({request_id:requestId})});
+          status.textContent='Bug reproduced: actual '+response.result.actual+', required '+response.result.required+'.';
+          renderSession(response.session);
+        });return;
+      }
+      if(session.state==='fixing'||session.state==='review'){
+        const reviewing=session.state==='review';
+        main.innerHTML=common+'<article class="panel vc-ticket-panel"><div class="vc-ticket-head"><div><span class="lab-assessment-badge">'+(reviewing?'Code review':'Engineering task')+'</span><h3>'+(reviewing?'Respond to review':'3. Fix '+esc(session.scenario.ticket_id))+'</h3></div><span class="vc-attempts">Patch attempts: '+session.attempt_count+'</span></div>'+
+          (reviewing?'<div class="vc-review"><strong>Senior review request</strong><p data-vc-review></p></div>':'<p>'+esc(session.scenario.ticket)+'</p>')+
+          '<label>Project code <textarea data-vc-code rows="12" maxlength="1100" spellcheck="false"></textarea></label>'+
+          '<div class="row-actions"><button type="button" class="button button-secondary" data-vc-action="run">Run workspace</button><button type="button" class="button button-primary" data-vc-action="submit">'+(reviewing?'Submit review patch':'Submit patch')+'</button></div>'+
+          '<div class="vc-output" data-vc-output>Run the workspace to inspect behavior. Hidden checks are evaluated only when you submit.</div></article>';
+        const editor=q('[data-vc-code]'),output=q('[data-vc-output]');editor.value=session.workspace_source;
+        if(reviewing)q('[data-vc-review]').textContent=session.review_request;
+        let runId=crypto.randomUUID(),submitId=crypto.randomUUID();
+        editor.oninput=()=>{runId=crypto.randomUUID();submitId=crypto.randomUUID();};
+        q('[data-vc-action="run"]').onclick=()=>work(async()=>{
+          status.textContent='Executing your workspace…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/run',{method:'POST',body:JSON.stringify({request_id:runId,source:editor.value})});
+          const values=response.result.output||[];
+          output.textContent=values.length?'Execution output: '+values.join(', '):'Execution completed with no printed output.';
+          status.textContent='Workspace saved and executed.';runId=crypto.randomUUID();
+        });
+        q('[data-vc-action="submit"]').onclick=()=>work(async()=>{
+          status.textContent=reviewing?'Running final review checks…':'Running ticket checks…';
+          const response=await api('/virtual-company/sessions/'+encodeURIComponent(session.id)+'/submit',{method:'POST',body:JSON.stringify({request_id:submitId,source:editor.value})});
+          submitId=crypto.randomUUID();
+          status.textContent=response.result.feedback||'Patch evaluated.';
+          renderSession(response.session);
+        });return;
+      }
+      if(session.state==='completed'){
+        const evidence=session.evidence||{};
+        main.innerHTML=common+'<article class="panel vc-complete"><span class="lab-assessment-badge">Ticket complete</span><h3>'+esc(session.scenario.ticket_id)+' shipped in simulation</h3><p>'+esc(evidence.claim||'Simulated workplace practice complete.')+'</p>'+
+          '<div class="vc-summary-grid"><div><small>Scenario version</small><strong>'+esc(evidence.scenario_version||'—')+'</strong></div><div><small>Patch attempts</small><strong>'+session.attempt_count+'</strong></div><div><small>Completed</small><strong>'+esc(fmtDate(evidence.completed_at))+'</strong></div><div><small>Evidence type</small><strong>Simulated workplace</strong></div></div>'+
+          '<h4>Recorded activity</h4>'+historyMarkup(session)+'<button type="button" class="button button-primary" data-vc-action="restart">Start another simulation run</button></article>';
+        q('[data-vc-action="restart"]').onclick=()=>work(async()=>{
+          status.textContent='Creating a new simulation run…';
+          const next=await api('/virtual-company/sessions',{method:'POST',body:JSON.stringify({request_id:crypto.randomUUID(),scenario_id:scenario.id})});
+          status.textContent='New simulation run ready.';renderSession(next);
+        });return;
+      }
+      main.innerHTML='<article class="panel"><h3>Simulation state unavailable</h3><p>Refresh this workspace. No state has been fabricated.</p></article>';
+    }
+    const session=activeResponse.session||latestResponse.session;
+    if(session)renderSession(session);else renderEmpty();
   }
 
 
@@ -1047,9 +1331,9 @@
     const data=await api('/builder-lab/projects');
     const lessons=(await api('/coding-lab/lessons')).lessons;
     if(state.view!=='builder-lab')return;
-    const root=document.createElement('section');root.className='panel';
+    const root=document.createElement('section');root.className='lab-workspace builder-workspace';
     root.innerHTML='<div class="panel-head"><div><h2>Build a real product</h2><p>Start with a problem, then plan and practice.</p></div></div>'+
-      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p>'+
+      '<p data-builder-storage role="note"></p><p role="note">Private project workspace. Teams, reviews and pilots are not enabled. Do not enter confidential or sensitive information.</p><div class="lab-builder-loop" aria-label="Builder Lab working loop"><span>Define</span><span>Plan</span><span>Learn</span><span>Build</span><span>Prove</span></div>'+
       '<form data-builder-create><label>Project name <input name="title" minlength="3" maxlength="120" required></label><label>Problem to solve <textarea name="problem" minlength="10" maxlength="2000" rows="3" required></textarea></label><button class="button button-primary">Create project</button></form>'+
       '<p data-builder-status role="status" aria-live="polite"></p><h3>Your projects</h3><div data-builder-list class="activity-list"></div><div data-builder-detail></div>';
     document.querySelector('#app-content').replaceChildren(root);
@@ -1074,9 +1358,12 @@
       const project=await api('/builder-lab/projects/'+encodeURIComponent(id));
       if(!root.isConnected||state.view!=='builder-lab')return;
       selected=id;state.builderProjectId=id;
-      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><h4>Tasks</h4><div data-task-list></div>'+
+      detail.innerHTML='<div class="panel"><h3 data-project-title></h3><p data-project-problem></p><div data-builder-journey class="lab-builder-journey" aria-label="Project evidence journey"></div><div data-project-evidence class="lab-evidence"></div><h4>Tasks</h4><div data-task-list></div>'+
         '<form data-builder-task><label>Task name <input name="title" minlength="2" maxlength="160" required></label><label>Related Coding Lab concept <select name="concept"><option value="">No concept selected</option></select></label><button class="button button-primary">Add task</button></form></div>';
       q('[data-project-title]').textContent=project.title;q('[data-project-problem]').textContent=project.problem;
+      const evidence=project.evidence;q('[data-project-evidence]').textContent='Verified project evidence: '+evidence.tasks_completed+'/'+evidence.tasks_total+' tasks completed · '+evidence.practiced_concepts.length+'/'+evidence.linked_concepts.length+' linked concepts passed practice checks · '+evidence.independently_assessed_concepts.length+' independently assessed. This is contribution and assessment evidence, not employment experience or broad mastery.';
+      const stages=[['Idea captured',true],['Tasks planned',evidence.tasks_total>0],['Learning linked',evidence.linked_concepts.length>0],['Practice verified',evidence.practiced_concepts.length>0],['Independent evidence',evidence.independently_assessed_concepts.length>0],['Work completed',evidence.tasks_completed>0]];
+      q('[data-builder-journey]').replaceChildren(...stages.map(([label,active])=>{const item=document.createElement('span');item.className='lab-journey-chip'+(active?' is-active':'');item.textContent=label;return item;}));
       const form=q('[data-builder-task]');
       for(const lesson of lessons)form.elements.concept.add(new Option(lesson.title,lesson.id));
       const taskList=q('[data-task-list]');
@@ -1114,6 +1401,7 @@
 
   async function renderStudent(view) {
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
+    if(view==='virtual-company'&&state.virtualCompanyEnabled)return renderVirtualCompany();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
     if (plugin) {
