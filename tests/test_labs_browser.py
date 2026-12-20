@@ -1,4 +1,5 @@
 """Real local browser and backend; no provider or production account."""
+# ruff: noqa: F811
 import sqlite3
 from uuid import uuid4
 import pytest
@@ -35,6 +36,9 @@ def test_labs_learning_to_project(browser, local_server):
     # A newly registered student's guide can be dismissed via its own controls.
     page.locator('#app-nav [data-view="coding-lab"]').click()
     expect(page.locator("[data-lab-title]")).to_have_text("Variables and expressions")
+    expect(page.locator('[data-lab-mode="example"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-lab-action="submit"]')).to_be_hidden()
+    expect(page.locator('[data-lab-action="hint"]')).to_be_hidden()
     page.locator("[data-lab-prediction]").fill("15")
     page.locator('[data-lab-action="predict"]').click()
     expect(page.locator("[data-lab-status]")).to_contain_text("Correct.")
@@ -42,14 +46,85 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("[data-lab-final]")).to_have_text("15")
     page.locator('[data-lab-action="next"]').click()
     expect(page.locator("[data-lab-step]")).to_contain_text("Step 2")
-    page.locator('[data-lab-action="practice"]').click()
+    page.locator('[data-lab-mode="debug"]').click()
+    expect(page.locator('[data-lab-mode="debug"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-lab-action="hint"]')).to_be_visible()
+    expect(page.locator('[data-lab-action="submit"]')).to_be_hidden()
+    expect(page.locator("[data-lab-predict-block]")).to_be_hidden()
+    page.locator('[data-lab-mode="practice"]').click()
+    expect(page.locator('[data-lab-mode="practice"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("[data-lab-predict-block]")).to_be_hidden()
+    expect(page.locator('[data-lab-action="submit"]')).to_be_visible()
+    page.locator('[data-lab-action="hint"]').click()
+    expect(page.locator("[data-lab-status]")).to_contain_text("Hint 1/5")
     page.locator("[data-lab-code]").fill("price = 7\nquantity = 4\ntotal = price * quantity\nprint(total)")
     page.locator('[data-lab-action="submit"]').click()
     expect(page.locator("[data-lab-status]")).to_contain_text("passed")
+
+    verify = page.locator('[data-lab-action="verify-start"]')
+    expect(page.locator("[data-lab-verification]")).to_be_visible()
+    expect(verify).to_be_enabled()
+    verify.click()
+    expect(page.locator("[data-lab-assessment]")).to_be_visible()
+    expect(page.locator("[data-lab-assessment-policy]")).to_contain_text("external tools")
+    expect(page.locator(".lab-mode-switcher")).to_be_hidden()
+    expect(page.locator('[data-lab-action="hint"]')).to_be_hidden()
+    expect(page.locator('[data-lab-action="predict"]')).to_be_hidden()
+    expect(page.locator('[data-lab-action="submit"]')).to_be_hidden()
+    expect(page.locator('[data-lab-action="assessment-submit"]')).to_be_visible()
+
+    page.locator('[data-lab-action="verify-exit"]').click()
+    expect(page.locator("[data-lab-assessment]")).to_be_hidden()
+    expect(page.locator('[data-lab-action="verify-start"]')).to_have_text("Resume verification")
+    page.locator('[data-lab-mode="debug"]').click()
+    expect(page.locator('[data-lab-action="hint"]')).to_be_hidden()
+    page.locator('[data-lab-action="verify-start"]').click()
+    expect(page.locator("[data-lab-assessment]")).to_be_visible()
+    expect(page.locator('[data-lab-action="assessment-submit"]')).to_be_visible()
+
+    starter = page.locator("[data-lab-code]").input_value()
+    if "unit_price" in starter:
+        assessment_source, expected_total = (
+            "unit_price = 9\nunits = 6\namount = unit_price * units\nprint(amount)", "54"
+        )
+    elif "ticket_price" in starter:
+        assessment_source, expected_total = (
+            "ticket_price = 12\nticket_count = 5\ntotal = ticket_price * ticket_count\nprint(total)", "60"
+        )
+    else:
+        assert "box_cost" in starter
+        assessment_source, expected_total = (
+            "box_cost = 8\nbox_count = 7\norder_total = box_cost * box_count\nprint(order_total)", "56"
+        )
+    page.locator("[data-lab-code]").fill(assessment_source)
+    page.locator('[data-lab-action="run"]').click()
+    expect(page.locator("[data-lab-final]")).to_have_text(expected_total)
+    page.locator('[data-lab-action="assessment-submit"]').click()
+    expect(page.locator("[data-lab-status]")).to_contain_text("Independent assessment passed")
+    expect(page.locator("[data-lab-status]")).to_contain_text("not broad Python mastery")
+    expect(page.locator('[data-lab-action="assessment-submit"]')).to_be_hidden()
+    expect(page.locator("[data-lab-verification-copy]")).to_contain_text("Version 1 passed")
+
     for width in (768, 390, 320):
         page.set_viewport_size({"width":width,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.set_viewport_size({"width":1440,"height":1000})
+    page.locator('[data-lab-action="verify-exit"]').click()
+    expect(page.locator("[data-lab-assessment]")).to_be_hidden()
+    expect(page.locator(".lab-mode-switcher")).to_be_visible()
+    expect(page.locator('[data-lab-mode="example"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-lab-action="verify-start"]')).to_have_text("Try another verification")
+
+    for width in (768, 390, 320):
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.set_viewport_size({"width":1440,"height":1000})
+    page.locator("[data-lab-lesson]").select_option("python.functions.v1")
+    expect(page.locator("[data-lab-title]")).to_have_text("Functions and parameters")
+    page.locator('[data-lab-action="run"]').click()
+    expect(page.locator("[data-lab-final]")).to_have_text("12")
+    page.locator('[data-lab-action="next"]').click()
+    expect(page.locator("[data-lab-stack]")).to_contain_text("double(number=6)")
     page.locator('#app-nav [data-view="builder-lab"]').click()
     create=page.locator("[data-builder-create]")
     create.locator('[name="title"]').fill("Campus expense tracker")
@@ -72,5 +147,5 @@ def test_labs_learning_to_project(browser, local_server):
     expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})
     page.locator('#app-nav [data-view="coding-lab"]').click()
-    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed")
+    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 unique challenges passed")
     context.close()
