@@ -2,9 +2,9 @@
 import os
 import hashlib
 from uuid import UUID, uuid4
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from app.lab_models import CodingEvidence, BuilderProject, BuilderTask
+from app.lab_models import CodingAssessmentAttempt, CodingEvidence, BuilderProject, BuilderTask
 from app.config import get_settings
 from app.study_service import lock_owner
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,9 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import require_student
-from app.models import User
+from app.models import User, utcnow
 from app.rate_limit import enforce_rate_limit
+from app import coding_assessment
 from app import coding_lab_engine as lab
+from app.lab_access import approved_preview_branch
 
 router = APIRouter(prefix="/coding-lab", tags=["Coding Lab"])
 
@@ -26,19 +28,19 @@ def enabled():
                 and os.getenv("VERCEL_ENV") in {None, "production"}
                 and settings.database_url.startswith("postgresql"))
     if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
-        return os.getenv("VERCEL_ENV") == "preview" and os.getenv("VERCEL_GIT_COMMIT_REF") == "feat/coding-lab-foundation-20261204"
+        return os.getenv("VERCEL_ENV") == "preview" and approved_preview_branch()
     return settings.environment in {"development", "test"} and os.getenv("PLACEAI_LABS_LOCAL_TEST") == "1"
 
 
 def storage_ready(db):
     # No schema changes or credentials at request time. In production, require
-    # actual PostgreSQL and readable columns on all three migrated tables.
+    # actual PostgreSQL and readable columns on all migrated Lab tables.
     if not get_settings().is_production:
         return True
     try:
         if db.get_bind().dialect.name != "postgresql":
             return False
-        for model in (CodingEvidence, BuilderProject, BuilderTask):
+        for model in (CodingEvidence, CodingAssessmentAttempt, BuilderProject, BuilderTask):
             db.execute(select(model).limit(0))
         return True
     except SQLAlchemyError:
@@ -63,6 +65,22 @@ class Prediction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     value: int = Field(strict=True, ge=-1000000, le=1000000)
     request_id: UUID = Field(default_factory=uuid4)
+
+
+class HintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: int = Field(strict=True, ge=1, le=5)
+    request_id: UUID = Field(default_factory=uuid4)
+
+
+class AssessmentStart(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_id: UUID = Field(default_factory=uuid4)
+
+
+class AssessmentSubmission(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(min_length=1, max_length=1500)
 
 
 @router.get("/status")
@@ -122,6 +140,21 @@ def submit(key: str, body: CodeInput, request: Request, user: User = Depends(req
         raise HTTPException(422, str(error)) from None
 
 
+@router.post("/lessons/{key}/hint", dependencies=[Depends(require_labs)])
+def hint(key: str, body: HintRequest, request: Request, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    lesson_key(key)
+    limit(request, db, user)
+    lock_owner(db, user)
+    if db.query(CodingAssessmentAttempt.id).filter_by(
+        user_id=user.id, concept_id=key, state="started"
+    ).first():
+        raise HTTPException(409, "PlaceAI hints are disabled while this independent assessment is active.")
+    guidance = lab.hint(key, body.level)
+    save_evidence(db, user, key, "hint", body.request_id, f"level:{body.level}", False)
+    return {"level": body.level, "guidance": guidance,
+            "complete_solution": body.level == 5}
+
+
 
 def save_evidence(db, user, key, kind, request_id, payload, correct):
     # No student source code is retained. This is practice evidence, not mastery.
@@ -139,20 +172,199 @@ def save_evidence(db, user, key, kind, request_id, payload, correct):
     db.commit()
 
 
+def practice_snapshot(db, user):
+    rows = db.query(CodingEvidence).filter_by(user_id=user.id).order_by(CodingEvidence.created_at).all()
+    result = {key: {"predictions": 0, "correct_predictions": 0, "challenges": 0,
+                    "passed_challenges": 0, "hints_used": 0, "practice_status": "not_started"}
+              for key in lab.LESSONS}
+    unique = set()
+    for row in rows:
+        key = row.lesson_id
+        signature = (key, row.kind, row.payload_digest, row.correct)
+        if key not in result or signature in unique:
+            continue
+        unique.add(signature)
+        if row.kind == "prediction":
+            result[key]["predictions"] += 1
+            result[key]["correct_predictions"] += 1 if row.correct else 0
+        elif row.kind == "challenge":
+            result[key]["challenges"] += 1
+            result[key]["passed_challenges"] += 1 if row.correct else 0
+        elif row.kind == "hint":
+            result[key]["hints_used"] += 1
+    demonstrated = derive_practice_states(result, lab.LESSONS)
+    recommendation = next((key for key in lab.LESSONS
+                           if result[key]["practice_status"] != "demonstrated"
+                           and set(lab.LESSONS[key]["prerequisites"]).issubset(demonstrated)), None)
+    return result, demonstrated, recommendation
+
+
+def assessment_key(key):
+    lesson_key(key)
+    try:
+        coding_assessment.definition(key)
+    except KeyError:
+        raise HTTPException(404, "Independent assessment is not available for this concept.") from None
+    return key
+
+
+def assessment_data(row):
+    return {
+        "id": row.id,
+        "concept_id": row.concept_id,
+        "assessment_id": row.assessment_id,
+        "assessment_version": row.assessment_version,
+        "evaluator_version": row.evaluator_version,
+        "state": row.state,
+        "passed": row.passed,
+        "evidence_mode": "independent_platform_assessment",
+        "started_at": row.started_at.isoformat() + "Z" if row.started_at else None,
+        "submitted_at": row.submitted_at.isoformat() + "Z" if row.submitted_at else None,
+        "task": coding_assessment.public_task(row.concept_id, row.variant_id, row.assessment_version),
+    }
+
+
+def public_evaluation(result):
+    return {key: value for key, value in result.items() if key != "checks"}
+
+
+def owned_assessment(db, user, attempt_id):
+    row = db.query(CodingAssessmentAttempt).filter_by(id=attempt_id, user_id=user.id).first()
+    if row is None:
+        raise HTTPException(404, "Assessment attempt not found.")
+    return row
+
+
+@router.post("/assessments/{key}/start", status_code=201, dependencies=[Depends(require_labs)])
+def start_assessment(key: str, body: AssessmentStart, request: Request,
+                     user: User = Depends(require_student), db: Session = Depends(get_db)):
+    assessment_key(key)
+    limit(request, db, user)
+    _, demonstrated, _ = practice_snapshot(db, user)
+    if key not in demonstrated:
+        raise HTTPException(409, "Complete the required practice evidence before independent verification.")
+    lock_owner(db, user)
+    existing = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id, request_id=str(body.request_id)
+    ).first()
+    if existing:
+        if existing.concept_id != key:
+            raise HTTPException(409, "This assessment request belongs to a different concept.")
+        return assessment_data(existing)
+    active = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id, concept_id=key, state="started"
+    ).order_by(CodingAssessmentAttempt.started_at.desc(), CodingAssessmentAttempt.id.desc()).first()
+    if active:
+        return assessment_data(active)
+    if db.query(CodingAssessmentAttempt).filter_by(user_id=user.id).count() >= 100:
+        raise HTTPException(409, "Assessment attempt limit reached.")
+    spec = coding_assessment.definition(key)
+    chosen = coding_assessment.choose_variant(key, user.id, str(body.request_id))
+    row = CodingAssessmentAttempt(
+        user_id=user.id,
+        request_id=str(body.request_id),
+        concept_id=key,
+        assessment_id=spec["assessment_id"],
+        assessment_version=spec["version"],
+        evaluator_version=spec["evaluator_version"],
+        variant_id=chosen["id"],
+        state="started",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return assessment_data(row)
+
+
+@router.get("/assessments/active/{key}", dependencies=[Depends(require_labs)])
+def active_assessment(key: str, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    assessment_key(key)
+    row = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id, concept_id=key, state="started"
+    ).order_by(CodingAssessmentAttempt.started_at.desc(), CodingAssessmentAttempt.id.desc()).first()
+    return {"attempt": assessment_data(row) if row else None}
+
+
+@router.get("/assessments/attempt/{attempt_id}", dependencies=[Depends(require_labs)])
+def assessment_attempt(attempt_id: str, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    return assessment_data(owned_assessment(db, user, attempt_id))
+
+
+@router.post("/assessments/attempt/{attempt_id}/submit", dependencies=[Depends(require_labs)])
+def submit_assessment(attempt_id: str, body: AssessmentSubmission, request: Request,
+                      user: User = Depends(require_student), db: Session = Depends(get_db)):
+    limit(request, db, user)
+    lock_owner(db, user)
+    row = owned_assessment(db, user, attempt_id)
+    digest = hashlib.sha256(body.source.encode("utf-8")).hexdigest()
+    if row.state == "submitted":
+        if row.submission_digest != digest:
+            raise HTTPException(409, "This assessment attempt has already been submitted.")
+        return {
+            "attempt": assessment_data(row),
+            "result": coding_assessment.public_result(row.passed is True),
+        }
+    try:
+        evaluation = coding_assessment.evaluate(row.concept_id, row.variant_id, body.source, row.assessment_version)
+    except lab.LabError as error:
+        raise HTTPException(422, str(error)) from None
+    row.state = "submitted"
+    row.passed = evaluation["passed"]
+    row.submission_digest = digest
+    row.submitted_at = utcnow()
+    db.commit()
+    db.refresh(row)
+    return {"attempt": assessment_data(row), "result": public_evaluation(evaluation)}
+
+
+def derive_practice_states(result, lessons):
+    """Derive prerequisite-aware practice state without relying on lesson insertion order."""
+    for item in result.values():
+        if item["predictions"] or item["challenges"] or item["hints_used"]:
+            item["practice_status"] = "practicing"
+
+    candidates = {
+        key for key, item in result.items()
+        if key in lessons and item["correct_predictions"] >= 1 and item["passed_challenges"] >= 1
+    }
+    demonstrated = set()
+    while True:
+        unlocked = {
+            key for key in candidates - demonstrated
+            if set(lessons[key].get("prerequisites", [])).issubset(demonstrated)
+        }
+        if not unlocked:
+            break
+        demonstrated.update(unlocked)
+
+    for key in demonstrated:
+        result[key]["practice_status"] = "demonstrated"
+    return demonstrated
+
+
 @router.get("/progress", dependencies=[Depends(require_labs)])
 def progress(user: User = Depends(require_student), db: Session = Depends(get_db)):
-    rows = db.query(CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct,
-                    func.count(CodingEvidence.id)).filter_by(user_id=user.id).group_by(
-                    CodingEvidence.lesson_id, CodingEvidence.kind, CodingEvidence.correct).all()
-    result = {key: {"predictions": 0, "correct_predictions": 0, "challenges": 0,
-                    "passed_challenges": 0} for key in lab.LESSONS}
-    for key, kind, correct, count in rows:
-        if key not in result:
-            continue
-        if kind == "prediction":
-            result[key]["predictions"] += count
-            result[key]["correct_predictions"] += count if correct else 0
-        elif kind == "challenge":
-            result[key]["challenges"] += count
-            result[key]["passed_challenges"] += count if correct else 0
-    return {"concepts": result, "basis": "server-checked practice; not mastery"}
+    result, _, recommendation = practice_snapshot(db, user)
+    attempts = db.query(CodingAssessmentAttempt).filter_by(
+        user_id=user.id, state="submitted"
+    ).order_by(CodingAssessmentAttempt.submitted_at, CodingAssessmentAttempt.id).all()
+    for key in result:
+        concept_attempts = [row for row in attempts if row.concept_id == key]
+        passed = [row for row in concept_attempts if row.passed]
+        result[key]["independent_assessment"] = {
+            "available": key in coding_assessment.ASSESSMENTS,
+            "attempts": len(concept_attempts),
+            "passed": bool(passed),
+            "latest_passed_version": passed[-1].assessment_version if passed else None,
+            "evidence_mode": "independent_platform_assessment" if passed else None,
+        }
+    return {
+        "concepts": result,
+        "basis": (
+            "Practice counts are unique server-checked practice, not full skill mastery. "
+            "Independent assessment evidence is stored and reported separately."
+        ),
+        "recommended_lesson_id": recommendation,
+        "recommendation_reason": "Next unmet concept whose prerequisites have demonstrated practice."
+        if recommendation else "All available practice concepts have demonstrated evidence.",
+    }
