@@ -1124,7 +1124,7 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     for evaluation in evaluation_rows:
         for field in rating_fields:
             value = getattr(evaluation, field)
-            if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 5:
+            if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 10:
                 rating_totals[field].append(value)
         recommendation = (evaluation.recommendation or "").strip().lower()
         if recommendation:
