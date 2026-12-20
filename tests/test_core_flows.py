@@ -482,14 +482,14 @@ def test_enterprise_placement_operations_suite():
         "offer_conversion": 100.0,
     }]
     assert recruiter_analytics["evaluation_summary"] == {
-        "evaluations": 2,
+        "evaluations": 3,
         "average_ratings": {
-            "technical_knowledge": 5.0,
-            "communication": 7.0,
-            "problem_solving": 7.0,
-            "role_fit": 4.0,
+            "technical_knowledge": 6.0,
+            "communication": 7.33,
+            "problem_solving": 7.67,
+            "role_fit": 5.33,
         },
-        "recommendations": {"hire": 2},
+        "recommendations": {"hire": 2, "proceed": 1},
     }
     assert "PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK" not in str(recruiter_analytics)
 
