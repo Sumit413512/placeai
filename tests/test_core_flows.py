@@ -1,5 +1,4 @@
-from 
-    assert "PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK" not in str(recruiter_analytics)__future__ import annotations
+from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
@@ -443,13 +442,13 @@ def test_enterprise_placement_operations_suite():
         db.flush()
         db.add_all([
             InterviewEvaluation(
-                interview_id=first_interview.id, technical_knowledge=4,
-                communication=5, problem_solving=4, role_fit=4,
+                interview_id=first_interview.id, technical_knowledge=0,
+                communication=10, problem_solving=4, role_fit=4,
                 recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
             ),
             InterviewEvaluation(
-                interview_id=second_interview.id, technical_knowledge=5,
-                communication=4, problem_solving=5, role_fit=4,
+                interview_id=second_interview.id, technical_knowledge=10,
+                communication=4, problem_solving=10, role_fit=4,
                 recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
             ),
         ])
@@ -466,10 +465,11 @@ def test_enterprise_placement_operations_suite():
     assert r.status_code == 200 and "skill_availability" in r.json() and "campus_comparison" in r.json()
     recruiter_analytics = r.json()
     assert recruiter_analytics["applications"] == 1
-    assert recruiter_analytics["interviews"] == 1\n    assert recruiter_analytics["interview_rounds"] == 2\n    assert recruiter_analytics["interview_conversion"] == 100.0
+    assert recruiter_analytics["interviews"] == 1
+    assert recruiter_analytics["interview_rounds"] == 2
+    assert recruiter_analytics["interview_conversion"] == 100.0
     assert recruiter_analytics["offers"] == 1
     assert recruiter_analytics["offer_conversion"] == 100.0
-    assert recruiter_analytics["interview_rounds"] == 0
     assert recruiter_analytics["job_analytics"] == [{
         "job_id": job_id,
         "job_title": "Graduate Software Engineer",
@@ -478,19 +478,20 @@ def test_enterprise_placement_operations_suite():
         "qualified_candidates": 0,
         "interviewed_candidates": 1,
         "offered_candidates": 1,
-        "interview_conversion": 0.0,
+        "interview_conversion": 100.0,
         "offer_conversion": 100.0,
     }]
     assert recruiter_analytics["evaluation_summary"] == {
         "evaluations": 2,
         "average_ratings": {
-            "technical_knowledge": None,
-            "communication": None,
-            "problem_solving": None,
-            "role_fit": None,
+            "technical_knowledge": 5.0,
+            "communication": 7.0,
+            "problem_solving": 7.0,
+            "role_fit": 4.0,
         },
         "recommendations": {"hire": 2},
     }
+    assert "PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK" not in str(recruiter_analytics)
 
     # Role-scoped command search: role title, company, skill and location should be searchable.
     r = client.get("/enterprise/search?q=Graduate", headers=auth(recruiter))
