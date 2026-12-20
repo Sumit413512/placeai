@@ -40,7 +40,7 @@
     '/static/workspace-experience.js?v=20261123-student-guidance1',
     '/static/legal-links.js?v=20261202-account-routing',
     '/static/career-roadmap.js?v=20261123-student-guidance1',
-    '/static/app-core.js?v=20261204-labs-release-gate'
+    '/static/app-core.js?v=20261207-rolefit-nav'
   ];
 
   const loadNext = (index) => {

@@ -316,6 +316,12 @@
     if (state.me.role === 'student' && state.codingLabEnabled) {
       items = items.flatMap(item => item[1] === 'learning-hub' ? [['Learning', 'learning-hub', item[2]], ['Learning', 'coding-lab', 'Coding Lab'], ['Learning', 'builder-lab', 'Builder Lab']] : [item]);
     }
+    if (state.me.role === 'recruiter' && state.roleFitEnabled) {
+      items = items.flatMap(item => item[1] === 'jobs' ? [item, ['Hiring', 'rolefit', 'Hiring Intelligence']] : [item]);
+    }
+    if (state.me.role === 'student' && state.roleFitEnabled) {
+      items = items.flatMap(item => item[1] === 'applications' ? [item, ['Workspace', 'rolefit-sharing', 'Hiring evidence sharing']] : [item]);
+    }
     state.nav = items;
     const canOpen = id => items.some(([,view]) => view === id);
     $('#announcements-button').hidden = !canOpen('announcements');
@@ -622,7 +628,24 @@
     if (state.me.role === 'student') {
       try { const labs = await api('/coding-lab/status'); state.codingLabEnabled = labs.enabled === true; state.labStorageMode = labs.storage_mode; } catch { /* existing workspace remains available */ }
     }
+    state.roleFitEnabled = false;
     mountNav();
+    // An optional pilot must not delay existing workspace navigation.
+    const roleFitAccount = state.me;
+    const roleFitStatus = {recruiter: '/recruiters/rolefit/status', student: '/students/rolefit/status'}[roleFitAccount.role];
+    if (roleFitStatus && state.token) {
+      fetch(roleFitStatus, {
+        headers: { Authorization: `Bearer ${state.token}` },
+        signal: AbortSignal.timeout(5000),
+        credentials: 'include',
+        cache: 'no-store',
+      }).then(response => response.ok ? response.json() : null).then(status => {
+        if (status?.enabled === true && state.me === roleFitAccount && state.token) {
+          state.roleFitEnabled = true;
+          mountNav();
+        }
+      }).catch(() => {}); // Fail closed without changing any existing navigation.
+    }
     await updateNotificationBadge();
     const workspaceLink = new URLSearchParams(location.search);
     const attendanceToken = workspaceLink.get('attendance_token');
@@ -1113,6 +1136,14 @@
   }
 
   async function renderStudent(view) {
+    if (view === 'rolefit-sharing' && state.roleFitEnabled) {
+      setPage('Hiring evidence sharing', 'Student workspace'); setContextAction();
+      const workspace = await import('/static/rolefit-workspace.js?v=4');
+      if (state.view !== view) return;
+      return workspace.mountStudentRoleFit({
+        root: $('#app-content'), api, isCurrent: () => state.view === view && state.me?.role === 'student',
+      });
+    }
     if(view==='builder-lab'&&state.codingLabEnabled)return renderBuilderLab();
     if (view === 'coding-lab' && state.codingLabEnabled) return renderCodingLab();
     const plugin = studentViewPlugins.get(view);
@@ -1209,6 +1240,14 @@
   }
 
   async function renderRecruiter(view) {
+    if (view === 'rolefit' && state.roleFitEnabled) {
+      setPage('Hiring Intelligence', 'Recruiter workspace'); setContextAction();
+      const workspace = await import('/static/rolefit-workspace.js?v=4');
+      if (state.view !== view) return;
+      return workspace.mountRecruiterRoleFit({
+        root: $('#app-content'), api, isCurrent: () => state.view === view && state.me?.role === 'recruiter',
+      });
+    }
     if (['pipeline','interviews','offers','verification','communications','assistant'].includes(view)) return renderRecruiterEnterprise(view);
     if (view === 'dashboard') {
       setPage('Dashboard','Recruiter workspace'); setContextAction('Post job','open-job-form');

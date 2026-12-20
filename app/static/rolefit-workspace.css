@@ -1,0 +1,23 @@
+.rolefit-workspace { color: #10273e; max-width: 1050px; margin: 0 auto; overflow-wrap: anywhere; line-height: 1.45; }
+.rolefit-workspace h1 { font-size: clamp(1.65rem, 4vw, 2.4rem); margin: .35rem 0; }
+.rolefit-workspace h2, .rolefit-workspace h3 { margin: 0 0 .55rem; }
+.rolefit-workspace p { margin: .5rem 0 .75rem; line-height: 1.45; }
+.rolefit-eyebrow, .rolefit-score { color: #14598b; font-weight: 700; }
+.rolefit-card, .rolefit-candidate { background: #fff; border: 1px solid #cfe6f6; border-radius: 12px; padding: clamp(.85rem, 3vw, 1.3rem); margin: 1rem 0; }
+.rolefit-status { padding: .7rem .85rem; background: #eaf7ff; border-radius: 8px; }
+.rolefit-error { color: #9c2222; background: #fff0f0; }
+.rolefit-form, .rolefit-results { margin-top: .85rem; }
+.rolefit-workspace label { display: grid; gap: .3rem; min-width: 0; margin-bottom: .35rem; color: #1a3c56; font-weight: 600; }
+.rolefit-workspace input, .rolefit-workspace select { width: 100%; min-width: 0; border: 1px solid #a8cee5; border-radius: 6px; padding: .55rem; background: #fff; color: #10273e; }
+.rolefit-criterion { display: grid; grid-template-columns: 2fr minmax(7rem, 1fr) 5rem auto; gap: .55rem; align-items: end; margin-bottom: .7rem; }
+.rolefit-workspace .button { margin: .2rem .35rem .2rem 0; }
+.rolefit-muted { color: #345569; }
+.rolefit-workspace summary { cursor: pointer; color: #14598b; padding: .45rem 0; }
+.rolefit-workspace :focus-visible { outline: 2px solid #12618f; outline-offset: 2px; }
+@media (max-width: 620px) {
+  .rolefit-criterion { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rolefit-criterion label:first-child { grid-column: 1 / -1; }
+  .rolefit-workspace .button { white-space: normal; }
+}
+.rolefit-workspace label:has(input[type="checkbox"]) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: .5rem 0; }
+.rolefit-workspace input[type="checkbox"] { width: 1.1rem; height: 1.1rem; justify-self: start; }

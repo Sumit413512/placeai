@@ -1,0 +1,89 @@
+{
+  "benchmark_version": "rolefit-heldout-synthetic-v1",
+  "synthetic_only": true,
+  "roles": [
+    {
+      "id": "backend_intern",
+      "criteria": [
+        {"label": "Python", "importance": "required", "weight": 10},
+        {"label": "SQL", "importance": "required", "weight": 8},
+        {"label": "Docker", "importance": "preferred", "weight": 5}
+      ],
+      "expected_order": ["backend_complete", "backend_balanced", "backend_preferred", "backend_preferred_only"],
+      "candidates": [
+        {"id": "backend_complete", "expected_matches": [true, true, false], "evidence": [
+          {"title": "Python assessment", "skill_tags": ["Python3"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "SQL assessment", "skill_tags": ["Structured Query Language"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "backend_balanced", "expected_matches": [true, true, true], "evidence": [
+          {"title": "Python assessment", "skill_tags": ["Python"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "Database project", "skill_tags": ["SQL"], "evidence_class": "project_contribution", "verification": "student_recorded", "limitation": "Project contribution is not independently assessed."},
+          {"title": "Docker claim", "skill_tags": ["Docker"], "evidence_class": "self_reported", "verification": "none", "limitation": "Self-reported."}
+        ]},
+        {"id": "backend_preferred", "expected_matches": [true, true, true], "evidence": [
+          {"title": "Python claim", "skill_tags": ["Py"], "evidence_class": "self_reported", "verification": "none", "limitation": "Self-reported."},
+          {"title": "SQL assessment", "skill_tags": ["SQL"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "Docker assessment", "skill_tags": ["Docker"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "backend_preferred_only", "expected_matches": [false, false, true], "evidence": [
+          {"title": "Docker assessment", "skill_tags": ["Docker"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]}
+      ]
+    },
+    {
+      "id": "frontend_intern",
+      "criteria": [
+        {"label": "JavaScript", "importance": "required", "weight": 10},
+        {"label": "React", "importance": "required", "weight": 10},
+        {"label": "Testing", "importance": "preferred", "weight": 4}
+      ],
+      "expected_order": ["frontend_complete", "frontend_project", "frontend_react_only", "frontend_claims"],
+      "candidates": [
+        {"id": "frontend_complete", "expected_matches": [true, true, false], "evidence": [
+          {"title": "JavaScript assessment", "skill_tags": ["JS"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "React assessment", "skill_tags": ["React.js"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "frontend_project", "expected_matches": [true, true, true], "evidence": [
+          {"title": "JavaScript assessment", "skill_tags": ["Java Script"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "React project", "skill_tags": ["ReactJS"], "evidence_class": "project_contribution", "verification": "student_recorded", "limitation": "Project contribution is not independently assessed."},
+          {"title": "Testing assessment", "skill_tags": ["Testing"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "frontend_react_only", "expected_matches": [false, true, false], "evidence": [
+          {"title": "React assessment", "skill_tags": ["React"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "frontend_claims", "expected_matches": [true, true, true], "evidence": [
+          {"title": "JavaScript claim", "skill_tags": ["JavaScript"], "evidence_class": "self_reported", "verification": "none", "limitation": "Self-reported."},
+          {"title": "React claim", "skill_tags": ["React"], "evidence_class": "self_reported", "verification": "none", "limitation": "Self-reported."},
+          {"title": "Testing assessment", "skill_tags": ["Testing"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]}
+      ]
+    },
+    {
+      "id": "data_analyst_intern",
+      "criteria": [
+        {"label": "SQL", "importance": "required", "weight": 10},
+        {"label": "Data analysis", "importance": "required", "weight": 8},
+        {"label": "Excel", "importance": "preferred", "weight": 5}
+      ],
+      "expected_order": ["data_simulation", "data_sql_only", "data_projects", "data_excel_only"],
+      "candidates": [
+        {"id": "data_simulation", "expected_matches": [true, true, false], "evidence": [
+          {"title": "SQL assessment", "skill_tags": ["SQL"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "Analyst simulation", "skill_tags": ["Data analysis"], "evidence_class": "simulated_workplace", "verification": "server_observed_simulation", "limitation": "Simulation, not employment."}
+        ]},
+        {"id": "data_sql_only", "expected_matches": [true, false, false], "evidence": [
+          {"title": "SQL assessment", "skill_tags": ["SQL"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."}
+        ]},
+        {"id": "data_projects", "expected_matches": [true, true, true], "evidence": [
+          {"title": "SQL project", "skill_tags": ["SQL"], "evidence_class": "project_contribution", "verification": "student_recorded", "limitation": "Project contribution is not independently assessed."},
+          {"title": "Analysis project", "skill_tags": ["Data analysis"], "evidence_class": "project_contribution", "verification": "student_recorded", "limitation": "Project contribution is not independently assessed."},
+          {"title": "Excel claim", "skill_tags": ["Excel"], "evidence_class": "self_reported", "verification": "none", "limitation": "Self-reported."}
+        ]},
+        {"id": "data_excel_only", "expected_matches": [false, false, true], "evidence": [
+          {"title": "Excel assessment", "skill_tags": ["Excel"], "evidence_class": "independently_assessed", "verification": "server_assessed", "limitation": "Bounded assessment."},
+          {"title": "Unsupported leadership record", "skill_tags": ["SQL"], "evidence_class": "unrecognized", "verification": "none", "limitation": "Unsupported source."}
+        ]}
+      ]
+    }
+  ]
+}
