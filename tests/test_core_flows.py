@@ -1,4 +1,5 @@
-from __future__ import annotations
+from 
+    assert "PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK" not in str(recruiter_analytics)__future__ import annotations
 
 from fastapi.testclient import TestClient
 
@@ -306,7 +307,7 @@ def test_institution_bulk_student_csv_import():
 def test_enterprise_placement_operations_suite():
     """Smoke the V3 enterprise workflows without calling any external AI provider."""
     from datetime import datetime, timedelta, timezone
-    from app.models import Application, Job, PlacementDrive, RecruiterProfile, StudentProfile
+    from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, PlacementDrive, RecruiterProfile, StudentProfile
 
     tpo = login("tpo@northstar.example.com", "AdminPass123!")
     recruiter = login("recruiter@acme.example.com", "RecruiterPass123!")
@@ -424,6 +425,38 @@ def test_enterprise_placement_operations_suite():
     r = client.post(f"/enterprise/attendance/check-in?token={token}", headers=auth(student))
     assert r.status_code == 200 and r.json()["checked_in"] is True
 
+    # Two interview rounds for one application must count as one interviewed candidate.
+    from datetime import datetime, timedelta, timezone
+    db = SessionLocal()
+    try:
+        first_interview = InterviewSchedule(
+            application_id=app_id, round_name="Technical 1",
+            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1),
+            status="completed",
+        )
+        second_interview = InterviewSchedule(
+            application_id=app_id, round_name="Technical 2",
+            scheduled_at=datetime.now(timezone.utc) + timedelta(days=2),
+            status="completed",
+        )
+        db.add_all([first_interview, second_interview])
+        db.flush()
+        db.add_all([
+            InterviewEvaluation(
+                interview_id=first_interview.id, technical_knowledge=4,
+                communication=5, problem_solving=4, role_fit=4,
+                recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
+            ),
+            InterviewEvaluation(
+                interview_id=second_interview.id, technical_knowledge=5,
+                communication=4, problem_solving=5, role_fit=4,
+                recommendation="hire", notes="PRIVATE_EVALUATOR_NOTE_MUST_NOT_LEAK",
+            ),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
     # Attention centre + Analytics 2.0 + recruiter intelligence.
     r = client.get("/enterprise/attention-centre", headers=auth(tpo))
     assert r.status_code == 200 and "signals" in r.json()
@@ -433,7 +466,7 @@ def test_enterprise_placement_operations_suite():
     assert r.status_code == 200 and "skill_availability" in r.json() and "campus_comparison" in r.json()
     recruiter_analytics = r.json()
     assert recruiter_analytics["applications"] == 1
-    assert recruiter_analytics["interviews"] == 0
+    assert recruiter_analytics["interviews"] == 1\n    assert recruiter_analytics["interview_rounds"] == 2\n    assert recruiter_analytics["interview_conversion"] == 100.0
     assert recruiter_analytics["offers"] == 1
     assert recruiter_analytics["offer_conversion"] == 100.0
     assert recruiter_analytics["interview_rounds"] == 0
@@ -443,20 +476,20 @@ def test_enterprise_placement_operations_suite():
         "is_active": True,
         "applications": 1,
         "qualified_candidates": 0,
-        "interviewed_candidates": 0,
+        "interviewed_candidates": 1,
         "offered_candidates": 1,
         "interview_conversion": 0.0,
         "offer_conversion": 100.0,
     }]
     assert recruiter_analytics["evaluation_summary"] == {
-        "evaluations": 0,
+        "evaluations": 2,
         "average_ratings": {
             "technical_knowledge": None,
             "communication": None,
             "problem_solving": None,
             "role_fit": None,
         },
-        "recommendations": {},
+        "recommendations": {"hire": 2},
     }
 
     # Role-scoped command search: role title, company, skill and location should be searchable.
