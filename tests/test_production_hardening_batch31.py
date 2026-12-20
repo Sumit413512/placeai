@@ -266,17 +266,18 @@ def test_ai_candidate_ranking_sanitizes_before_database_persistence(monkeypatch)
     recruiter_token = login(fixture["recruiter_email"])
 
     monkeypatch.setattr(ai_router, "get_gemini_client", lambda: object())
-    monkeypatch.setattr(
-        ai_router,
-        "call_gemini",
-        lambda _client, _prompt: json.dumps([
+    def fake_ranking_response(_client, prompt):
+        candidate_rows = json.loads(prompt.split("Candidates:\n", 1)[1])
+        return json.dumps([
             {
-                "application_id": fixture["public_application"],
+                "candidate_ref": row["candidate_ref"],
                 "score": 145,
                 "reasoning": "R" * 5000,
             }
-        ]),
-    )
+            for row in candidate_rows
+        ])
+
+    monkeypatch.setattr(ai_router, "call_gemini", fake_ranking_response)
     response = client.post(f"/ai/rank-candidates/{fixture['public_job']}", headers=auth(recruiter_token))
     assert response.status_code == 200, response.text
     ranked = response.json()["ranked_candidates"][0]

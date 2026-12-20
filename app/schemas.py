@@ -184,6 +184,21 @@ class StudentProfileOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RecruiterCandidatePreviewOut(BaseModel):
+    """Minimal candidate-directory fields; personal contact data stays out of search results."""
+
+    id: str
+    full_name: Optional[str] = None
+    college: Optional[str] = None
+    degree: Optional[str] = None
+    branch: Optional[str] = None
+    graduation_year: Optional[int] = None
+    cgpa: Optional[float] = None
+    skills: List[str] = []
+    has_resume: bool = False
+    is_verified: bool = False
+
+
 class ResumeOut(BaseModel):
     id: str
     original_filename: str
@@ -193,6 +208,19 @@ class ResumeOut(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
+class RecruiterCandidateCompareRequest(BaseModel):
+    student_ids: List[str] = Field(min_length=2, max_length=4)
+
+    @field_validator("student_ids")
+    @classmethod
+    def validate_student_ids(cls, values: List[str]) -> List[str]:
+        cleaned = [value.strip() for value in values if isinstance(value, str)]
+        if len(cleaned) != len(values) or any(not value or len(value) > 128 for value in cleaned):
+            raise ValueError("Candidate IDs must be non-empty strings of at most 128 characters.")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Select each candidate only once.")
+        return cleaned
 
 class RecruiterProfileCreate(BaseModel):
     full_name: Optional[str] = Field(None, max_length=200)
@@ -362,7 +390,6 @@ class AIResumeParseResult(BaseModel):
 class AIRankedCandidate(BaseModel):
     student_id: str
     full_name: Optional[str] = None
-    email: str
     college: Optional[str] = None
     cgpa: Optional[float] = None
     skills: List[str]
@@ -373,6 +400,9 @@ class AIRankedCandidate(BaseModel):
 class AIRankResult(BaseModel):
     job_id: str
     job_title: str
+    total_applicants: int
+    ranked_applicants: int
+    truncated: bool = False
     ranked_candidates: List[AIRankedCandidate]
 
 
