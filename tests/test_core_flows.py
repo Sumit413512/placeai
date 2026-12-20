@@ -431,6 +431,33 @@ def test_enterprise_placement_operations_suite():
     assert r.status_code == 200 and "drive_conversion" in r.json() and "unplaced_segmentation" in r.json() and "monthly_placement_trend" in r.json()
     r = client.get("/enterprise/analytics/recruiter", headers=auth(recruiter))
     assert r.status_code == 200 and "skill_availability" in r.json() and "campus_comparison" in r.json()
+    recruiter_analytics = r.json()
+    assert recruiter_analytics["applications"] == 1
+    assert recruiter_analytics["interviews"] == 0
+    assert recruiter_analytics["offers"] == 1
+    assert recruiter_analytics["offer_conversion"] == 100.0
+    assert recruiter_analytics["interview_rounds"] == 0
+    assert recruiter_analytics["job_analytics"] == [{
+        "job_id": job_id,
+        "job_title": "Graduate Software Engineer",
+        "is_active": True,
+        "applications": 1,
+        "qualified_candidates": 0,
+        "interviewed_candidates": 0,
+        "offered_candidates": 1,
+        "interview_conversion": 0.0,
+        "offer_conversion": 100.0,
+    }]
+    assert recruiter_analytics["evaluation_summary"] == {
+        "evaluations": 0,
+        "average_ratings": {
+            "technical_knowledge": None,
+            "communication": None,
+            "problem_solving": None,
+            "role_fit": None,
+        },
+        "recommendations": {},
+    }
 
     # Role-scoped command search: role title, company, skill and location should be searchable.
     r = client.get("/enterprise/search?q=Graduate", headers=auth(recruiter))
