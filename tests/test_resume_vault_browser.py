@@ -5,7 +5,8 @@ from uuid import uuid4
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from playwright.sync_api import expect
-from app.models import User, UserRole, StudentProfile, Organization
+from app.models import User, UserRole, StudentProfile, Organization, utcnow
+from app.lab_models import CodingAssessmentAttempt
 from app.utils import get_hashed_password
 from test_browser_smoke import BASE_URL, browser, local_server  # noqa: F401
 from test_resume_evidence_vault import pdf_bytes
@@ -28,11 +29,31 @@ def test_resume_review_and_consented_semester_documents(browser,local_server):
         org=Organization(name='Evidence browser college',slug='evidence-'+suffix,is_active=True);db.add(org);db.flush()
         student=User(email=email,username='evidence-'+suffix,hashed_password=get_hashed_password(password),role=UserRole.student,email_verified=True,organization_id=org.id)
         admin=User(email=admin_email,username='tpo-'+suffix,hashed_password=get_hashed_password(password),role=UserRole.institution_admin,email_verified=True,organization_id=org.id)
-        db.add_all([student,admin]);db.flush();db.add(StudentProfile(user_id=student.id,organization_id=org.id,full_name='Evidence browser student',degree='B.Tech',branch='Computer science',current_semester=4,is_verified=True));db.commit()
+        db.add_all([student,admin]);db.flush()
+        db.add(StudentProfile(user_id=student.id,organization_id=org.id,full_name='Evidence browser student',degree='B.Tech',branch='Computer science',current_semester=4,is_verified=True))
+        db.add(CodingAssessmentAttempt(
+            user_id=student.id,
+            request_id=str(uuid4()),
+            concept_id='python.variables.v1',
+            assessment_id='python.variables.verify.v1',
+            assessment_version='1',
+            evaluator_version='variables-product-v1',
+            variant_id='cart-total',
+            state='submitted',
+            passed=True,
+            submission_digest='8' * 64,
+            submitted_at=utcnow(),
+        ))
+        db.commit()
     context=browser.new_context(viewport={'width':1440,'height':1000});page=context.new_page()
     page.add_init_script("localStorage.setItem('placeai.analytics.preference.v1','declined')")
     sign_in(page,email,password)
     page.goto(BASE_URL+'/?view=resume',wait_until='load')
+    expect(page.locator('[data-resume-passport]')).to_be_visible()
+    expect(page.locator('[data-resume-passport]')).to_contain_text('Evidence you can substantiate')
+    expect(page.locator('[data-resume-passport]')).to_contain_text('Variables and expressions')
+    expect(page.locator('[data-resume-passport]')).to_contain_text('add 0 ATS points')
+    expect(page.locator('[data-resume-passport]')).to_contain_text('not broad skill mastery')
     raw=pdf_bytes(['Education: Bachelor of Engineering','Projects','Built Python pipelines for 100 records','Skills: Python, SQL'])
     page.locator('#resume-file').set_input_files({'name':'evidence-resume.pdf','mimeType':'application/pdf','buffer':raw})
     expect(page.locator('.resume-card')).to_contain_text('evidence-resume.pdf')
@@ -45,6 +66,7 @@ def test_resume_review_and_consented_semester_documents(browser,local_server):
     page.get_by_label('Importance for requirement 2',exact=True).select_option('preferred')
     page.get_by_role('button',name='Check ATS match',exact=True).click()
     expect(page.locator('.ats-score')).to_contain_text('66')
+    expect(page.locator('[data-resume-passport]')).to_contain_text('Variables and expressions')
     page.get_by_text('See the scoring and resume quotes',exact=True).click()
     expect(page.locator('#resume-evidence-panel')).to_contain_text('Built Python pipelines for 100 records')
     assert page.locator('.evidence-status.not_found').count()==1
