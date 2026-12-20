@@ -430,12 +430,20 @@ def test_candidate_comparison_returns_side_by_side_recruiter_owned_evidence(cand
     assert second["recruiter_activity"]["human_evaluation_count"] == 0
     assert all(value is None for value in second["recruiter_activity"]["average_human_evaluation"].values())
 
-    serialized = json.dumps(payload).lower()
+    privacy_note = payload["privacy_note"].lower()
+    non_disclaimer_payload = dict(payload)
+    non_disclaimer_payload["privacy_note"] = ""
+    serialized = json.dumps(non_disclaimer_payload).lower()
     assert "private-contact-number" not in serialized
     assert "should-not-be-exposed@example.test" not in serialized
     assert "other employer role" not in serialized
     assert "other employer round" not in serialized
-    assert "private student practice" not in serialized
+    assert "private practice question" not in serialized
+    assert "private practice answer" not in serialized
+    assert "private practice feedback" not in serialized
+    assert "student practice" not in serialized
+    assert "mock_interviews" not in payload
+    assert "private student practice sessions are excluded" in privacy_note
     assert "automatic winner" in payload["comparison_note"].lower()
 
 
