@@ -1025,53 +1025,132 @@ def analytics_institution(current_user: User = Depends(require_institution_admin
 @router.get("/analytics/recruiter")
 def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
     r = _recruiter(current_user, db)
-    apps = [a for j in r.jobs for a in j.applications]
+    jobs = list(r.jobs)
+    apps_by_job = {job.id: list(job.applications) for job in jobs}
+    apps = [application for job_apps in apps_by_job.values() for application in job_apps]
+    app_ids = [application.id for application in apps]
+
     stage_counts: dict[str, int] = {}
     skill_counts: dict[str, int] = {}
-    campus_counts: dict[str, dict[str, int]] = {}
-    for a in apps:
-        key = a.pipeline_stage_key or (a.status.value if hasattr(a.status, "value") else str(a.status))
+    campus_counts: dict[str, dict[str, Any]] = {}
+    organization_names: dict[str, str] = {}
+    student_org_ids = {a.student.organization_id for a in apps if a.student and a.student.organization_id}
+    if student_org_ids:
+        organization_names = {
+            org.id: org.name
+            for org in db.query(Organization).filter(Organization.id.in_(student_org_ids)).all()
+        }
+
+    for application in apps:
+        status_value = application.status.value if hasattr(application.status, "value") else str(application.status)
+        key = application.pipeline_stage_key or status_value
         stage_counts[key] = stage_counts.get(key, 0) + 1
-        if a.student:
-            for skill in a.student.skills:
+        if application.student:
+            for skill in application.student.skills:
                 skill_counts[skill] = skill_counts.get(skill, 0) + 1
-            org = db.query(Organization).filter(Organization.id == a.student.organization_id).first() if a.student.organization_id else None
-            campus = org.name if org else "Independent / public"
-            bucket = campus_counts.setdefault(campus, {"applications": 0, "interviews": 0, "offers": 0})
+            campus = organization_names.get(application.student.organization_id, "Independent / public")
+            bucket = campus_counts.setdefault(campus, {"applications": 0, "interview_application_ids": set(), "offer_application_ids": set()})
             bucket["applications"] += 1
-            status_value = a.status.value if hasattr(a.status, "value") else str(a.status)
-            if status_value == "interview" or (a.pipeline_stage_key or "").startswith(("technical-", "hr-")):
-                bucket["interviews"] += 1
-    app_ids = [a.id for a in apps]
+
     interviews = db.query(InterviewSchedule).filter(InterviewSchedule.application_id.in_(app_ids)).all() if app_ids else []
     offers = db.query(Offer).filter(Offer.application_id.in_(app_ids)).all() if app_ids else []
-    offer_app_ids = {o.application_id for o in offers}
-    for a in apps:
-        if a.id in offer_app_ids and a.student:
-            org = db.query(Organization).filter(Organization.id == a.student.organization_id).first() if a.student.organization_id else None
-            campus = org.name if org else "Independent / public"
-            campus_counts.setdefault(campus, {"applications": 0, "interviews": 0, "offers": 0})["offers"] += 1
+    interview_app_ids = {iv.application_id for iv in interviews}
+    interview_app_ids.update(a.id for a in apps if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "interview")
+    offer_app_ids = {offer.application_id for offer in offers}
+    offer_app_ids.update(a.id for a in apps if (a.status.value if hasattr(a.status, "value") else str(a.status)) in {"offered", "hired"})
+
+    app_by_id = {a.id: a for a in apps}
+    for app_id in interview_app_ids | offer_app_ids:
+        application = app_by_id.get(app_id)
+        if not application or not application.student:
+            continue
+        campus = organization_names.get(application.student.organization_id, "Independent / public")
+        bucket = campus_counts.setdefault(campus, {"applications": 0, "interview_application_ids": set(), "offer_application_ids": set()})
+        if app_id in interview_app_ids:
+            bucket["interview_application_ids"].add(app_id)
+        if app_id in offer_app_ids:
+            bucket["offer_application_ids"].add(app_id)
+
     campus_comparison = []
     for campus, values in campus_counts.items():
         total = values["applications"]
+        interview_total = len(values["interview_application_ids"])
+        offer_total = len(values["offer_application_ids"])
         campus_comparison.append({
             "campus": campus,
-            **values,
-            "interview_conversion": round(values["interviews"] / total * 100, 1) if total else 0,
-            "offer_conversion": round(values["offers"] / total * 100, 1) if total else 0,
+            "applications": total,
+            "interviews": interview_total,
+            "offers": offer_total,
+            "interview_conversion": round(interview_total / total * 100, 1) if total else 0,
+            "offer_conversion": round(offer_total / total * 100, 1) if total else 0,
         })
-    campus_comparison.sort(key=lambda x: x["applications"], reverse=True)
-    skill_availability = [{"skill": k, "candidates": v, "coverage": round(v / len(apps) * 100, 1) if apps else 0} for k, v in sorted(skill_counts.items(), key=lambda x: (-x[1], x[0].lower()))[:15]]
+    campus_comparison.sort(key=lambda item: (-item["applications"], item["campus"].lower()))
+
+    skill_availability = [
+        {"skill": skill, "candidates": count, "coverage": round(count / len(apps) * 100, 1) if apps else 0}
+        for skill, count in sorted(skill_counts.items(), key=lambda item: (-item[1], item[0].lower()))[:15]
+    ]
+
+    job_analytics = []
+    for job in jobs:
+        job_apps = apps_by_job[job.id]
+        job_app_ids = {a.id for a in job_apps}
+        job_interview_ids = interview_app_ids & job_app_ids
+        job_offer_ids = offer_app_ids & job_app_ids
+        qualified = sum(1 for a in job_apps if (a.ai_match_score or 0) >= 70)
+        total = len(job_apps)
+        job_analytics.append({
+            "job_id": job.id,
+            "job_title": job.title,
+            "is_active": bool(job.is_active),
+            "applications": total,
+            "qualified_candidates": qualified,
+            "interviewed_candidates": len(job_interview_ids),
+            "offered_candidates": len(job_offer_ids),
+            "interview_conversion": round(len(job_interview_ids) / total * 100, 1) if total else 0,
+            "offer_conversion": round(len(job_offer_ids) / total * 100, 1) if total else 0,
+        })
+    job_analytics.sort(key=lambda item: (-item["applications"], item["job_title"].lower()))
+
+    evaluation_rows = (
+        db.query(InterviewEvaluation)
+        .join(InterviewSchedule, InterviewSchedule.id == InterviewEvaluation.interview_id)
+        .filter(InterviewSchedule.application_id.in_(app_ids))
+        .all()
+    ) if app_ids else []
+    rating_fields = ("technical_knowledge", "communication", "problem_solving", "role_fit")
+    rating_totals = {field: [] for field in rating_fields}
+    recommendation_counts: dict[str, int] = {}
+    for evaluation in evaluation_rows:
+        for field in rating_fields:
+            value = getattr(evaluation, field)
+            if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 5:
+                rating_totals[field].append(value)
+        recommendation = (evaluation.recommendation or "").strip().lower()
+        if recommendation:
+            recommendation_counts[recommendation] = recommendation_counts.get(recommendation, 0) + 1
+    evaluation_summary = {
+        "evaluations": len(evaluation_rows),
+        "average_ratings": {
+            field: round(sum(values) / len(values), 2) if values else None
+            for field, values in rating_totals.items()
+        },
+        "recommendations": dict(sorted(recommendation_counts.items())),
+    }
+
     return {
         "applications": len(apps),
         "qualified_candidates": sum(1 for a in apps if (a.ai_match_score or 0) >= 70),
         "pipeline": stage_counts,
-        "interviews": len(interviews),
-        "offers": len(offers),
-        "interview_conversion": round(len(interviews)/len(apps)*100,1) if apps else 0,
-        "offer_conversion": round(len(offers)/len(apps)*100,1) if apps else 0,
+        "interviews": len(interview_app_ids),
+        "interview_rounds": len(interviews),
+        "offers": len(offer_app_ids),
+        "interview_conversion": round(len(interview_app_ids) / len(apps) * 100, 1) if apps else 0,
+        "offer_conversion": round(len(offer_app_ids) / len(apps) * 100, 1) if apps else 0,
         "skill_availability": skill_availability,
         "campus_comparison": campus_comparison,
+        "job_analytics": job_analytics,
+        "evaluation_summary": evaluation_summary,
     }
 
 
