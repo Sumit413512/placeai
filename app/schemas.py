@@ -61,6 +61,14 @@ class UserAuth(BaseModel):
     password: str = Field(min_length=12, max_length=128)
     role: UserRoleEnum = UserRoleEnum.student
     organization_slug: Optional[str] = Field(None, max_length=120)
+    # Optional company details are accepted only to initialize a recruiter's own
+    # profile during self-service registration. They never grant verification.
+    full_name: Optional[str] = Field(None, max_length=200)
+    company_name: Optional[str] = Field(None, max_length=250)
+    company_website: Optional[str] = Field(None, max_length=500)
+    industry: Optional[str] = Field(None, max_length=150)
+    designation: Optional[str] = Field(None, max_length=150)
+    phone: Optional[str] = Field(None, max_length=40)
 
     @field_validator("password")
     @classmethod
@@ -114,6 +122,12 @@ class GoogleAuthRequest(BaseModel):
     password: Optional[str] = Field(default=None, min_length=1, max_length=128)
     link_challenge: Optional[str] = Field(default=None, min_length=40, max_length=100)
     link_code: Optional[str] = Field(default=None, pattern=r"^[0-9]{6}$")
+    full_name: Optional[str] = Field(default=None, max_length=200)
+    company_name: Optional[str] = Field(default=None, max_length=250)
+    company_website: Optional[str] = Field(default=None, max_length=500)
+    industry: Optional[str] = Field(default=None, max_length=150)
+    designation: Optional[str] = Field(default=None, max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=40)
 
 
 class StudentProfileCreate(BaseModel):
