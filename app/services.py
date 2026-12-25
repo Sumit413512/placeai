@@ -70,6 +70,8 @@ def application_out(application: Application) -> ApplicationOut:
             degree=s.degree,
             branch=s.branch,
             graduation_year=s.graduation_year,
+            has_resume=bool(s.resume),
+            is_verified=bool(s.is_verified),
         )
     return out
 

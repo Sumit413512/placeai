@@ -351,6 +351,8 @@ class StudentBasicOut(BaseModel):
     degree: Optional[str] = None
     branch: Optional[str] = None
     graduation_year: Optional[int] = None
+    has_resume: bool = False
+    is_verified: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -376,6 +378,20 @@ class ApplicationOut(BaseModel):
 class ApplicationStatusUpdate(BaseModel):
     status: ApplicationStatusEnum
     recruiter_notes: Optional[str] = Field(None, max_length=5000)
+
+
+class ApplicantScreeningResult(BaseModel):
+    """One recruiter-owned page of applicants plus aggregate job-level counts."""
+
+    job_id: str
+    job_title: str
+    total_applicants: int
+    filtered_applicants: int
+    offset: int
+    limit: int
+    has_more: bool
+    status_counts: Dict[str, int] = {}
+    applicants: List[ApplicationOut] = []
 
 
 class AIResumeParseResult(BaseModel):

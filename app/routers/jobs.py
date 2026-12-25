@@ -4,13 +4,13 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.models import Application, ApplicationStatus, ApprovalStatus, DriveStatus, Job, Organization, PlacementDrive, RecruiterProfile, StudentProfile, User, UserRole
-from app.schemas import ApplicationOut, ApplicationStatusUpdate, JobCreate, JobOut, JobUpdate
+from app.schemas import ApplicantScreeningResult, ApplicationOut, ApplicationStatusUpdate, JobCreate, JobOut, JobUpdate
 from app.services import application_out, create_notification, job_out, record_audit
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -343,6 +343,125 @@ def delete_job(job_id: str, current_user: User = Depends(require_recruiter), db:
         metadata={"title": job.title, "visibility": job.visibility},
     )
     db.commit()
+
+
+@router.get("/{job_id}/screening", response_model=ApplicantScreeningResult)
+def screen_applicants(
+    job_id: str,
+    q: Optional[str] = Query(None, max_length=120),
+    status_filter: Optional[str] = Query(None, max_length=24),
+    skill: Optional[str] = Query(None, max_length=80),
+    min_cgpa: Optional[float] = Query(None, ge=0, le=10),
+    max_cgpa: Optional[float] = Query(None, ge=0, le=10),
+    graduation_year_from: Optional[int] = Query(None, ge=1970, le=2100),
+    graduation_year_to: Optional[int] = Query(None, ge=1970, le=2100),
+    has_resume: Optional[bool] = None,
+    sort_by: str = Query("match", pattern="^(match|recent|cgpa|name)$"),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(50, ge=1, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Return a paginated, recruiter-owned applicant screening queue.
+
+    Screening uses existing application statuses and evidence. It does not create
+    a second candidate record or infer a hiring decision.
+    """
+    profile = _profile(current_user, db)
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    if min_cgpa is not None and max_cgpa is not None and min_cgpa > max_cgpa:
+        raise HTTPException(status_code=422, detail="min_cgpa cannot exceed max_cgpa")
+    if (
+        graduation_year_from is not None
+        and graduation_year_to is not None
+        and graduation_year_from > graduation_year_to
+    ):
+        raise HTTPException(status_code=422, detail="graduation_year_from cannot exceed graduation_year_to")
+
+    selected_status = None
+    if status_filter:
+        try:
+            selected_status = ApplicationStatus(status_filter)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid application status filter") from exc
+
+    base_query = db.query(Application).filter(Application.job_id == job.id)
+    total_applicants = base_query.count()
+    status_counts = {status.value: 0 for status in ApplicationStatus}
+    grouped_statuses = (
+        db.query(Application.status, func.count(Application.id))
+        .filter(Application.job_id == job.id)
+        .group_by(Application.status)
+        .all()
+    )
+    for application_status, count in grouped_statuses:
+        key = application_status.value if hasattr(application_status, "value") else str(application_status)
+        status_counts[key] = int(count)
+
+    query = (
+        db.query(Application)
+        .join(StudentProfile, Application.student_id == StudentProfile.id)
+        .filter(Application.job_id == job.id)
+    )
+    if selected_status is not None:
+        query = query.filter(Application.status == selected_status)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                StudentProfile.full_name.ilike(term),
+                StudentProfile.college.ilike(term),
+                StudentProfile.degree.ilike(term),
+                StudentProfile.branch.ilike(term),
+                StudentProfile.skills_json.ilike(term),
+                StudentProfile.desired_roles_json.ilike(term),
+            )
+        )
+    if skill and skill.strip():
+        term = f'%"{skill.strip()}"%'
+        query = query.filter(StudentProfile.skills_json.ilike(term))
+    if min_cgpa is not None:
+        query = query.filter(StudentProfile.cgpa >= min_cgpa)
+    if max_cgpa is not None:
+        query = query.filter(StudentProfile.cgpa <= max_cgpa)
+    if graduation_year_from is not None:
+        query = query.filter(StudentProfile.graduation_year >= graduation_year_from)
+    if graduation_year_to is not None:
+        query = query.filter(StudentProfile.graduation_year <= graduation_year_to)
+    if has_resume is True:
+        query = query.filter(StudentProfile.resume.has())
+    elif has_resume is False:
+        query = query.filter(~StudentProfile.resume.has())
+
+    filtered_applicants = query.count()
+    if sort_by == "recent":
+        query = query.order_by(Application.applied_at.desc(), Application.id.asc())
+    elif sort_by == "cgpa":
+        query = query.order_by(StudentProfile.cgpa.desc().nullslast(), Application.applied_at.desc())
+    elif sort_by == "name":
+        query = query.order_by(StudentProfile.full_name.asc().nullslast(), Application.applied_at.desc())
+    else:
+        query = query.order_by(
+            func.coalesce(Application.ai_match_score, 0.0).desc(),
+            Application.applied_at.desc(),
+            Application.id.asc(),
+        )
+
+    rows = query.offset(offset).limit(limit).all()
+    return ApplicantScreeningResult(
+        job_id=job.id,
+        job_title=job.title,
+        total_applicants=total_applicants,
+        filtered_applicants=filtered_applicants,
+        offset=offset,
+        limit=limit,
+        has_more=offset + len(rows) < filtered_applicants,
+        status_counts=status_counts,
+        applicants=[application_out(application) for application in rows],
+    )
 
 
 @router.get("/{job_id}/applicants", response_model=List[ApplicationOut])

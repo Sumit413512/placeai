@@ -58,7 +58,7 @@ def test_wrapped_phrase_retains_its_evidence_on_export():
     original = pdf_bytes(source)
     draft, changed = starter_text(original, [])
     raw = build_pdf(draft)
-    assert len(PdfReader(io.BytesIO(raw)).pages[0].extract_text().splitlines()) > len(source)
+    assert len(PdfReader(io.BytesIO(raw)).pages[0].extract_text(extraction_mode='layout').splitlines()) > len(source)
     assert extract_lines(raw)[0][-1]['quote'] == source[-1]
     assert analyze(raw, profile)['role_score'] == analyze(original, profile)['role_score'] == 100
     assert not changed
@@ -71,11 +71,11 @@ def test_pages_contain_text_and_keep_first_line_with_each_section():
     ]
     pdf = PdfReader(io.BytesIO(build_pdf('\n'.join(source))))
     assert 2 <= len(pdf.pages) < 8
-    text = [page.extract_text() for page in pdf.pages]
+    text = [page.extract_text(extraction_mode='layout') for page in pdf.pages]
     assert ' '.join(text).split() == ' '.join(source).split()
     for page in text:
         if 'Projects' in page:
-            assert 'Projects\nCampus reporting | 2026' in page
+            assert 'Projects Campus reporting | 2026' in ' '.join(page.split())
 
 
 def test_unsupported_character_returns_clear_error_instead_of_corrupting_pdf():
@@ -93,3 +93,26 @@ def test_starter_replaces_known_legacy_bullets_without_changing_facts(monkeypatc
     assert draft.splitlines() == [line.translate({0xf09f: '•', 0xf0a7: '•'}) for line in source]
     rendered = PdfReader(io.BytesIO(build_pdf(draft))).pages[0].extract_text()
     assert rendered.split() == draft.split()
+
+
+
+def test_large_heading_and_following_block_remain_separated_in_plain_pdf_text():
+    source = [
+        "Riya D’Souza",
+        "riya@example.invalid | Pune, India",
+        "Professional Summary",
+        "Final-year student building reliable data and software projects.",
+        "Education",
+        "B.Tech, Example University | 2022–2026",
+        "Selected Projects",
+        "Built reports from 426 verified records using Python and SQL.",
+    ]
+    draft = "\n".join(source)
+    raw = build_pdf(draft)
+    page = PdfReader(io.BytesIO(raw)).pages[0]
+
+    # ATS-facing plain extraction must not concatenate the large name heading
+    # with the smaller contact line or otherwise lose a word boundary.
+    assert page.extract_text().split() == draft.split()
+    lines, _ = extract_lines(raw)
+    assert " ".join(row["quote"] for row in lines).split() == draft.split()

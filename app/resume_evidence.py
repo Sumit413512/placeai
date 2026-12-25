@@ -74,10 +74,19 @@ def _formatted_page_lines(page):
         if current is not None:
             current.append(text)
 
+    # pypdf 7.2.0 changed plain-mode line grouping for adjacent text blocks
+    # with different font sizes (pypdf issue #4568). The PDF writer emits each
+    # wrapped visual row as a separate text run inside one marked block, so
+    # reconstruct the original logical line and validate its words against
+    # ordinary extraction before returning the marked block.
     flat = page.extract_text(visitor_operand_before=operand, visitor_text=text_fragment) or ''
     if blocks and ' '.join(blocks).split() == flat.split():
         return blocks
-    return flat.splitlines()
+
+    # For malformed or unmarked content, retain the safer positioned-layout
+    # extraction path used for ordinary uploaded resumes.
+    layout = page.extract_text(extraction_mode='layout') or ''
+    return layout.splitlines() or flat.splitlines()
 
 
 def extract_lines(raw):
@@ -89,7 +98,14 @@ def extract_lines(raw):
         rows = []
         total = 0
         for page_number, page in enumerate(reader.pages, 1):
-            lines = _formatted_page_lines(page) if formatted else (page.extract_text() or '').splitlines()
+            if formatted:
+                lines = _formatted_page_lines(page)
+            else:
+                # Plain-mode extraction can join adjacent lines when font size
+                # exceeds their vertical separation. Use the positioned layout
+                # for ordinary uploaded resumes too, not only our tagged exports.
+                layout = page.extract_text(extraction_mode='layout') or ''
+                lines = layout.splitlines() if layout.strip() else (page.extract_text() or '').splitlines()
             for line_number, value in enumerate(lines, 1):
                 text = normalize(value)
                 if not text:

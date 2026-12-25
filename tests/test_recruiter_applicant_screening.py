@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.dependencies import require_recruiter
+from app.models import (
+    Application,
+    ApplicationStatus,
+    Job,
+    RecruiterProfile,
+    Resume,
+    StudentProfile,
+    User,
+    UserRole,
+)
+from app.routers import jobs
+
+
+@pytest.fixture
+def screening_context():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    db = sessions()
+
+    recruiter_user = User(
+        email="screening-recruiter@example.test",
+        username="screening-recruiter",
+        hashed_password="test-only",
+        role=UserRole.recruiter,
+        is_active=True,
+    )
+    other_user = User(
+        email="screening-other@example.test",
+        username="screening-other",
+        hashed_password="test-only",
+        role=UserRole.recruiter,
+        is_active=True,
+    )
+    db.add_all([recruiter_user, other_user])
+    db.flush()
+
+    recruiter = RecruiterProfile(user_id=recruiter_user.id, company_name="Northstar Hiring", is_verified=True)
+    other_recruiter = RecruiterProfile(user_id=other_user.id, company_name="Other Hiring", is_verified=True)
+    db.add_all([recruiter, other_recruiter])
+    db.flush()
+
+    job = Job(recruiter_id=recruiter.id, title="Backend Engineer", description="Build reliable APIs.")
+    other_job = Job(recruiter_id=other_recruiter.id, title="Other role", description="Not owned by this recruiter.")
+    db.add_all([job, other_job])
+    db.flush()
+
+    def create_student(username, name, cgpa, year, skills, *, college="Northstar Institute", resume=False):
+        user = User(
+            email=username + "@example.test",
+            username=username,
+            hashed_password="test-only",
+            role=UserRole.student,
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        student = StudentProfile(
+            user_id=user.id,
+            full_name=name,
+            college=college,
+            degree="B.Tech",
+            branch="Computer Science",
+            cgpa=cgpa,
+            graduation_year=year,
+            placement_opt_in=True,
+            is_verified=True,
+        )
+        student.skills = skills
+        student.desired_roles = ["Backend Developer"]
+        db.add(student)
+        db.flush()
+        if resume:
+            student.resume = Resume(
+                original_filename=username + "-resume.pdf",
+                filepath="test-only/" + username + ".pdf",
+                is_parsed=False,
+            )
+            db.flush()
+        return student
+
+    first = create_student("asha", "Asha Rao", 8.9, 2026, ["Python", "SQL"], resume=True)
+    second = create_student("rohan", "Rohan Shah", 7.2, 2027, ["Java", "Spring"])
+    third = create_student("meera", "Meera Nair", 9.1, 2026, ["Python", "FastAPI"])
+    foreign = create_student("dev", "Dev Patel", 9.8, 2026, ["Python"], college="South Institute")
+
+    db.add_all([
+        Application(
+            student_id=first.id,
+            job_id=job.id,
+            status=ApplicationStatus.applied,
+            applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=3),
+            ai_match_score=81,
+        ),
+        Application(
+            student_id=second.id,
+            job_id=job.id,
+            status=ApplicationStatus.shortlisted,
+            applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=2),
+            ai_match_score=91,
+        ),
+        Application(
+            student_id=third.id,
+            job_id=job.id,
+            status=ApplicationStatus.applied,
+            applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1),
+            ai_match_score=None,
+        ),
+        Application(student_id=foreign.id, job_id=other_job.id, status=ApplicationStatus.applied),
+    ])
+    db.commit()
+
+    def database():
+        with sessions() as session:
+            yield session
+
+    app = FastAPI()
+    app.include_router(jobs.router)
+    app.dependency_overrides[get_db] = database
+    app.dependency_overrides[require_recruiter] = lambda: recruiter_user
+
+    try:
+        with TestClient(app) as client:
+            yield {
+                "client": client,
+                "job_id": job.id,
+                "other_job_id": other_job.id,
+            }
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        engine.dispose()
+
+
+def test_applicant_screening_filters_status_skills_academics_and_resume(screening_context):
+    response = screening_context["client"].get(
+        f'/jobs/{screening_context["job_id"]}/screening',
+        params={
+            "status_filter": "applied",
+            "skill": "Python",
+            "min_cgpa": 8.0,
+            "max_cgpa": 9.0,
+            "graduation_year_from": 2026,
+            "graduation_year_to": 2026,
+            "has_resume": "true",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total_applicants"] == 3
+    assert payload["filtered_applicants"] == 1
+    assert payload["status_counts"]["applied"] == 2
+    assert payload["status_counts"]["shortlisted"] == 1
+    assert len(payload["applicants"]) == 1
+    candidate = payload["applicants"][0]["student"]
+    assert candidate["full_name"] == "Asha Rao"
+    assert candidate["has_resume"] is True
+    assert candidate["is_verified"] is True
+
+
+def test_applicant_screening_search_sort_and_pagination(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+
+    response = client.get(f"/jobs/{job_id}/screening", params={"q": "Northstar", "sort_by": "name", "limit": 1})
+    assert response.status_code == 200, response.text
+    first_page = response.json()
+    assert first_page["filtered_applicants"] == 3
+    assert first_page["applicants"][0]["student"]["full_name"] == "Asha Rao"
+    assert first_page["has_more"] is True
+
+    second_response = client.get(
+        f"/jobs/{job_id}/screening",
+        params={"q": "Northstar", "sort_by": "name", "limit": 1, "offset": 1},
+    )
+    assert second_response.status_code == 200, second_response.text
+    second_page = second_response.json()
+    assert second_page["applicants"][0]["student"]["full_name"] == "Meera Nair"
+    assert second_page["has_more"] is True
+
+
+def test_applicant_screening_rejects_invalid_filters_and_hides_other_jobs(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+
+    invalid_status = client.get(f"/jobs/{job_id}/screening", params={"status_filter": "pending"})
+    invalid_cgpa = client.get(f"/jobs/{job_id}/screening", params={"min_cgpa": 9.0, "max_cgpa": 8.0})
+    invalid_years = client.get(
+        f"/jobs/{job_id}/screening",
+        params={"graduation_year_from": 2028, "graduation_year_to": 2026},
+    )
+    foreign_job = client.get(f'/jobs/{screening_context["other_job_id"]}/screening')
+
+    assert invalid_status.status_code == 422
+    assert invalid_cgpa.status_code == 422
+    assert invalid_years.status_code == 422
+    assert foreign_job.status_code == 404
