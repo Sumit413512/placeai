@@ -322,7 +322,7 @@ def test_auth_modal_focus_lock_escape_and_opener_restoration(browser) -> None:
 
 def test_privileged_role_rerender_focuses_visible_form_on_mobile(browser) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
-    for role in ("recruiter", "institution_admin", "platform_admin"):
+    for role in ("institution_admin", "platform_admin"):
         page.goto(f"{BASE_URL}/register?role={role}", wait_until="domcontentloaded")
         page.locator('#role-access-request-form').wait_for(state="visible")
         state = page.evaluate(
@@ -456,15 +456,31 @@ def test_role_entry_pages_reload_and_keep_registration_under_the_selected_role(b
         assert page.locator("#auth-overlay .auth-brand-panel").count() == 0
         page.locator("[data-register-link]").click()
         page.wait_for_url("**/register?role=recruiter")
-        page.get_by_role("heading", name="Request Recruiter access", exact=True).wait_for()
+        page.get_by_role("heading", name="Create your recruiter account", exact=True).wait_for()
         page.reload()
-        page.locator("#role-access-request-form").wait_for()
-        assert page.locator("[name=requested_role]").input_value() == "recruiter"
+        page.locator("#role-recruiter-signup-form").wait_for()
+        assert page.locator('[name="company_name"]').count() == 1
+        assert page.locator("#role-access-request-form").count() == 0
         assert page.locator("#signup-view .access-selection-summary").count() == 0
         page.locator('#signup-view [data-access-role="student"]').click()
         page.get_by_role("heading", name="Create your student account").wait_for()
         assert page.url.endswith("/register?role=student")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        page.close()
+
+
+def test_public_recruiter_signup_form_exposes_self_service_fields_on_mobile(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(BASE_URL + "/register?role=recruiter", wait_until="domcontentloaded")
+        form = page.locator("#role-recruiter-signup-form")
+        form.wait_for(state="visible")
+        for field in ("full_name", "username", "email", "company_name", "company_website", "industry", "designation", "phone", "password"):
+            assert form.locator(f'[name="{field}"]').count() == 1, field
+        assert page.locator("#role-access-request-form").count() == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        assert page.get_by_text("Company verification remains a separate step", exact=False).count() == 1
     finally:
         page.close()
 
