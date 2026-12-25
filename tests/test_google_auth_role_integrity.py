@@ -328,6 +328,25 @@ def test_password_signup_creates_an_unverified_standalone_recruiter_profile(goog
         assert db.query(StudentProfile).count() == 0
 
 
+def test_password_signup_cannot_attach_independent_recruiter_to_institution(google_auth, monkeypatch):
+    monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
+    with google_auth.sessions() as db:
+        db.add(Organization(name="Northstar Institute", slug="northstar-institute"))
+        db.commit()
+    response = google_auth.client.post("/auth/signup", json={
+        "username": "northstar.independent",
+        "email": "independent@northstar.example",
+        "password": PASSWORD,
+        "role": "recruiter",
+        "company_name": "Northstar Labs",
+        "organization_slug": "northstar-institute",
+    })
+    assert response.status_code == 422
+    with google_auth.sessions() as db:
+        assert db.query(User).count() == 0
+        assert db.query(RecruiterProfile).count() == 0
+
+
 @pytest.mark.parametrize("role", ["institution_admin", "platform_admin"])
 def test_password_signup_never_creates_privileged_accounts(google_auth, role):
     response = google_auth.client.post("/auth/signup", json={
