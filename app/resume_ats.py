@@ -192,8 +192,12 @@ def build_pdf(text: str) -> bytes:
             body = pdf.beginText(margin + indent, baseline)
             body.setFont(font, size, leading)
             pdf.setFillColorRGB(0.10, 0.10, 0.10)
-            for row in current:
-                body.textLine(row)
+            for row_index, row in enumerate(current):
+                # Keep a zero-width visual change but a real text separator at
+                # the end of each marked block. Some pypdf plain-mode versions
+                # merge neighbouring blocks when their font sizes differ.
+                suffix = ' ' if row_index == len(current) - 1 else ''
+                body.textLine(row + suffix)
             pdf.drawText(body)
             pdf.addLiteral('EMC')
             y = baseline - (len(current) - 1) * leading - 3 - after

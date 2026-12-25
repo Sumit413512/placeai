@@ -74,10 +74,14 @@ def _formatted_page_lines(page):
         if current is not None:
             current.append(text)
 
-    flat = page.extract_text(visitor_operand_before=operand, visitor_text=text_fragment) or ''
-    if blocks and ' '.join(blocks).split() == flat.split():
+    # pypdf 7.2.0 changed plain-mode line grouping for adjacent text blocks
+    # with different font sizes (pypdf issue #4568). Layout mode preserves the
+    # positioned line boundaries and is the independent check for our tagged
+    # resume blocks; do not fall back to plain mode for PlaceAI-generated PDFs.
+    layout = page.extract_text(extraction_mode='layout') or ''
+    if blocks and ' '.join(blocks).split() == layout.split():
         return blocks
-    return flat.splitlines()
+    return layout.splitlines() or (page.extract_text() or '').splitlines()
 
 
 def extract_lines(raw):

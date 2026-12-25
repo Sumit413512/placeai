@@ -93,3 +93,26 @@ def test_starter_replaces_known_legacy_bullets_without_changing_facts(monkeypatc
     assert draft.splitlines() == [line.translate({0xf09f: '•', 0xf0a7: '•'}) for line in source]
     rendered = PdfReader(io.BytesIO(build_pdf(draft))).pages[0].extract_text()
     assert rendered.split() == draft.split()
+
+
+
+def test_large_heading_and_following_block_remain_separated_in_plain_pdf_text():
+    source = [
+        "Riya D’Souza",
+        "riya@example.invalid | Pune, India",
+        "Professional Summary",
+        "Final-year student building reliable data and software projects.",
+        "Education",
+        "B.Tech, Example University | 2022–2026",
+        "Selected Projects",
+        "Built reports from 426 verified records using Python and SQL.",
+    ]
+    draft = "\n".join(source)
+    raw = build_pdf(draft)
+    page = PdfReader(io.BytesIO(raw)).pages[0]
+
+    # ATS-facing plain extraction must not concatenate the large name heading
+    # with the smaller contact line or otherwise lose a word boundary.
+    assert page.extract_text().split() == draft.split()
+    lines, _ = extract_lines(raw)
+    assert " ".join(row["quote"] for row in lines).split() == draft.split()
