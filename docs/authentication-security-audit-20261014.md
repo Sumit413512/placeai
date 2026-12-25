@@ -161,8 +161,10 @@ generic responses, safe delivery telemetry and prior-link preservation.
   Secure in production, SameSite=Lax and scoped to `/auth`; Google nonce cookies are
   SameSite=Strict. Refresh JTIs are stored server-side and rotated once under row locks.
 - Protected API routes use backend identity dependencies. Roles come from the database,
-  not frontend role fields or arbitrary JWT role claims. Platform/admin self-signup is
-  rejected. Recruiter self-registration remains controlled.
+  not frontend role fields or arbitrary JWT role claims. Institution-admin and platform-admin
+  self-signup is rejected. Independent recruiters may self-register with verified email and
+  receive an owner-scoped, initially unverified recruiter profile. Company verification remains
+  required before job publishing, candidate search and AI candidate ranking.
 - Student-owned profiles, notebooks, media and reports use owner/tenant lookups. Existing
   role, cross-institution, interview, file/export and offer-authority attack regressions
   remain in the suite. A route inventory checks every documented protected operation
