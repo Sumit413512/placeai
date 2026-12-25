@@ -58,35 +58,64 @@ def contains(text, term):
 
 
 def _formatted_page_lines(page):
-    # Capture visible PDF text between the layout's block markers. Compare
-    # against ordinary extraction to discard malformed or incomplete marks.
-    blocks, current = [], None
+    """Recover logical source lines from PlaceAI's own marked PDF blocks.
 
-    def operand(operator, args, *_):
-        nonlocal current
-        if operator == b'BMC' and args == ['/PlaceAIResumeLine']:
+    pypdf visitor callbacks may flush text at visual line boundaries. Resume
+    lines can wrap over several visual rows, so read text-show operations
+    between our BMC/EMC markers directly. Positioned-layout extraction remains
+    the fallback for ordinary or malformed PDFs.
+    """
+    from pypdf.generic import ByteStringObject, TextStringObject
+
+    content = page.get_contents()
+    if content is None:
+        return []
+
+    blocks = []
+    current = None
+
+    def text_value(value):
+        if isinstance(value, TextStringObject):
+            return str(value)
+        if isinstance(value, ByteStringObject):
+            return bytes(value).decode("latin-1", errors="replace")
+        return ""
+
+    for operands, operator in content.operations:
+        if operator == b"BMC" and operands and str(operands[0]) == "/PlaceAIResumeLine":
+            if current is not None:
+                return []
             current = []
-        elif operator == b'EMC' and current is not None:
-            blocks.append(normalize(' '.join(current)))
+            continue
+
+        if operator == b"EMC" and current is not None:
+            logical_line = normalize(" ".join(current))
+            if logical_line:
+                blocks.append(logical_line)
             current = None
+            continue
 
-    def text_fragment(text, *_):
-        if current is not None:
-            current.append(text)
+        if current is None:
+            continue
 
-    # pypdf 7.2.0 changed plain-mode line grouping for adjacent text blocks
-    # with different font sizes (pypdf issue #4568). The PDF writer emits each
-    # wrapped visual row as a separate text run inside one marked block, so
-    # reconstruct the original logical line and validate its words against
-    # ordinary extraction before returning the marked block.
-    flat = page.extract_text(visitor_operand_before=operand, visitor_text=text_fragment) or ''
-    if blocks and ' '.join(blocks).split() == flat.split():
-        return blocks
+        if operator == b"Tj" and operands:
+            current.append(text_value(operands[0]))
+        elif operator == b"TJ" and operands:
+            current.append(
+                "".join(
+                    text_value(item)
+                    for item in operands[0]
+                    if isinstance(item, (TextStringObject, ByteStringObject))
+                )
+            )
+        elif operator == b"'" and operands:
+            current.append(text_value(operands[0]))
+        elif operator == b'"' and len(operands) >= 3:
+            current.append(text_value(operands[2]))
 
-    # For malformed or unmarked content, retain the safer positioned-layout
-    # extraction path used for ordinary uploaded resumes.
-    layout = page.extract_text(extraction_mode='layout') or ''
-    return layout.splitlines() or flat.splitlines()
+    if current is not None:
+        return []
+    return blocks
 
 
 def extract_lines(raw):
