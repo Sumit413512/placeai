@@ -193,7 +193,16 @@ def authenticate(payload: GoogleAuthRequest, request: Request, response: Respons
         if user.role == UserRole.student:
             db.add(StudentProfile(user_id=user.id, full_name=str(info.get("name", ""))[:200]))
         else:
-            db.add(RecruiterProfile(user_id=user.id, full_name=str(info.get("name", ""))[:200], is_verified=False))
+            db.add(RecruiterProfile(
+                user_id=user.id,
+                full_name=(payload.full_name or info.get("name", ""))[:200],
+                company_name=payload.company_name,
+                company_website=payload.company_website,
+                industry=payload.industry,
+                designation=payload.designation,
+                phone=payload.phone,
+                is_verified=False,
+            ))
     request.state.google_auth_step = "identity_binding"
     if not identity:
         db.add(GoogleIdentity(subject=subject, user_id=user.id))
