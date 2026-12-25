@@ -181,7 +181,7 @@ def test_recruiter_privacy_and_registration_controls():
     r = client.post("/auth/signup", json={
         "username": "selfrecruiter",
         "email": "self@recruiter.example.com",
-        "password": "Password123!",
+        "password": "Independent-Recruiter-Portal-2026!Secure",
         "role": "recruiter",
         "full_name": "Independent Recruiter",
         "company_name": "Independent Hiring Co",
@@ -199,7 +199,7 @@ def test_recruiter_privacy_and_registration_controls():
     finally:
         db.close()
 
-    recruiter_token = login("self@recruiter.example.com", "Password123!")
+    recruiter_token = login("self@recruiter.example.com", "Independent-Recruiter-Portal-2026!Secure")
     r = client.get("/recruiters/students/search", headers=auth(recruiter_token))
     assert r.status_code == 403, r.text
 
