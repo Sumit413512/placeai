@@ -266,3 +266,24 @@ def test_ats_scoring_does_not_credit_links_or_unrelated_actions(evidence):
                      'Portfolio https://example.org/work/SQL', 'Built a JavaScript service.'])
     result = resume_evidence.analyze(raw, profile)
     assert [item['status'] for item in result['requirements']] == ['not_found','partial','not_found']
+
+
+
+def test_unformatted_resume_uses_positioned_lines_when_heading_font_is_larger_than_line_gap():
+    buffer = io.BytesIO()
+    canvas = Canvas(buffer)
+    canvas.setFont("Helvetica-Bold", 24)
+    canvas.drawString(40, 790, "Riya D’Souza")
+    canvas.setFont("Helvetica", 10)
+    canvas.drawString(40, 772, "riya@example.invalid | Pune, India")
+    canvas.drawString(40, 748, "Education: Bachelor of Engineering")
+    canvas.drawString(40, 726, "Projects")
+    canvas.drawString(40, 704, "Built Python pipelines for 100 records")
+    canvas.drawString(40, 682, "Skills: Python, SQL and Docker")
+    canvas.save()
+
+    lines, _ = resume_evidence.extract_lines(buffer.getvalue())
+    quotes = [row["quote"] for row in lines]
+    assert quotes[0] == "Riya D’Souza"
+    assert quotes[1] == "riya@example.invalid | Pune, India"
+    assert quotes[2] == "Education: Bachelor of Engineering"
