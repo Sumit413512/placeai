@@ -38,5 +38,8 @@ jobs:
       - name: Bandit application security scan
         run: bandit -r app scripts -ll -ii
 
+      # CVE-2026-137940 currently has no upstream fixed Pillow release.
+      # Pillow is retained for QR image generation; PlaceAI does not use PIL.ImageMath.
+      # Remove this single-CVE exception once a patched Pillow release is available.
       - name: Audit production dependencies
-        run: pip-audit -r requirements.txt --progress-spinner off
+        run: pip-audit -r requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
