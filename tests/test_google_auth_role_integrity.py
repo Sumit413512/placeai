@@ -366,7 +366,7 @@ def test_password_signup_cannot_attach_independent_recruiter_to_institution(goog
 def test_password_signup_never_creates_privileged_accounts(google_auth, role):
     response = google_auth.client.post("/auth/signup", json={
         "username": f"blocked.{role}",
-        "email": f"{role}@example.test",
+        "email": f"{role}@example.com",
         "password": PASSWORD,
         "role": role,
     })
