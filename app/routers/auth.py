@@ -127,7 +127,14 @@ def signup(data: UserAuth, request: Request, background_tasks: BackgroundTasks, 
         raise HTTPException(status_code=403, detail="Administrator accounts are provisioned by an authorized administrator")
     if data.role == "recruiter" and not settings.public_recruiter_signup:
         raise HTTPException(status_code=403, detail="Recruiter self-registration is disabled. Request an invite from an institution or platform administrator.")
-    org = _resolve_org(data.organization_slug, db)
+    if data.role.value == "recruiter":
+        if not data.full_name or not data.full_name.strip():
+            raise HTTPException(status_code=422, detail="Recruiter full name is required.")
+        if not data.company_name or not data.company_name.strip():
+            raise HTTPException(status_code=422, detail="Company name is required for recruiter registration.")
+        if data.organization_slug:
+            raise HTTPException(status_code=422, detail="Independent recruiter accounts cannot be attached to an institution.")
+    org = _resolve_org(data.organization_slug, db) if data.role.value == "student" else None
     email = data.email.lower()
     production_hash = get_hashed_password(data.password) if settings.is_production else None
     def pending_response():
@@ -164,7 +171,16 @@ def signup(data: UserAuth, request: Request, background_tasks: BackgroundTasks, 
     if user.role == UserRole.student:
         db.add(StudentProfile(user_id=user.id, organization_id=org.id if org else None, college=org.name if org else None))
     elif user.role == UserRole.recruiter:
-        db.add(RecruiterProfile(user_id=user.id, is_verified=False))
+        db.add(RecruiterProfile(
+            user_id=user.id,
+            full_name=data.full_name.strip(),
+            company_name=data.company_name.strip(),
+            company_website=data.company_website.strip() if data.company_website else None,
+            industry=data.industry.strip() if data.industry else None,
+            designation=data.designation.strip() if data.designation else None,
+            phone=data.phone.strip() if data.phone else None,
+            is_verified=False,
+        ))
 
     db.commit()
     db.refresh(user)

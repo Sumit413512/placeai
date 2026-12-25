@@ -20,5 +20,10 @@ def test_request_access_opener_defaults_to_student_and_mirrors_match() -> None:
     assert "showView('create', requestOpen);" in request_branch
 
     assert "let createRole = 'student';" in portal
-    assert "createRole === 'student' ? studentSignupForm() : controlledAccessForm(createRole)" in portal
-    assert "focusVisibleForm(createRole === 'student' ? 'role-student-signup-form' : 'role-access-request-form')" in portal
+    assert "const recruiter = createRole === 'recruiter';" in portal
+    assert "const selfService = student || recruiter;" in portal
+    assert "recruiter ? recruiterSignupForm() : controlledAccessForm(createRole)" in portal
+    assert "if (roleKey === 'recruiter') return 'role-recruiter-signup-form';" in portal
+    assert "focusVisibleForm(signupFormId(createRole));" in portal
+    assert "role-institution-admin" not in portal
+    assert "role-platform-admin" not in portal

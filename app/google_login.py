@@ -184,6 +184,11 @@ def authenticate(payload: GoogleAuthRequest, request: Request, response: Respons
         request.state.google_auth_step = "new_account"
         if payload.role in {"institution_admin", "platform_admin"} or (payload.role == "recruiter" and not settings.public_recruiter_signup):
             raise HTTPException(403, "This role requires an existing account provisioned by an administrator")
+        if payload.role == "recruiter":
+            if not (payload.full_name or "").strip():
+                raise HTTPException(422, "Recruiter full name is required.")
+            if not (payload.company_name or "").strip():
+                raise HTTPException(422, "Company name is required for recruiter registration.")
         username_base = re.sub(r"[^A-Za-z0-9_]", "_", email.split("@")[0])[:55] or "student"
         username = f"{username_base}_{secrets.token_hex(6)}"
         user = User(email=email, username=username, hashed_password=get_hashed_password(secrets.token_urlsafe(40), check_breach=False),
@@ -191,9 +196,18 @@ def authenticate(payload: GoogleAuthRequest, request: Request, response: Respons
         db.add(user)
         db.flush()
         if user.role == UserRole.student:
-            db.add(StudentProfile(user_id=user.id, full_name=str(info.get("name", ""))[:200]))
+            db.add(StudentProfile(user_id=user.id, full_name=(payload.full_name or info.get("name", ""))[:200]))
         else:
-            db.add(RecruiterProfile(user_id=user.id, full_name=str(info.get("name", ""))[:200], is_verified=False))
+            db.add(RecruiterProfile(
+                user_id=user.id,
+                full_name=payload.full_name.strip()[:200],
+                company_name=payload.company_name.strip(),
+                company_website=payload.company_website.strip() if payload.company_website else None,
+                industry=payload.industry.strip() if payload.industry else None,
+                designation=payload.designation.strip() if payload.designation else None,
+                phone=payload.phone.strip() if payload.phone else None,
+                is_verified=False,
+            ))
     request.state.google_auth_step = "identity_binding"
     if not identity:
         db.add(GoogleIdentity(subject=subject, user_id=user.id))

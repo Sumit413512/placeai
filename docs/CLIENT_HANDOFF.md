@@ -16,7 +16,7 @@
 
 ## Recommended pilot deployment
 
-Use managed PostgreSQL and HTTPS. Keep recruiter self-registration disabled. Use one tenant per institution. Configure SMTP before allowing real password resets. Configure Gemini only after the institution approves the AI-processing workflow and privacy notice.
+Use managed PostgreSQL and HTTPS. Allow independent recruiters to self-register with verified email and an owner-scoped company profile; keep their company-verification gate before job publishing, candidate discovery and AI candidate access. Provision institution-admin and platform-admin accounts only through authorized administrators. Use one tenant per institution. Configure SMTP before allowing real password resets. Configure Gemini only after the institution approves the AI-processing workflow and privacy notice.
 
 Vercel/production already persists uploaded files in PostgreSQL-backed private storage. For larger/high-volume deployments, migrate binaries to dedicated private object storage with signed or application-authorized downloads and lifecycle policies.
 
@@ -25,7 +25,7 @@ Vercel/production already persists uploaded files in PostgreSQL-backed private s
 1. Replace PlaceAI logo/name/colors if white-labeling is part of the contract.
 2. Create the institution tenant and TPO admin with `scripts/bootstrap.py`.
 3. Import the first student batch using the CSV template in the TPO Students screen.
-4. Provision approved recruiter accounts.
+4. Let independent recruiters self-register, and provision institution-linked recruiter accounts only where a placement office needs managed access.
 5. Configure campus job approval rules and the first placement drive.
 6. Set SMTP and production base URL.
 7. Set strong secrets and exact CORS origin.

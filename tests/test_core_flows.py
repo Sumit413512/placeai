@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.app import app
 from app.database import Base, SessionLocal, engine
-from app.models import User, UserRole
+from app.models import RecruiterProfile, User, UserRole
 from app.utils import get_hashed_password
 
 client = TestClient(app)
@@ -179,9 +179,29 @@ def test_commercial_end_to_end_flow():
 
 def test_recruiter_privacy_and_registration_controls():
     r = client.post("/auth/signup", json={
-        "username": "selfrecruiter", "email": "self@recruiter.example.com", "password": "Password123!", "role": "recruiter"
+        "username": "selfrecruiter",
+        "email": "self@recruiter.example.com",
+        "password": "Independent-Recruiter-Portal-2026!Secure",
+        "role": "recruiter",
+        "full_name": "Independent Recruiter",
+        "company_name": "Independent Hiring Co",
     })
-    assert r.status_code == 403
+    assert r.status_code == 201, r.text
+    db = SessionLocal()
+    try:
+        recruiter_user = db.query(User).filter(User.email == "self@recruiter.example.com").one()
+        recruiter_profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == recruiter_user.id).one()
+        assert recruiter_user.role == UserRole.recruiter
+        assert recruiter_user.organization_id is None
+        assert recruiter_profile.company_name == "Independent Hiring Co"
+        assert recruiter_profile.provisioned_by_organization_id is None
+        assert recruiter_profile.is_verified is False
+    finally:
+        db.close()
+
+    recruiter_token = login("self@recruiter.example.com", "Independent-Recruiter-Portal-2026!Secure")
+    r = client.get("/recruiters/students/search", headers=auth(recruiter_token))
+    assert r.status_code == 403, r.text
 
     tpo = login("tpo@northstar.example.com", "AdminPass123!")
     r = client.post("/institutions/recruiters", headers=auth(tpo), json={

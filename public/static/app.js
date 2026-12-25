@@ -30,7 +30,7 @@
     '/static/workspace-runtime.js?v=20261124-workspace-guide1',
     '/static/api-errors.js',
     '/static/auth-protection.js?v=20261202-authenticator-button',
-    '/static/access-portal.js?v=20261202-login-art',
+    '/static/access-portal.js?v=20261225-recruiter-self-signup',
     '/static/ui-state-fixes.js?v=20261202-account-routing',
     '/static/account-security.js',
     '/static/provisioning-password-fix.js',
