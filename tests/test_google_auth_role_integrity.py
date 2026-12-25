@@ -328,6 +328,21 @@ def test_password_signup_creates_an_unverified_standalone_recruiter_profile(goog
         assert db.query(StudentProfile).count() == 0
 
 
+def test_password_recruiter_signup_requires_full_name(google_auth, monkeypatch):
+    monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
+    response = google_auth.client.post("/auth/signup", json={
+        "username": "missing.name",
+        "email": "missing-name@company.example",
+        "password": PASSWORD,
+        "role": "recruiter",
+        "company_name": "Northstar Labs",
+    })
+    assert response.status_code == 422
+    with google_auth.sessions() as db:
+        assert db.query(User).count() == 0
+        assert db.query(RecruiterProfile).count() == 0
+
+
 def test_password_signup_cannot_attach_independent_recruiter_to_institution(google_auth, monkeypatch):
     monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
     with google_auth.sessions() as db:
@@ -363,9 +378,20 @@ def test_password_signup_never_creates_privileged_accounts(google_auth, role):
 
 def test_google_recruiter_signup_requires_company_name(google_auth, monkeypatch):
     monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
-    response = google_auth.sign_in("recruiter")
+    response = google_auth.sign_in("recruiter", full_name="Recruiter Person")
     assert response.status_code == 422
     assert "Company name is required" in response.text
+    with google_auth.sessions() as db:
+        assert db.query(User).count() == 0
+        assert db.query(RecruiterProfile).count() == 0
+        assert db.query(GoogleIdentity).count() == 0
+
+
+def test_google_recruiter_signup_requires_full_name(google_auth, monkeypatch):
+    monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
+    response = google_auth.sign_in("recruiter", company_name="Northstar Labs")
+    assert response.status_code == 422
+    assert "Recruiter full name is required" in response.text
     with google_auth.sessions() as db:
         assert db.query(User).count() == 0
         assert db.query(RecruiterProfile).count() == 0
