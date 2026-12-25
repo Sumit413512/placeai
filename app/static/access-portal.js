@@ -14,8 +14,8 @@
     },
     recruiter: {
       label: 'Recruiter',
-      description: 'Verified jobs, approved candidate pipelines, interviews, offers and company verification.',
-      access: 'Authorized provisioning'
+      description: 'Independent company hiring workspace with profile management and company verification.',
+      access: 'Self-service registration'
     },
     institution_admin: {
       label: 'Institution Admin',
@@ -131,7 +131,7 @@
               event.preventDefault();
               if (!form.reportValidity()) return;
               confirm.disabled = true;
-              try { await signIn(credential, role, {link_challenge:session.link_challenge, link_code:input.value}); }
+              try { await signIn(credential, role, {...proof, link_challenge:session.link_challenge, link_code:input.value}); }
               finally { confirm.disabled = false; }
             });
             const restart = document.createElement('button');
@@ -152,7 +152,25 @@
         }
       };
       googleHandler = result => {
-        if (area.isConnected) signIn(result.credential, signup ? 'student' : loginRole);
+        if (!area.isConnected) return;
+        const role = signup ? createRole : loginRole;
+        const form = signup && role === 'recruiter' ? $('#role-recruiter-signup-form', view) : null;
+        const details = form ? Object.fromEntries(new FormData(form).entries()) : {};
+        if (form && !String(details.company_name || '').trim()) {
+          const error = $('#role-create-error', view);
+          if (error) error.textContent = 'Enter your company name before continuing with Google.';
+          form.querySelector('[name="company_name"]')?.focus();
+          return;
+        }
+        const profile = signup ? {
+          full_name: String(details.full_name || '').trim(),
+          company_name: String(details.company_name || '').trim(),
+          company_website: String(details.company_website || '').trim(),
+          industry: String(details.industry || '').trim(),
+          designation: String(details.designation || '').trim(),
+          phone: String(details.phone || '').trim()
+        } : {};
+        signIn(result.credential, role, profile);
       };
       if (googleNonce !== config.nonce) {
         window.google.accounts.id.initialize({client_id:config.client_id, nonce:config.nonce, auto_select:false,
@@ -258,21 +276,52 @@
     return `<form id="role-student-signup-form" class="form-stack"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Username<input name="username" required minlength="3" maxlength="80" placeholder="e.g. student.name"></label></div><label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label><label>Institution code <span class="optional">optional</span><input name="organization_slug" maxlength="120" placeholder="Provided by your placement office"></label><label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="student-password-help" placeholder="12+ chars, upper/lowercase, number and symbol"><small id="student-password-help">Use 12+ characters with uppercase, lowercase, a number and a symbol.</small></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Create student account</button></form>`;
   }
 
+  function recruiterSignupForm() {
+    return `<form id="role-recruiter-signup-form" class="form-stack">
+      <div class="form-two">
+        <label>Full name<input name="full_name" required minlength="2" maxlength="200" autocomplete="name" placeholder="Your full name"></label>
+        <label>Username<input name="username" required minlength="3" maxlength="80" autocomplete="username" placeholder="e.g. hiring.manager"></label>
+      </div>
+      <label>Work email<input type="email" name="email" autocomplete="email" required placeholder="you@company.com"></label>
+      <label>Company name<input name="company_name" required minlength="2" maxlength="250" placeholder="Registered or trading company name"></label>
+      <div class="form-two">
+        <label>Company website <span class="optional">optional</span><input type="url" name="company_website" maxlength="500" placeholder="https://company.com"></label>
+        <label>Industry <span class="optional">optional</span><input name="industry" maxlength="150" placeholder="e.g. Software / IT"></label>
+      </div>
+      <div class="form-two">
+        <label>Designation <span class="optional">optional</span><input name="designation" maxlength="150" placeholder="e.g. Talent Acquisition"></label>
+        <label>Phone <span class="optional">optional</span><input type="tel" name="phone" maxlength="40" autocomplete="tel" placeholder="+91 ..."></label>
+      </div>
+      <label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="recruiter-password-help" placeholder="12+ characters, upper/lowercase, number and symbol"><small id="recruiter-password-help">Use 12+ characters with uppercase, lowercase, a number and a symbol.</small></label>
+      <p class="access-security-note">You can create and manage your recruiter profile without an institution or platform-admin invite. Email verification is required. Company verification remains a separate step before job publishing and candidate discovery are enabled.</p>
+      <div id="role-create-error" class="access-form-error" role="alert"></div>
+      <button class="button button-primary button-full" type="submit">Create recruiter account</button>
+    </form>`;
+  }
+
   function controlledAccessForm(roleKey) {
     const role = roles[roleKey];
     const organizationRequired = roleKey !== 'platform_admin';
     return `<form id="role-access-request-form" class="form-stack"><input type="hidden" name="requested_role" value="${roleKey}"><div class="form-two"><label>Full name<input name="full_name" required minlength="2" maxlength="200" placeholder="Your full name"></label><label>Work email<input type="email" name="work_email" autocomplete="email" required placeholder="you@organization.com"></label></div><label>Organization ${organizationRequired ? '' : '<span class="optional">optional</span>'}<input name="organization_name" ${organizationRequired ? 'required' : ''} maxlength="250" placeholder="Institution or company"></label><label>Phone <span class="optional">optional</span><input name="phone" maxlength="40" placeholder="+91 …"></label><label>Access context <span class="optional">optional</span><textarea name="message" rows="4" maxlength="3000" placeholder="Describe your role and why you need this workspace."></textarea></label><label class="hidden" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div id="role-create-error" class="access-form-error" role="alert"></div><button class="button button-primary button-full" type="submit">Submit ${role.label} access request</button></form><div class="access-security-note"><strong>No automatic privileged account creation.</strong> Your request is stored in the production database for review. Access is activated only after authorized provisioning.</div>`;
   }
 
+  function signupFormId(roleKey) {
+    if (roleKey === 'student') return 'role-student-signup-form';
+    if (roleKey === 'recruiter') return 'role-recruiter-signup-form';
+    return 'role-access-request-form';
+  }
+
   function renderCreate() {
     const view = $('#signup-view');
     if (!view) return;
     const student = createRole === 'student';
-    const form = createRole === 'student' ? studentSignupForm() : controlledAccessForm(createRole);
-    const title = student ? 'Create your student account' : 'Request ' + roles[createRole].label + ' access';
-    const methods = student ? '<div class="access-login-methods"></div><div class="access-method-divider">or register with email</div>' : '';
+    const recruiter = createRole === 'recruiter';
+    const selfService = student || recruiter;
+    const form = student ? studentSignupForm() : (recruiter ? recruiterSignupForm() : controlledAccessForm(createRole));
+    const title = student ? 'Create your student account' : (recruiter ? 'Create your recruiter account' : 'Request ' + roles[createRole].label + ' access');
+    const methods = selfService ? '<div class="access-login-methods"></div><div class="access-method-divider">or register with email</div>' : '';
     view.innerHTML = `<span class="section-kicker">Register</span><h2 id="auth-create-title">${title}</h2>${roleCards(createRole, 'create')}${methods}${form}<p class="access-login-return"><strong>Already registered?</strong><button type="button" class="text-button" data-access-switch="login">Login</button></p>`;
-    if (student && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
+    if (selfService && !$('#auth-overlay')?.classList.contains('hidden')) renderGoogleSignIn(view);
   }
 
   function normalizeAndFocusFirstInput(form) {
@@ -360,7 +409,7 @@
     else document.body.classList.add('modal-open');
     if (name === 'start') $('#get-started-view [data-access-role]')?.focus({preventScroll:true});
     else if (name === 'login') focusVisibleForm('role-login-form');
-    else if (name === 'create') focusVisibleForm(createRole === 'student' ? 'role-student-signup-form' : 'role-access-request-form');
+    else if (name === 'create') focusVisibleForm(signupFormId(createRole));
     else modalState?.focusAuth?.();
   }
 
@@ -434,7 +483,7 @@
       body.email = String(body.email || '').trim();
       body.organization_slug = String(body.organization_slug || '').trim();
       validateStudentSignup(body);
-      const registration = await requestJson('/auth/signup', {method: 'POST', body: JSON.stringify({username: body.username, email: body.email, password: body.password, role: 'student', organization_slug: body.organization_slug || null})});
+      const registration = await requestJson('/auth/signup', {method: 'POST', body: JSON.stringify({username: body.username, email: body.email, password: body.password, role: 'student', organization_slug: body.organization_slug || null, full_name: body.full_name})});
       if (registration.verification_required) {
         form.reset(); setBusy(form, false);
         window.PlaceAIVerification.showPending(body.email, registration.message);
@@ -444,6 +493,36 @@
       if (body.full_name && login.access_token) {
         await requestJson('/students/profile', {method: 'PUT', headers: {Authorization: `Bearer ${login.access_token}`}, body: JSON.stringify({full_name: body.full_name})});
       }
+      await completeSignIn(login);
+    } catch (error) {
+      apiErrors.applyToForm(form, error, $('#role-create-error'));
+      setBusy(form, false);
+    }
+  }
+
+  async function recruiterSignupSubmit(form) {
+    setBusy(form, true);
+    try {
+      const body = Object.fromEntries(new FormData(form).entries());
+      body.username = String(body.username || '').trim();
+      body.email = String(body.email || '').trim();
+      body.full_name = String(body.full_name || '').trim();
+      body.company_name = String(body.company_name || '').trim();
+      validateStudentSignup(body);
+      if (!body.full_name) throw new Error('Enter your full name.');
+      if (!body.company_name) throw new Error('Enter your company name.');
+      const registration = await requestJson('/auth/signup', {method: 'POST', body: JSON.stringify({
+        username: body.username, email: body.email, password: body.password, role: 'recruiter',
+        full_name: body.full_name, company_name: body.company_name,
+        company_website: body.company_website || null, industry: body.industry || null,
+        designation: body.designation || null, phone: body.phone || null
+      })});
+      if (registration.verification_required) {
+        form.reset(); setBusy(form, false);
+        window.PlaceAIVerification.showPending(body.email, registration.message);
+        return;
+      }
+      const login = await requestJson('/auth/login-role', {method: 'POST', body: JSON.stringify({email: body.email, password: body.password, role: 'recruiter'})});
       await completeSignIn(login);
     } catch (error) {
       apiErrors.applyToForm(form, error, $('#role-create-error'));
@@ -545,7 +624,7 @@
         createRole = roleButton.dataset.accessRole;
         writeAccessPage('create', createRole);
         renderCreate();
-        focusAccessForm(createRole === 'student' ? 'role-student-signup-form' : 'role-access-request-form');
+        focusAccessForm(signupFormId(createRole));
       }
       return;
     }
@@ -560,11 +639,12 @@
 
   document.addEventListener('submit', event => {
     const form = event.target;
-    if (!['role-login-form', 'role-student-signup-form', 'role-access-request-form'].includes(form.id)) return;
+    if (!['role-login-form', 'role-student-signup-form', 'role-recruiter-signup-form', 'role-access-request-form'].includes(form.id)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (form.id === 'role-login-form') loginSubmit(form);
     else if (form.id === 'role-student-signup-form') studentSignupSubmit(form);
+    else if (form.id === 'role-recruiter-signup-form') recruiterSignupSubmit(form);
     else accessRequestSubmit(form);
   }, true);
 
