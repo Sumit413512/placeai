@@ -19,7 +19,7 @@ The custom domain and direct Vercel origin must be verified separately after eac
 - `BASE_URL=https://www.placeai.in`
 - `ALLOWED_ORIGINS=https://www.placeai.in`
 - `AUTO_CREATE_SCHEMA=false`
-- `PUBLIC_RECRUITER_SIGNUP=false`
+- `PUBLIC_RECRUITER_SIGNUP=true` (independent recruiters can self-register; institution-admin/platform-admin accounts remain provisioned only by authorized administrators)
 - `ALLOW_TALENT_POOL_SEARCH=false` unless contractually approved
 - Synthetic AI fallback is not supported
 - `DEV_SHOW_RESET_TOKEN=false`
@@ -65,6 +65,7 @@ Automatic Vercel Git deployment is intentionally frozen for production control. 
 - Merging a verified commit to `main` does **not** automatically update the Vercel production runtime.
 - A green canonical-domain or direct-origin smoke workflow proves the currently deployed runtime is healthy; it does not, by itself, prove that the latest source commit was promoted.
 - Production promotion must therefore be an explicit authenticated Vercel action using the verified source revision.
+- For this release, promote only the merged and CI-verified main commit. Preserve the production environment setting `PUBLIC_RECRUITER_SIGNUP=true`; new recruiter profiles remain unverified until the existing company-verification process is completed.
 - `.github/workflows/export-vercel-bundle.yml` can generate a deterministic source bundle for controlled deployment workflows. Do not deploy obsolete historical `bundle*` representations.
 - Do not unfreeze automatic Git deployment merely to force a release unless the release policy itself is deliberately changed and reviewed.
 
