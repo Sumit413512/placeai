@@ -164,7 +164,16 @@ def signup(data: UserAuth, request: Request, background_tasks: BackgroundTasks, 
     if user.role == UserRole.student:
         db.add(StudentProfile(user_id=user.id, organization_id=org.id if org else None, college=org.name if org else None))
     elif user.role == UserRole.recruiter:
-        db.add(RecruiterProfile(user_id=user.id, is_verified=False))
+        db.add(RecruiterProfile(
+            user_id=user.id,
+            full_name=data.full_name,
+            company_name=data.company_name,
+            company_website=data.company_website,
+            industry=data.industry,
+            designation=data.designation,
+            phone=data.phone,
+            is_verified=False,
+        ))
 
     db.commit()
     db.refresh(user)
