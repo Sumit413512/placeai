@@ -1,4 +1,4 @@
-"""Enable backend-only RLS for governed opportunity tables."""
+"""Verify privileged Supabase RLS hardening before advancing Alembic."""
 
 from alembic import op
 import sqlalchemy as sa
@@ -23,46 +23,104 @@ def upgrade():
     if bind.dialect.name != "postgresql":
         return
 
+    failures = []
     for table in BACKEND_TABLES:
-        op.execute(sa.text(f'ALTER TABLE public."{table}" ENABLE ROW LEVEL SECURITY'))
-        op.execute(sa.text(
-            f'REVOKE ALL ON TABLE public."{table}" FROM PUBLIC, anon, authenticated'
-        ))
-        op.execute(sa.text(
-            f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."{table}" '
-            "TO service_role, placeai_render_runtime"
-        ))
-        op.execute(sa.text(
-            f'DROP POLICY IF EXISTS placeai_backend_runtime ON public."{table}"'
-        ))
-        op.execute(sa.text(
-            f'CREATE POLICY placeai_backend_runtime ON public."{table}" '
-            "FOR ALL TO placeai_render_runtime USING (true) WITH CHECK (true)"
-        ))
+        row = bind.execute(
+            sa.text(
+                """
+                SELECT
+                    c.relrowsecurity AS rls_enabled,
+                    EXISTS (
+                        SELECT 1
+                        FROM pg_policies p
+                        WHERE p.schemaname = 'public'
+                          AND p.tablename = :table_name
+                          AND p.policyname = 'placeai_backend_runtime'
+                          AND p.cmd = 'ALL'
+                          AND 'placeai_render_runtime' = ANY(p.roles)
+                          AND COALESCE(p.qual, '') = 'true'
+                          AND COALESCE(p.with_check, '') = 'true'
+                    ) AS backend_policy,
+                    has_table_privilege(
+                        'placeai_render_runtime',
+                        format('public.%I', :table_name),
+                        'SELECT'
+                    ) AS runtime_select,
+                    has_table_privilege(
+                        'placeai_render_runtime',
+                        format('public.%I', :table_name),
+                        'INSERT'
+                    ) AS runtime_insert,
+                    has_table_privilege(
+                        'placeai_render_runtime',
+                        format('public.%I', :table_name),
+                        'UPDATE'
+                    ) AS runtime_update,
+                    has_table_privilege(
+                        'placeai_render_runtime',
+                        format('public.%I', :table_name),
+                        'DELETE'
+                    ) AS runtime_delete,
+                    NOT has_table_privilege(
+                        'anon',
+                        format('public.%I', :table_name),
+                        'SELECT'
+                    ) AS anon_select_blocked,
+                    NOT has_table_privilege(
+                        'authenticated',
+                        format('public.%I', :table_name),
+                        'SELECT'
+                    ) AS authenticated_select_blocked
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND c.relname = :table_name
+                """
+            ),
+            {"table_name": table},
+        ).mappings().first()
 
-    # This staging table is confined to the private schema and intentionally has
-    # no application-role grants or policies.
-    op.execute(sa.text(
-        "ALTER TABLE IF EXISTS private.media_replacement_stage ENABLE ROW LEVEL SECURITY"
-    ))
-    op.execute(sa.text(
-        "REVOKE ALL ON TABLE private.media_replacement_stage FROM PUBLIC, anon, authenticated"
-    ))
+        if (
+            row is None
+            or not row["rls_enabled"]
+            or not row["backend_policy"]
+            or not all(
+                row[key]
+                for key in (
+                    "runtime_select",
+                    "runtime_insert",
+                    "runtime_update",
+                    "runtime_delete",
+                    "anon_select_blocked",
+                    "authenticated_select_blocked",
+                )
+            )
+        ):
+            failures.append(f"public.{table}")
+
+    private_stage = bind.execute(
+        sa.text(
+            """
+            SELECT c.relrowsecurity AS rls_enabled
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'private'
+              AND c.relname = 'media_replacement_stage'
+            """
+        )
+    ).mappings().first()
+
+    if private_stage is None or not private_stage["rls_enabled"]:
+        failures.append("private.media_replacement_stage")
+
+    if failures:
+        raise RuntimeError(
+            "Privileged Supabase RLS migration must be applied before Alembic "
+            f"can advance. Unverified tables: {', '.join(failures)}"
+        )
 
 
 def downgrade():
-    bind = op.get_bind()
-    if bind.dialect.name != "postgresql":
-        return
-
-    op.execute(sa.text(
-        "ALTER TABLE IF EXISTS private.media_replacement_stage DISABLE ROW LEVEL SECURITY"
-    ))
-
-    for table in reversed(BACKEND_TABLES):
-        op.execute(sa.text(
-            f'DROP POLICY IF EXISTS placeai_backend_runtime ON public."{table}"'
-        ))
-        op.execute(sa.text(
-            f'ALTER TABLE public."{table}" DISABLE ROW LEVEL SECURITY'
-        ))
+    # Deliberately retain the security hardening during application rollbacks.
+    # Disabling RLS requires a separate privileged database change and review.
+    pass
