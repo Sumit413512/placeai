@@ -270,12 +270,76 @@ def test_new_student_receives_only_student_profile_and_identity(google_auth):
 
 def test_enabled_public_recruiter_signup_remains_unverified(google_auth, monkeypatch):
     monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
-    result = google_auth.sign_in("recruiter")
+    result = google_auth.sign_in(
+        "recruiter",
+        full_name="Recruiter Person",
+        company_name="Northstar Labs",
+        company_website="https://northstar.example",
+        industry="Software",
+        designation="Talent Lead",
+        phone="+91 90000 00000",
+    )
     assert result.status_code == 200
     with google_auth.sessions() as db:
-        assert db.query(User).one().role == UserRole.recruiter
-        assert db.query(RecruiterProfile).one().is_verified is False
+        user = db.query(User).one()
+        profile = db.query(RecruiterProfile).one()
+        assert user.role == UserRole.recruiter
+        assert profile.is_verified is False
+        assert profile.provisioned_by_organization_id is None
+        assert profile.full_name == "Recruiter Person"
+        assert profile.company_name == "Northstar Labs"
+        assert profile.company_website == "https://northstar.example"
+        assert profile.industry == "Software"
+        assert profile.designation == "Talent Lead"
+        assert profile.phone == "+91 90000 00000"
         assert db.query(StudentProfile).count() == 0
+
+
+def test_password_signup_creates_an_unverified_standalone_recruiter_profile(google_auth, monkeypatch):
+    monkeypatch.setattr(auth.settings, "public_recruiter_signup", True)
+    response = google_auth.client.post("/auth/signup", json={
+        "username": "northstar.talent",
+        "email": "talent@northstar.example",
+        "password": PASSWORD,
+        "role": "recruiter",
+        "full_name": "Taylor Recruiter",
+        "company_name": "Northstar Labs",
+        "company_website": "https://northstar.example",
+        "industry": "Software",
+        "designation": "Talent Acquisition Lead",
+        "phone": "+91 90000 00001",
+    })
+    assert response.status_code == 201, response.text
+    assert response.json()["role"] == "recruiter"
+    assert response.json()["organization_id"] is None
+    with google_auth.sessions() as db:
+        user = db.query(User).one()
+        profile = db.query(RecruiterProfile).one()
+        assert user.role == UserRole.recruiter
+        assert profile.user_id == user.id
+        assert profile.provisioned_by_organization_id is None
+        assert profile.is_verified is False
+        assert profile.full_name == "Taylor Recruiter"
+        assert profile.company_name == "Northstar Labs"
+        assert profile.company_website == "https://northstar.example"
+        assert profile.industry == "Software"
+        assert profile.designation == "Talent Acquisition Lead"
+        assert profile.phone == "+91 90000 00001"
+        assert db.query(StudentProfile).count() == 0
+
+
+@pytest.mark.parametrize("role", ["institution_admin", "platform_admin"])
+def test_password_signup_never_creates_privileged_accounts(google_auth, role):
+    response = google_auth.client.post("/auth/signup", json={
+        "username": f"blocked.{role}",
+        "email": f"{role}@example.test",
+        "password": PASSWORD,
+        "role": role,
+    })
+    assert response.status_code == 403
+    with google_auth.sessions() as db:
+        assert db.query(User).count() == 0
+        assert db.query(RecruiterProfile).count() == 0
 
 
 def test_third_party_email_links_with_mailbox_code_without_local_password(google_auth):
