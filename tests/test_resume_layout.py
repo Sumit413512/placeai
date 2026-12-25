@@ -58,7 +58,7 @@ def test_wrapped_phrase_retains_its_evidence_on_export():
     original = pdf_bytes(source)
     draft, changed = starter_text(original, [])
     raw = build_pdf(draft)
-    assert len(PdfReader(io.BytesIO(raw)).pages[0].extract_text().splitlines()) > len(source)
+    assert len(PdfReader(io.BytesIO(raw)).pages[0].extract_text(extraction_mode='layout').splitlines()) > len(source)
     assert extract_lines(raw)[0][-1]['quote'] == source[-1]
     assert analyze(raw, profile)['role_score'] == analyze(original, profile)['role_score'] == 100
     assert not changed
@@ -71,7 +71,7 @@ def test_pages_contain_text_and_keep_first_line_with_each_section():
     ]
     pdf = PdfReader(io.BytesIO(build_pdf('\n'.join(source))))
     assert 2 <= len(pdf.pages) < 8
-    text = [page.extract_text() for page in pdf.pages]
+    text = [page.extract_text(extraction_mode='layout') for page in pdf.pages]
     assert ' '.join(text).split() == ' '.join(source).split()
     for page in text:
         if 'Projects' in page:
