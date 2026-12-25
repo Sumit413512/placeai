@@ -156,6 +156,12 @@
         const role = signup ? createRole : loginRole;
         const form = signup && role === 'recruiter' ? $('#role-recruiter-signup-form', view) : null;
         const details = form ? Object.fromEntries(new FormData(form).entries()) : {};
+        if (form && !String(details.full_name || '').trim()) {
+          const error = $('#role-create-error', view);
+          if (error) error.textContent = 'Enter your full name before continuing with Google.';
+          form.querySelector('[name="full_name"]')?.focus();
+          return;
+        }
         if (form && !String(details.company_name || '').trim()) {
           const error = $('#role-create-error', view);
           if (error) error.textContent = 'Enter your company name before continuing with Google.';
