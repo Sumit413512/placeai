@@ -4,7 +4,7 @@ Before any client deployment:
 
 - Use PostgreSQL, not a bundled SQLite database.
 - Set unique 32+ character `JWT_SECRET_KEY` and `JWT_REFRESH_SECRET_KEY` values.
-- Keep `PUBLIC_RECRUITER_SIGNUP=false`.
+- Keep `PUBLIC_RECRUITER_SIGNUP=true` for independent recruiter self-registration. This grants only the recruiter role; new company profiles remain unverified, and institution-admin/platform-admin roles remain provisioned-only.
 - Synthetic AI fallback is not supported.
 - Keep `ALLOW_TALENT_POOL_SEARCH=false` unless a documented data-sharing policy exists.
 - Restrict `ALLOWED_ORIGINS` to the deployed frontend origin.
