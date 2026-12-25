@@ -191,7 +191,7 @@ def authenticate(payload: GoogleAuthRequest, request: Request, response: Respons
         db.add(user)
         db.flush()
         if user.role == UserRole.student:
-            db.add(StudentProfile(user_id=user.id, full_name=str(info.get("name", ""))[:200]))
+            db.add(StudentProfile(user_id=user.id, full_name=(payload.full_name or info.get("name", ""))[:200]))
         else:
             db.add(RecruiterProfile(
                 user_id=user.id,
