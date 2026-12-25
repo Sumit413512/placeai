@@ -189,16 +189,17 @@ def build_pdf(text: str) -> bytes:
                 else:
                     pdf.setFillColorRGB(0.16, 0.16, 0.16)
                     pdf.circle(margin + 3, baseline + 3.3, 1.4, fill=1, stroke=0)
-            body = pdf.beginText(margin + indent, baseline)
-            body.setFont(font, size, leading)
             pdf.setFillColorRGB(0.10, 0.10, 0.10)
             for row_index, row in enumerate(current):
-                # Keep a zero-width visual change but a real text separator at
-                # the end of each marked block. Some pypdf plain-mode versions
-                # merge neighbouring blocks when their font sizes differ.
+                # Emit each visual line as its own text run. This preserves
+                # visitor-text fragments for the enclosing marked-content
+                # block, allowing the parser to reconstruct the full source
+                # line even when the PDF wraps it onto multiple visual rows.
+                # Keep a text separator at each block boundary for plain-mode
+                # extractors that merge adjacent blocks with different fonts.
                 suffix = ' ' if row_index == len(current) - 1 else ''
-                body.textLine(row + suffix)
-            pdf.drawText(body)
+                pdf.setFont(font, size)
+                pdf.drawString(margin + indent, baseline - row_index * leading, row + suffix)
             pdf.addLiteral('EMC')
             y = baseline - (len(current) - 1) * leading - 3 - after
             if block.kind == 'section':
