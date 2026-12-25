@@ -38,6 +38,8 @@ services:
         value: "false"
       - key: DEV_SHOW_RESET_TOKEN
         value: "false"
+      - key: PUBLIC_RECRUITER_SIGNUP
+        value: "true"
       - key: ENABLE_ASSESSMENT_QUEUE
         value: "true"
       - key: ASSESSMENT_WORKER_IN_PROCESS
