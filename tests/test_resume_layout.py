@@ -75,7 +75,7 @@ def test_pages_contain_text_and_keep_first_line_with_each_section():
     assert ' '.join(text).split() == ' '.join(source).split()
     for page in text:
         if 'Projects' in page:
-            assert 'Projects\nCampus reporting | 2026' in page
+            assert 'Projects Campus reporting | 2026' in ' '.join(page.split())
 
 
 def test_unsupported_character_returns_clear_error_instead_of_corrupting_pdf():
