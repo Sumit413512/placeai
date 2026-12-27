@@ -108,7 +108,7 @@ def screening_context():
             job_id=job.id,
             status=ApplicationStatus.applied,
             applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=3),
-            ai_match_score=81,
+            ai_match_score=69,
         ),
         Application(
             student_id=second.id,
@@ -174,7 +174,8 @@ def test_applicant_screening_filters_status_skills_academics_and_resume(screenin
     assert payload["stage_counts"]["registration"] == 2
     assert payload["stage_counts"]["technical-round-1"] == 1
     assert payload["ai_scored_applicants"] == 2
-    assert payload["ai_strong_matches"] == 2
+    assert payload["ai_strong_matches"] == 1
+    assert payload["ai_below_threshold"] == 1
     assert payload["ai_unscored_applicants"] == 1
     assert len(payload["applicants"]) == 1
     application = payload["applicants"][0]
