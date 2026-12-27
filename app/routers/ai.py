@@ -400,6 +400,8 @@ Use degree, branch, CGPA or graduation year only when the job description explic
 Treat self-reported and resume-extracted details as unverified claims, not verified competencies.
 Do not penalize missing information as proof that a candidate lacks the skill; identify it as missing evidence.
 Give higher relevance to required skills and demonstrated role-related experience than to generic claims.
+Evaluate the whole job-relevant profile, not just keyword overlap. Use this transparent weighting as a guide: required-skill evidence 30%, project depth and relevance 25%, internships/work experience and responsibilities 20%, measurable achievements/impact 15%, and relevant education/certifications 10%. Adapt only when the job description explicitly prioritizes a different job-related criterion.
+For each required skill, look for evidence in project descriptions, responsibilities and outcomes; a keyword alone is weak evidence. Distinguish "not evidenced in supplied resume/profile" from "candidate lacks the skill". Consider scale, ownership, tools used, complexity and measurable outcomes when stated. Do not invent missing metrics.
 Never invent experience, certifications, projects, scores, eligibility or facts.
 Candidate references are temporary aliases. Return every supplied candidate exactly once.
 
