@@ -414,6 +414,10 @@ def screen_applicants(
     }
     ai_scored_applicants = base_query.filter(Application.ai_match_score.isnot(None)).count()
     ai_strong_matches = base_query.filter(Application.ai_match_score >= 70).count()
+    ai_below_threshold = base_query.filter(
+        Application.ai_match_score.isnot(None),
+        Application.ai_match_score < 70,
+    ).count()
     ai_unscored_applicants = total_applicants - ai_scored_applicants
 
     query = (
@@ -480,6 +484,7 @@ def screen_applicants(
         stage_counts=stage_counts,
         ai_scored_applicants=ai_scored_applicants,
         ai_strong_matches=ai_strong_matches,
+        ai_below_threshold=ai_below_threshold,
         ai_unscored_applicants=ai_unscored_applicants,
         applicants=[application_out(application) for application in rows],
     )
