@@ -367,6 +367,7 @@ class StudentBasicOut(BaseModel):
     branch: Optional[str] = None
     graduation_year: Optional[int] = None
     has_resume: bool = False
+    resume_download_url: Optional[str] = None
     is_verified: bool = False
 
     model_config = {"from_attributes": True}
