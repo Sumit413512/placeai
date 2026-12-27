@@ -2218,9 +2218,14 @@
         if(!selectedIds.length){toast('Select applicants','Choose at least one student first.','error');return;}
         if(selectedIds.length>100){toast('Too many selected','Move up to 100 applicants at a time.','error');return;}
         if(!stageKey){toast('Choose a hiring stage','Select the stage for these applicants.','error');return;}
+        let decisionReason;
+        if(['not-selected','rejected'].includes(stageKey.toLowerCase().replaceAll('_','-'))){
+          decisionReason=window.prompt('Add a concise, job-related reason for not selecting these candidates. This will appear in each candidate insights PDF.');
+          if(decisionReason===null||!decisionReason.trim()){toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
         const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
           method:'PATCH',
-          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey})
+          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey,decision_reason:decisionReason||null})
         });
         toast('Applicants moved',`${result.updated_count} students moved to ${(result.stage_names||[]).join(', ')}.`);
         await viewApplicants(id,current.filters);
