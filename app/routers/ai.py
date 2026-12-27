@@ -99,6 +99,24 @@ def _ranking_experience(value: object) -> list[dict[str, str]]:
     return result
 
 
+def _ranking_education(value: object) -> list[dict[str, str]]:
+    """Keep degree and qualification evidence without institution-prestige signals."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:6]:
+        if not isinstance(row, dict):
+            continue
+        item = {
+            key: text
+            for key, raw in (("degree", row.get("degree")), ("field", row.get("field")), ("year", row.get("year")), ("result", row.get("cgpa_or_percentage")))
+            if (text := _ranking_text(raw, 100))
+        }
+        if item:
+            result.append(item)
+    return result
+
+
 def _ranking_project_evidence(value: object) -> list[str]:
     """Extract concise, contact-redacted project evidence from parsed resume records."""
     if not isinstance(value, list):
@@ -380,6 +398,7 @@ def rank_candidates(
                 "resume_extracted_skills": _ranking_list(parsed_resume.get("skills")),
                 "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12),
                 "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
+                "resume_education": _ranking_education(parsed_resume.get("education")),
                 "resume_projects": _ranking_project_evidence(parsed_resume.get("projects")),
                 "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220),
                 "profile_certifications": _ranking_list(student.certifications, limit=12),
