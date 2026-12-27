@@ -1693,9 +1693,11 @@
       .reduce((sum, [, count]) => sum + Number(count || 0), 0);
     const applicantOverview = '<div class="applicant-overview-grid">' +
       '<article><span>Total applicants</span><strong>' + esc(String(result.total_applicants)) + '</strong></article>' +
-      '<article><span>Strong AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>Match score 70 or higher</small></article>' +
+      '<article><span>Good AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>Score 70 or higher</small></article>' +
+      '<article><span>Below match score</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Score below 70</small></article>' +
+      '<article><span>Not yet scored</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI ranking to score</small></article>' +
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
-      '<article><span>In interviews</span><strong>' + esc(String(interviewApplicants)) + '</strong></article>' +
+      '<article><span>Reached an interview</span><strong>' + esc(String(interviewApplicants)) + '</strong></article>' +
       '<article><span>Selected</span><strong>' + esc(String(statusCounts.hired || 0)) + '</strong></article>' +
       '<article><span>Not selected</span><strong>' + esc(String(statusCounts.rejected || 0)) + '</strong></article>' +
       '</div>';
