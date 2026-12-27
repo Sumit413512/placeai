@@ -1749,8 +1749,7 @@
     const stageOverview = stageSummary
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
       : '';
-    const filterStageMap = new Map(Object.entries(reservedStageNames));
-    (pipelineStages || []).forEach(stage => filterStageMap.set(stage.stage_key, stage.name));
+    const filterStageMap = new Map((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
     for (const key of Object.keys(stageCounts)) {
       if (!filterStageMap.has(key)) {
         filterStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' ').replaceAll('_',' '));
@@ -1759,8 +1758,14 @@
     if (!filterStageMap.has('shortlisted')) filterStageMap.set('shortlisted', 'Shortlisted');
     if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
     const filterStages = [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}));
-    const bulkStageOptions = filterStages.map(stage =>
-      '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
+    const bulkStageMap = new Map(filterStageMap);
+    if (!pipelineStages.length) {
+      for (const key of ['shortlisted','interview','offered','hired','rejected','registration','eligibility-screening','withdrawn']) {
+        if (!bulkStageMap.has(key)) bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+      }
+    }
+    const bulkStageOptions = [...bulkStageMap.entries()].map(([stage_key,name]) =>
+      '<option value="' + esc(stage_key) + '">' + esc(name) + '</option>'
     ).join('');
     const visiblePageAllSelected = pageApplicantIds.length > 0 && pageApplicantIds.every(id => selectedIds.includes(id));
     const visiblePageSomeSelected = pageApplicantIds.some(id => selectedIds.includes(id));
