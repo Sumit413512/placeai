@@ -442,6 +442,8 @@ class AIRankResult(BaseModel):
     job_title: str
     total_applicants: int
     ranked_applicants: int
+    offset: int = 0
+    next_offset: int = 0
     truncated: bool = False
     ranked_candidates: List[AIRankedCandidate]
 
