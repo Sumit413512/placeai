@@ -2157,7 +2157,31 @@
       else if(a==='toggle-student-verify'){await api(`/institutions/students/${id}/verification`,{method:'PATCH',body:JSON.stringify({is_verified:action.dataset.value==='true'})});toast('Verification updated');navigate('students');}
       else if(a==='screening-more'){const current=state.lastApplicantScreening;if(current&&current.jobId===id)await viewApplicants(id,current.filters,current.applicants.length,true);}
       else if(a==='reset-applicant-screening'){await viewApplicants(id,{},0,false);}
-      else if(a==='rank-candidates'){const filters=currentApplicantScreeningFilters();const result=await api(`/ai/rank-candidates/${id}`,{method:'POST'});const ranked=result.ranked_candidates?.length||0;const detail=result.truncated?`${ranked} of ${result.total_applicants} applicants ranked (most recent applicants). Review AI reasoning before making any hiring decision.`:`${ranked} applicants scored. Review AI reasoning before making any hiring decision.`;toast('AI ranking complete',detail);await viewApplicants(id,filters);}
+      else if(a==='rank-candidates'){
+        const filters=currentApplicantScreeningFilters();
+        const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
+        if(estimatedTotal>100&&!window.confirm(`AI will review all ${estimatedTotal} applicants in batches of 100. This makes multiple AI requests. Continue?`))return;
+        let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+        try{
+          do{
+            const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
+            totalApplicants=Number(result.total_applicants||totalApplicants);
+            ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
+            const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
+            if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
+            offset=nextOffset;
+            batches+=1;
+            if(offset<totalApplicants)toast('AI screening progress',`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
+          }while(offset<totalApplicants);
+          toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+        }catch(err){
+          const detail=ranked
+            ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${err.message}`
+            : err.message;
+          toast('AI screening incomplete',detail,'error');
+        }
+        await viewApplicants(id,filters);
+      }
       else if(a==='company-trust-review'){await openCompanyTrustReview(id);}
       else if(a==='placement-action-start'){await api(`/intelligence/institution/actions/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({status:'in_progress'})});toast('Action assigned','You now own this placement follow-up.');navigate('attention');}
       else if(a==='placement-action-resolve'){const note=window.prompt('Resolution note (optional)')||'';await api(`/intelligence/institution/actions/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({status:'resolved',resolution_note:note})});toast('Action resolved','The resolution is now part of the placement action history.');navigate('attention');}
