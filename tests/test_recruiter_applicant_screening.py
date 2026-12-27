@@ -352,7 +352,10 @@ def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screenin
     assert round_one.status_code == 200, round_one.text
     assert round_one.json()["status"] == "interview"
 
-    not_selected = client.patch(f"/enterprise/applications/{application_id}/pipeline/not-selected")
+    not_selected = client.patch(
+        f"/enterprise/applications/{application_id}/pipeline/not-selected",
+        params={"decision_reason": "The resume did not evidence the required role-specific production experience."},
+    )
     assert not_selected.status_code == 200, not_selected.text
     assert not_selected.json()["status"] == "rejected"
     assert not_selected.json()["stage_name"] == "Not selected"
