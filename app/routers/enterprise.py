@@ -1118,16 +1118,15 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     interviews = db.query(InterviewSchedule).filter(InterviewSchedule.application_id.in_(app_ids)).all() if app_ids else []
     offers = db.query(Offer).filter(Offer.application_id.in_(app_ids)).all() if app_ids else []
     interview_app_ids = {iv.application_id for iv in interviews}
-    drive_ids = {a.drive_id for a in apps if a.drive_id}
     interview_stage_keys = {
-        stage.stage_key.lower()
+        (stage.drive_id, stage.stage_key.lower())
         for stage in drive_stages
         if (stage.stage_type or "").lower() == "interview"
     }
     interview_app_ids.update(
         a.id for a in apps
         if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "interview"
-        or (a.pipeline_stage_key or "").lower() in interview_stage_keys
+        or (a.drive_id, (a.pipeline_stage_key or "").lower()) in interview_stage_keys
         or any(token in (a.pipeline_stage_key or "").lower() for token in ("interview", "round"))
     )
     offer_app_ids = {offer.application_id for offer in offers}
@@ -1177,9 +1176,9 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         for application in job_apps:
             stage_key = application.pipeline_stage_key or "registration"
             stage_label = stage_names_by_drive_key.get(
-            (application.drive_id, stage_key),
-            stage_key.replace("-", " ").replace("_", " ").title(),
-        )
+                (application.drive_id, stage_key),
+                stage_key.replace("-", " ").replace("_", " ").title(),
+            )
             job_stage_counts[stage_label] = job_stage_counts.get(stage_label, 0) + 1
         shortlisted = sum(
             1 for a in job_apps
