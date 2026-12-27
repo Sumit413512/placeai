@@ -261,6 +261,37 @@ def test_recruiter_analytics_uses_clear_job_stage_and_ai_counts(screening_contex
     assert job["stage_counts"]["Technical Round 1"] == 1
 
 
+def test_recruiter_bulk_moves_selected_applicants_and_rejects_invalid_selection(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+    applicants = client.get(f"/jobs/{job_id}/screening").json()["applicants"]
+    selected_ids = [applicants[0]["id"], applicants[1]["id"]]
+
+    response = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": selected_ids, "stage_key": "shortlisted"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["updated_count"] == 2
+    assert response.json()["stage_names"] == ["Shortlisted"]
+
+    updated = client.get(f"/jobs/{job_id}/screening").json()
+    assert updated["status_counts"]["shortlisted"] == 3
+    assert updated["stage_counts"]["shortlisted"] == 2
+
+    duplicate = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": [selected_ids[0], selected_ids[0]], "stage_key": "not-selected"},
+    )
+    assert duplicate.status_code == 422
+
+    unknown = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": [selected_ids[0], "not-an-application"], "stage_key": "not-selected"},
+    )
+    assert unknown.status_code == 404
+
+
 def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screening_context):
     client = screening_context["client"]
     job_id = screening_context["job_id"]
