@@ -553,9 +553,10 @@ def bulk_move_applications(
 
         status_for_stage = None
         stage_type = (stage.stage_type or "").lower() if stage else ""
-        if "not-selected" in normalized_stage or "reject" in normalized_stage:
+        stage_descriptor = f"{normalized_stage} {(stage.name if stage else '').lower()}".replace("_", "-")
+        if "not-selected" in stage_descriptor or "not selected" in stage_descriptor or "reject" in stage_descriptor:
             status_for_stage = ApplicationStatus.rejected
-        elif "shortlist" in normalized_stage:
+        elif "shortlist" in stage_descriptor:
             status_for_stage = ApplicationStatus.shortlisted
         elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer") or stage_type == "offer":
             status_for_stage = ApplicationStatus.offered
@@ -563,7 +564,7 @@ def bulk_move_applications(
             status_for_stage = ApplicationStatus.hired
         elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
             status_for_stage = ApplicationStatus.applied
-        elif "interview" in normalized_stage or "round" in normalized_stage or stage_type == "interview":
+        elif "interview" in stage_descriptor or "round" in stage_descriptor or stage_type == "interview":
             status_for_stage = ApplicationStatus.interview
         if status_for_stage is not None:
             application.status = status_for_stage
@@ -615,18 +616,20 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
             raise HTTPException(status_code=400, detail="Stage does not exist in this drive pipeline")
     app.pipeline_stage_key = stage_key
     normalized_stage = stage_key.strip().lower().replace("_", "-")
+    stage_type = (stage.stage_type or "").lower() if stage else ""
+    stage_descriptor = f"{normalized_stage} {(stage.name if stage else '').lower()}".replace("_", "-")
     status_for_stage = None
-    if "not-selected" in normalized_stage or "reject" in normalized_stage:
+    if "not-selected" in stage_descriptor or "not selected" in stage_descriptor or "reject" in stage_descriptor:
         status_for_stage = ApplicationStatus.rejected
-    elif "shortlist" in normalized_stage:
+    elif "shortlist" in stage_descriptor:
         status_for_stage = ApplicationStatus.shortlisted
-    elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer"):
+    elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer") or stage_type == "offer":
         status_for_stage = ApplicationStatus.offered
-    elif normalized_stage in {"joined", "selected", "hired"}:
+    elif normalized_stage in {"joined", "selected", "hired"} or stage_type == "terminal":
         status_for_stage = ApplicationStatus.hired
-    elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"}:
+    elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
         status_for_stage = ApplicationStatus.applied
-    elif "interview" in normalized_stage or "round" in normalized_stage:
+    elif "interview" in stage_descriptor or "round" in stage_descriptor or stage_type == "interview":
         status_for_stage = ApplicationStatus.interview
     if status_for_stage is not None:
         app.status = status_for_stage
