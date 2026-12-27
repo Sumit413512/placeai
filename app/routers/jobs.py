@@ -350,6 +350,7 @@ def screen_applicants(
     job_id: str,
     q: Optional[str] = Query(None, max_length=120),
     status_filter: Optional[str] = Query(None, max_length=24),
+    stage_filter: Optional[str] = Query(None, max_length=120),
     skill: Optional[str] = Query(None, max_length=80),
     min_cgpa: Optional[float] = Query(None, ge=0, le=10),
     max_cgpa: Optional[float] = Query(None, ge=0, le=10),
@@ -422,6 +423,8 @@ def screen_applicants(
     )
     if selected_status is not None:
         query = query.filter(Application.status == selected_status)
+    if stage_filter:
+        query = query.filter(Application.pipeline_stage_key == stage_filter.strip())
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(
