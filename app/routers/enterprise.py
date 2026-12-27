@@ -647,8 +647,8 @@ def move_pipeline_stage(
         status_for_stage = ApplicationStatus.interview
     if status_for_stage is not None:
         app.status = status_for_stage
-    if status_for_stage == ApplicationStatus.rejected and decision_reason is not None:
-        reason = decision_reason.strip()
+    if status_for_stage == ApplicationStatus.rejected:
+        reason = (decision_reason or "").strip()
         if not reason:
             raise HTTPException(status_code=422, detail="A decision reason is required when marking a candidate not selected")
         app.recruiter_notes = reason
