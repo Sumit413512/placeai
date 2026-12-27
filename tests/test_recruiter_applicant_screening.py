@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.models import (
+    AuditEvent,
     Application,
     ApplicationStatus,
     Job,
@@ -152,6 +153,8 @@ def screening_context():
                 "job_id": job.id,
                 "other_job_id": other_job.id,
                 "foreign_application_id": foreign_application.id,
+                "sessions": sessions,
+                "recruiter_user_id": recruiter_user.id,
             }
     finally:
         app.dependency_overrides.clear()
@@ -323,6 +326,15 @@ def test_recruiter_bulk_moves_selected_applicants_and_rejects_invalid_selection(
         json={"application_ids": [f"unknown-{index}" for index in range(101)], "stage_key": "not-selected"},
     )
     assert too_many.status_code == 422
+
+    with screening_context["sessions"]() as db:
+        audit_events = db.query(AuditEvent).filter(
+            AuditEvent.action == "recruiter.applications.bulk_stage_changed",
+            AuditEvent.entity_id == job_id,
+        ).all()
+        assert len(audit_events) == 1
+        assert audit_events[0].actor_user_id == screening_context["recruiter_user_id"]
+        assert audit_events[0].organization_id is None
 
 
 def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screening_context):
