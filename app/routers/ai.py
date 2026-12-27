@@ -93,8 +93,9 @@ def _ranking_experience(value: object) -> list[dict[str, str]]:
             continue
         role = _ranking_text(row.get("role"), 120)
         duration = _ranking_text(row.get("duration"), 60)
-        if role or duration:
-            result.append({key: value for key, value in (("role", role), ("duration", duration)) if value})
+        description = _ranking_text(row.get("description"), 220)
+        if role or duration or description:
+            result.append({key: value for key, value in (("role", role), ("duration", duration), ("description", description)) if value})
     return result
 
 
@@ -293,6 +294,10 @@ Return ONLY a valid JSON object with this exact structure (no other text):
     }}
   ],
   "certifications": ["cert1", "cert2"],
+  "projects": [
+    {"title": "Project name", "description": "What the candidate built, their contribution, tools used and measurable outcome where stated", "technologies": ["tool1", "tool2"]}
+  ],
+  "achievements": ["Specific achievement or measurable outcome explicitly stated in the resume"],
   "languages": ["English", "Hindi"],
   "summary": "A one-paragraph professional summary of this candidate"
 }}
