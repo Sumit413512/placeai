@@ -313,6 +313,8 @@ def test_ai_candidate_ranking_clears_stale_scores_outside_recent_100(ranking_con
     payload = response.json()
     assert payload["total_applicants"] == 102
     assert payload["ranked_applicants"] == 100
+    assert payload["offset"] == 0
+    assert payload["next_offset"] == 100
     assert payload["truncated"] is True
 
     with ranking_context["sessions"]() as db:
@@ -322,6 +324,24 @@ def test_ai_candidate_ranking_clears_stale_scores_outside_recent_100(ranking_con
         assert all(row.ai_match_reasoning is None for row in excluded)
         assert all(row.ai_match_score == 75.0 for row in ranked)
         assert all("stale score" not in (row.ai_match_reasoning or "") for row in ranked)
+
+    second_response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}",
+        params={"offset": 100, "limit": 100},
+    )
+    assert second_response.status_code == 200, second_response.text
+    second_payload = second_response.json()
+    assert second_payload["total_applicants"] == 102
+    assert second_payload["ranked_applicants"] == 2
+    assert second_payload["offset"] == 100
+    assert second_payload["next_offset"] == 102
+    assert second_payload["truncated"] is False
+
+    with ranking_context["sessions"]() as db:
+        earlier = [db.get(Application, application_id) for application_id in extra_ids]
+        newly_ranked = [db.get(Application, application_id) for application_id in ranking_context["application_ids"]]
+        assert all(row.ai_match_score == 75.0 for row in earlier)
+        assert sorted(row.ai_match_score for row in newly_ranked) == [61.0, 91.0]
 
 
 def test_ai_ranking_reasoning_redacts_contacts_and_rejects_non_text():
