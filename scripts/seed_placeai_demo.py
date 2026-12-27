@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -50,6 +51,8 @@ DEMO_COMPANY_SLUG = "placeai-demo-company"
 DEMO_COLLEGE_SLUG = "placeai-demo-institute"
 DEMO_JOB_TITLE = "[DEMO] Graduate Software Engineer"
 DEMO_COUNT = 100
+DEMO_DATABASE_PATH = Path(tempfile.gettempdir()) / "placeai-demo.db"
+DEMO_UPLOAD_PATH = Path(tempfile.gettempdir()) / "placeai-demo-uploads"
 
 FIRST_NAMES = [
     "Aarav", "Aditi", "Advait", "Ananya", "Arjun", "Diya", "Ishaan", "Kavya",
@@ -116,10 +119,10 @@ def validate_demo_environment(confirm: bool) -> None:
     if settings.running_on_vercel or not raw_url:
         raise SystemExit("Refusing to seed: Vercel and implicit database URLs are not allowed.")
     parsed = make_url(raw_url)
-    if parsed.get_backend_name() != "sqlite" or parsed.database != "/tmp/placeai-demo.db":
-        raise SystemExit("Refusing to seed: DATABASE_URL must be sqlite:////tmp/placeai-demo.db.")
-    if settings.upload_dir.resolve() != Path("/tmp/placeai-demo-uploads"):
-        raise SystemExit("Refusing to seed: UPLOAD_DIR must be /tmp/placeai-demo-uploads.")
+    if parsed.get_backend_name() != "sqlite" or Path(parsed.database or "").resolve() != DEMO_DATABASE_PATH.resolve():
+        raise SystemExit("Refusing to seed: DATABASE_URL must point to the dedicated placeai-demo.db SQLite file in the system temp directory.")
+    if settings.upload_dir.resolve() != DEMO_UPLOAD_PATH.resolve():
+        raise SystemExit("Refusing to seed: UPLOAD_DIR must point to the dedicated placeai-demo-uploads temp directory.")
     password = os.getenv("DEMO_RECRUITER_PASSWORD", "")
     if len(password) < 14:
         raise SystemExit("Refusing to seed: set a strong DEMO_RECRUITER_PASSWORD (14+ characters).")
