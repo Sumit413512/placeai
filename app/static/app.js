@@ -1706,8 +1706,9 @@
     const selectedIds = append && state.lastApplicantScreening?.jobId === jobId
       ? [...(state.lastApplicantScreening.selectedIds || [])] : [];
     const apps = append ? previous.concat(result.applicants || []) : (result.applicants || []);
+    const pageApplicantIds = (result.applicants || []).map(application => application.id);
     state.lastApplicantScreening = {
-      jobId, filters, applicants: apps, filtered: result.filtered_applicants,
+      jobId, filters, applicants: apps, pageApplicantIds, filtered: result.filtered_applicants,
       total: result.total_applicants, hasMore: result.has_more, selectedIds,
     };
     const job = (state.lastJobs || []).find(item => item.id === jobId);
@@ -1760,8 +1761,11 @@
     const bulkStageOptions = filterStages.map(stage =>
       '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
     ).join('');
+    const visiblePageAllSelected = pageApplicantIds.length > 0 && pageApplicantIds.every(id => selectedIds.includes(id));
+    const visiblePageSomeSelected = pageApplicantIds.some(id => selectedIds.includes(id));
     const bulkToolbar = '<div class="applicant-bulk-toolbar">' +
       '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>Select up to 100 students, then move them together.</small></div>' +
+      '<label class="applicant-select-visible-label"><input type="checkbox" id="applicant-select-visible-page"' + (visiblePageAllSelected ? ' checked' : '') + '> Select all on this page</label>' +
       '<select class="filter-select" id="applicant-bulk-stage"><option value="">Move selected to…</option>' + bulkStageOptions + '</select>' +
       '<button type="button" class="button button-secondary" data-action="bulk-move-applicants" data-id="' + esc(jobId) + '">Move selected</button>' +
       '</div>';
@@ -2241,6 +2245,38 @@
 
   document.addEventListener('change',async e=>{
     try{
+      if(e.target.id==='applicant-select-visible-page'){
+        const current=state.lastApplicantScreening;
+        if(current){
+          const selected=new Set(current.selectedIds||[]);
+          const visibleIds=current.pageApplicantIds||[];
+          if(e.target.checked){
+            for(const id of visibleIds){
+              if(selected.has(id))continue;
+              if(selected.size>=100){
+                toast('Selection limit reached','Only 100 applicants can be moved together. Some visible applicants were left unchecked.','error');
+                break;
+              }
+              selected.add(id);
+            }
+          }else{
+            visibleIds.forEach(id=>selected.delete(id));
+          }
+          current.selectedIds=[...selected];
+          document.querySelectorAll('.applicant-select-checkbox').forEach(input=>{
+            input.checked=selected.has(input.value);
+          });
+          const count=document.getElementById('applicant-bulk-selection-count');
+          if(count)count.textContent=selected.size+' selected';
+          const allVisible=document.getElementById('applicant-select-visible-page');
+          if(allVisible){
+            const selectedVisible=visibleIds.filter(id=>selected.has(id)).length;
+            allVisible.checked=visibleIds.length>0&&selectedVisible===visibleIds.length;
+            allVisible.indeterminate=selectedVisible>0&&selectedVisible<visibleIds.length;
+          }
+        }
+        return;
+      }
       if(e.target.classList.contains('applicant-select-checkbox')){
         const current=state.lastApplicantScreening;
         if(current){
@@ -2258,6 +2294,13 @@
           current.selectedIds=[...selected];
           const count=document.getElementById('applicant-bulk-selection-count');
           if(count)count.textContent=selected.size+' selected';
+          const visibleIds=current.pageApplicantIds||[];
+          const selectedVisible=visibleIds.filter(id=>selected.has(id)).length;
+          const allVisible=document.getElementById('applicant-select-visible-page');
+          if(allVisible){
+            allVisible.checked=visibleIds.length>0&&selectedVisible===visibleIds.length;
+            allVisible.indeterminate=selectedVisible>0&&selectedVisible<visibleIds.length;
+          }
         }
         return;
       }
