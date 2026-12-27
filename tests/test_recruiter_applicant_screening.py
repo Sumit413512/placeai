@@ -298,7 +298,7 @@ def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screenin
     applicants = client.get(f"/jobs/{job_id}/screening").json()["applicants"]
     application_id = applicants[0]["id"]
 
-    shortlisted = client.patch(f"/enterprise/applications/{application_id}/pipeline/shortlisted")
+    shortlisted = client.patch(f"/enterprise/applications/{application_id}/pipeline/eligibility-screening")
     assert shortlisted.status_code == 200, shortlisted.text
     assert shortlisted.json()["status"] == "shortlisted"
     assert shortlisted.json()["stage_name"] == "Shortlisted"
