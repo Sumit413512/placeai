@@ -1854,7 +1854,7 @@
       : emptyState('AP',result.total_applicants ? 'No matching applicants' : 'No applicants yet',
           result.total_applicants ? 'Try widening the selected filters.' : 'Applications will appear here when students submit.');
     const more = result.has_more
-      ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 50 applicants</button></div>'
+      ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 100 applicants</button></div>'
       : '';
     const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI screens every applicant in batches of 100 and highlights role-fit evidence. You decide who moves forward.</span>' +
       '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
