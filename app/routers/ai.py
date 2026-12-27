@@ -98,6 +98,30 @@ def _ranking_experience(value: object) -> list[dict[str, str]]:
     return result
 
 
+def _ranking_project_evidence(value: object) -> list[str]:
+    """Extract concise, contact-redacted project evidence from parsed resume records."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:8]:
+        if isinstance(row, str):
+            item = _ranking_text(row, 280)
+        elif isinstance(row, dict):
+            title = _ranking_text(row.get("title") or row.get("name"), 100)
+            description = _ranking_text(row.get("description") or row.get("impact") or row.get("outcome"), 180)
+            technologies = _ranking_list(row.get("technologies") or row.get("skills"), limit=8, item_limit=40)
+            item = "; ".join(part for part in [
+                title,
+                description,
+                ("Technologies: " + ", ".join(technologies)) if technologies else None,
+            ] if part) or None
+        else:
+            item = None
+        if item:
+            result.append(item[:320])
+    return result
+
+
 def _normalize_ai_score(value: object) -> float:
     """Return a finite score in [0, 100], rejecting malformed/non-finite model output."""
     if isinstance(value, bool):
@@ -350,7 +374,7 @@ def rank_candidates(
                 "desired_roles": _ranking_list(student.desired_roles, limit=12),
                 "resume_extracted_skills": _ranking_list(parsed_resume.get("skills")),
                 "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12),
-                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
+                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),\n                "resume_projects": _ranking_project_evidence(parsed_resume.get("projects")),\n                "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220),\n                "resume_summary": _ranking_text(parsed_resume.get("summary"), 500),\n                "profile_certifications": _ranking_list(student.certifications, limit=12),,
             }
         )
 
