@@ -435,9 +435,19 @@ Candidates:
         if application_id not in eligible_application_ids
     ]
     try:
-        # Clear stale scores only for records in this batch that have no profile.
-        # Scores from other batches remain intact if a later AI call fails.
-        if missing_profile_ids:
+        # A new run starts by clearing old scores once. Subsequent batches update only
+        # their own records, so a later batch failure never restores stale rankings.
+        if offset == 0:
+            db.query(Application).filter(
+                Application.job_id == job.id,
+            ).update(
+                {
+                    Application.ai_match_score: None,
+                    Application.ai_match_reasoning: None,
+                },
+                synchronize_session=False,
+            )
+        elif missing_profile_ids:
             db.query(Application).filter(
                 Application.job_id == job.id,
                 Application.id.in_(missing_profile_ids),
