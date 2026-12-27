@@ -343,7 +343,9 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
         if path.startswith("/static/"):
             route.continue_()
             return
-        if path == "/auth/me":
+        if path == "/ai/status":
+            data = {"configured": True, "sdk_available": True}
+        elif path == "/auth/me":
             data = {"id": "recruiter-ui", "username": "ABC recruiter", "email": "recruiter@example.test", "role": "recruiter"}
         elif path == "/recruiters/profile":
             data = {"full_name": "ABC recruiter", "company_name": "ABC Ltd"}
@@ -442,7 +444,7 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     page.locator("#applicant-bulk-stage").select_option("shortlisted")
     with page.expect_response(lambda response: "/enterprise/jobs/ui-job/applications/bulk-stage" in response.url and response.status == 200):
         page.get_by_role("button", name="Move selected", exact=True).click()
-    page.wait_for_function("document.getElementById('applicant-bulk-selection-count')?.textContent === '0 selected'")
+    page.get_by_text("0 selected", exact=True).wait_for(state="visible")
     assert bulk_requests == [{
         "application_ids": ["ui-application"],
         "stage_key": "shortlisted",
@@ -459,7 +461,9 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
         if path.startswith("/static/"):
             route.continue_()
             return
-        if path == "/auth/me":
+        if path == "/ai/status":
+            data = {"configured": True, "sdk_available": True}
+        elif path == "/auth/me":
             data = {"id": "recruiter-ai-ui", "username": "ABC recruiter", "email": "recruiter@example.test", "role": "recruiter"}
         elif path == "/recruiters/profile":
             data = {"full_name": "ABC recruiter", "company_name": "ABC Ltd"}
