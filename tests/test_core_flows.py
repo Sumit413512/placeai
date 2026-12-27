@@ -490,9 +490,24 @@ def test_enterprise_placement_operations_suite():
     assert recruiter_analytics["interview_conversion"] == 100.0
     assert recruiter_analytics["offers"] == 1
     assert recruiter_analytics["offer_conversion"] == 100.0
-    assert recruiter_analytics["job_analytics"] == [{
+    job_progress = recruiter_analytics["job_analytics"]
+    assert len(job_progress) == 1
+    job_summary = job_progress[0]
+    assert {
+        "job_id": job_summary["job_id"],
+        "job_title": job_summary["job_title"],
+        "target_college": job_summary["target_college"],
+        "is_active": job_summary["is_active"],
+        "applications": job_summary["applications"],
+        "qualified_candidates": job_summary["qualified_candidates"],
+        "interviewed_candidates": job_summary["interviewed_candidates"],
+        "offered_candidates": job_summary["offered_candidates"],
+        "interview_conversion": job_summary["interview_conversion"],
+        "offer_conversion": job_summary["offer_conversion"],
+    } == {
         "job_id": job_id,
         "job_title": "Graduate Software Engineer",
+        "target_college": "Northstar Institute of Technology",
         "is_active": True,
         "applications": 1,
         "qualified_candidates": 0,
@@ -500,7 +515,11 @@ def test_enterprise_placement_operations_suite():
         "offered_candidates": 1,
         "interview_conversion": 100.0,
         "offer_conversion": 100.0,
-    }]
+    }
+    assert job_summary["ai_scored_candidates"] == 0
+    assert job_summary["ai_below_threshold_candidates"] == 0
+    assert job_summary["ai_unscored_candidates"] == 1
+    assert job_summary["stage_counts"] == {"Managerial Round": 1}
     assert recruiter_analytics["evaluation_summary"] == {
         "evaluations": 3,
         "average_ratings": {

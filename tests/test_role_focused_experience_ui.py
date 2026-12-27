@@ -65,7 +65,7 @@ def test_normal_user_copy_hides_operational_implementation_details():
     assert "production delivery provider is configured" not in core
 
     assert "Review placement updates, deadlines and approvals." in core
-    assert "You can view only candidates who have applied to your jobs." in core
+    assert "Candidate discovery respects placement opt-in and recruiter access controls." in core
     assert "Email and other external alerts are not available yet." in core
 
     # Operational detail remains intentionally available to Platform Admin.

@@ -1515,3 +1515,36 @@ body.modal-open{overflow:hidden}
     min-width:0!important;
   }
 }
+/* Recruiter hiring flow: quick totals and readable role-skill evidence */
+.applicant-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0}
+.applicant-overview-grid article{min-width:0;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;padding:11px 13px;display:flex;flex-direction:column;gap:3px}
+.applicant-overview-grid article span{color:#526174;font-size:12px;font-weight:650}
+.applicant-overview-grid article strong{color:#142a43;font:750 22px/1.15 var(--font-display);font-variant-numeric:tabular-nums}
+.applicant-overview-grid article small{color:#68778a;font-size:11px}
+.applicant-stage-summary{display:grid;gap:8px;margin:10px 0 14px}
+.applicant-stage-summary>strong{font-size:12px;color:#34465c}
+.applicant-stage-summary .filter-chip-row{display:flex;gap:7px;flex-wrap:wrap}
+.skill-evidence{grid-column:1;display:grid;gap:5px;min-width:0}
+.skill-evidence>strong{font-size:11px;color:#516174;margin-top:3px}
+.skill-evidence>small{font-size:10px;line-height:1.4;color:#728095}
+.skill-chip-list{display:flex;gap:5px;flex-wrap:wrap}
+.skill-chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:10px;line-height:1.4;font-weight:650;border:1px solid #dce5ef;background:#f7f9fc;color:#34465c}
+.skill-chip-match{background:#eaf7f1;border-color:#bde5d2;color:#176b4c}
+.skill-chip-gap{background:#fff6e8;border-color:#f0d7a8;color:#80550d}
+.candidate-pipeline-card{align-items:start}
+.candidate-stage-action{align-self:center}
+@media(max-width:900px){.applicant-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-evidence{grid-column:1/-1}}
+@media(max-width:620px){.applicant-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.applicant-overview-grid article{padding:9px}.applicant-overview-grid article strong{font-size:19px}.skill-evidence{grid-column:1/-1}}
+/* Bulk shortlist and round movement */
+.applicant-bulk-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:12px;border:1px solid #dce5ef;border-radius:12px;background:#f8fafc}
+.applicant-bulk-toolbar>div{display:grid;gap:2px;flex:1 1 180px;min-width:0}
+.applicant-bulk-toolbar strong{font-size:13px;color:#19324d}
+.applicant-bulk-toolbar small{font-size:11px;color:#6a7b8f}
+.applicant-bulk-toolbar select{flex:1 1 190px;min-width:150px}
+.applicant-bulk-toolbar .button{min-height:40px}
+.candidate-bulk-select{display:inline-flex;align-items:center;gap:6px;grid-column:1/-1;justify-self:end;color:#526174;font-size:11px;font-weight:650}
+.candidate-bulk-select input{width:16px;height:16px;accent-color:#245b9c}
+@media(max-width:620px){.applicant-bulk-toolbar{align-items:stretch}.applicant-bulk-toolbar>div,.applicant-bulk-toolbar select,.applicant-bulk-toolbar .button{flex:1 1 100%;width:100%}}
+.applicant-select-visible-label{display:inline-flex;align-items:center;gap:7px;color:#526174;font-size:11px;font-weight:650;white-space:nowrap}
+.applicant-select-visible-label input{width:16px;height:16px;accent-color:#245b9c}
+@media(max-width:620px){.applicant-select-visible-label{width:100%}}

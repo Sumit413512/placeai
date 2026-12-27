@@ -350,6 +350,7 @@ def screen_applicants(
     job_id: str,
     q: Optional[str] = Query(None, max_length=120),
     status_filter: Optional[str] = Query(None, max_length=24),
+    stage_filter: Optional[str] = Query(None, max_length=120),
     skill: Optional[str] = Query(None, max_length=80),
     min_cgpa: Optional[float] = Query(None, ge=0, le=10),
     max_cgpa: Optional[float] = Query(None, ge=0, le=10),
@@ -401,6 +402,24 @@ def screen_applicants(
         key = application_status.value if hasattr(application_status, "value") else str(application_status)
         status_counts[key] = int(count)
 
+    grouped_stages = (
+        db.query(Application.pipeline_stage_key, func.count(Application.id))
+        .filter(Application.job_id == job.id)
+        .group_by(Application.pipeline_stage_key)
+        .all()
+    )
+    stage_counts = {
+        (stage_key or "registration"): int(count)
+        for stage_key, count in grouped_stages
+    }
+    ai_scored_applicants = base_query.filter(Application.ai_match_score.isnot(None)).count()
+    ai_strong_matches = base_query.filter(Application.ai_match_score >= 70).count()
+    ai_below_threshold = base_query.filter(
+        Application.ai_match_score.isnot(None),
+        Application.ai_match_score < 70,
+    ).count()
+    ai_unscored_applicants = total_applicants - ai_scored_applicants
+
     query = (
         db.query(Application)
         .join(StudentProfile, Application.student_id == StudentProfile.id)
@@ -408,6 +427,8 @@ def screen_applicants(
     )
     if selected_status is not None:
         query = query.filter(Application.status == selected_status)
+    if stage_filter:
+        query = query.filter(Application.pipeline_stage_key == stage_filter.strip())
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(
@@ -460,6 +481,11 @@ def screen_applicants(
         limit=limit,
         has_more=offset + len(rows) < filtered_applicants,
         status_counts=status_counts,
+        stage_counts=stage_counts,
+        ai_scored_applicants=ai_scored_applicants,
+        ai_strong_matches=ai_strong_matches,
+        ai_below_threshold=ai_below_threshold,
+        ai_unscored_applicants=ai_unscored_applicants,
         applicants=[application_out(application) for application in rows],
     )
 

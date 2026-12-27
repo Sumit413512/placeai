@@ -332,3 +332,222 @@ def test_student_guidance_topbar_and_minimizable_report(browser):
     page.get_by_role('heading', name='Confidential incident reporting', exact=True).wait_for()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     page.close()
+
+
+def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_server):
+    page = browser.new_page(viewport={"width": 1440, "height": 960})
+    bulk_requests = []
+
+    def api_response(route):
+        path = route.request.url.split(BASE_URL, 1)[-1].split("?", 1)[0]
+        if path.startswith("/static/"):
+            route.continue_()
+            return
+        if path == "/ai/status":
+            data = {"configured": True, "sdk_available": True}
+        elif path == "/auth/me":
+            data = {"id": "recruiter-ui", "username": "ABC recruiter", "email": "recruiter@example.test", "role": "recruiter"}
+        elif path == "/recruiters/profile":
+            data = {"full_name": "ABC recruiter", "company_name": "ABC Ltd"}
+        elif path == "/enterprise/notifications":
+            data = {"items": [], "unread": 0}
+        elif path == "/recruiters/dashboard":
+            data = {"active_jobs": 1, "applications": 1, "interviews": 0, "shortlisted": 0,
+                    "offers": 0, "hired": 0, "verified": True}
+        elif path == "/jobs/my/listings":
+            data = [{
+                "id": "ui-job",
+                "title": "Backend Engineer",
+                "company_name": "ABC Ltd",
+                "target_organization_name": "XYZ College",
+                "visibility": "campus",
+                "approval_status": "approved",
+                "application_count": 1,
+                "deadline": None,
+                "location": "XYZ College",
+            }]
+        elif path == "/jobs/ui-job/screening":
+            data = {
+                "job_id": "ui-job",
+                "job_title": "Backend Engineer",
+                "total_applicants": 1,
+                "filtered_applicants": 1,
+                "offset": 0,
+                "limit": 100,
+                "has_more": False,
+                "status_counts": {"applied": 1, "shortlisted": 0, "interview": 0, "offered": 0,
+                                  "hired": 0, "rejected": 0, "withdrawn": 0},
+                "stage_counts": {"registration": 1},
+                "ai_scored_applicants": 1,
+                "ai_strong_matches": 1,
+                "ai_below_threshold": 0,
+                "ai_unscored_applicants": 0,
+                "applicants": [{
+                    "id": "ui-application",
+                    "student_id": "ui-student",
+                    "job_id": "ui-job",
+                    "status": "applied",
+                    "ai_match_score": 86,
+                    "ai_match_reasoning": "Python experience aligns with the backend role.",
+                    "pipeline_stage_key": "registration",
+                    "required_skills": ["Python", "SQL"],
+                    "matched_skills": ["Python"],
+                    "skills_not_listed": ["SQL"],
+                    "student": {
+                        "id": "ui-student",
+                        "full_name": "Alex Student",
+                        "college": "XYZ College",
+                        "degree": "B.Tech",
+                        "branch": "Computer Science",
+                        "graduation_year": 2027,
+                        "cgpa": 8.5,
+                        "skills": ["Python"],
+                        "has_resume": True,
+                        "is_verified": True,
+                    },
+                }],
+            }
+        elif path == "/enterprise/drives":
+            data = []
+        elif path == "/enterprise/jobs/ui-job/applications/bulk-stage":
+            bulk_requests.append(json.loads(route.request.post_data or "{}"))
+            data = {"job_id": "ui-job", "stage_key": "shortlisted", "stage_names": ["Shortlisted"], "updated_count": 1}
+        else:
+            data = {}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+
+    for pattern in (
+        "**/auth/**", "**/enterprise/**", "**/students/**", "**/recruiters/**",
+        "**/institutions/**", "**/platform/**", "**/billing/**", "**/ai/**",
+        "**/jobs/**", "**/intelligence/**", "**/learning-hub*",
+    ):
+        page.route(pattern, api_response)
+
+    page.goto(BASE_URL, wait_until="load")
+    page.get_by_role("button", name="Essential only", exact=True).click()
+    page.locator("#app-shell").wait_for(state="visible")
+    assert page.get_by_role("heading", name="Hiring overview", exact=True).is_visible()
+    metric_labels = page.locator(".metric-grid .metric-card small").all_inner_texts()
+    assert "Applicants" in metric_labels
+    assert page.get_by_role("heading", name="Your hiring steps", exact=True).is_visible()
+    assert page.get_by_text("Candidate access", exact=True).count() == 0
+
+    page.get_by_role("button", name="Review", exact=True).click()
+    page.locator(".applicant-overview-grid").wait_for()
+    assert page.get_by_text("Total applicants", exact=True).is_visible()
+    assert page.get_by_text("Good AI matches", exact=True).is_visible()
+    assert page.locator(".skill-chip-match").inner_text() == "Python"
+    assert page.locator(".skill-chip-gap").inner_text() == "SQL"
+
+    page.locator("#applicant-select-visible-page").check()
+    assert page.locator("#applicant-bulk-selection-count").inner_text() == "1 selected"
+    page.locator("#applicant-bulk-stage").select_option("shortlisted")
+    with page.expect_response(lambda response: "/enterprise/jobs/ui-job/applications/bulk-stage" in response.url and response.status == 200):
+        page.get_by_role("button", name="Move selected", exact=True).click()
+    page.get_by_text("0 selected", exact=True).wait_for(state="visible")
+    assert bulk_requests == [{
+        "application_ids": ["ui-application"],
+        "stage_key": "shortlisted",
+    }]
+    page.close()
+
+def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, local_server):
+    page = browser.new_page(viewport={"width": 1440, "height": 960})
+    ranking_offsets = []
+
+    def api_response(route):
+        url = route.request.url
+        path = url.split(BASE_URL, 1)[-1].split("?", 1)[0]
+        if path.startswith("/static/"):
+            route.continue_()
+            return
+        if path == "/ai/status":
+            data = {"configured": True, "sdk_available": True}
+        elif path == "/auth/me":
+            data = {"id": "recruiter-ai-ui", "username": "ABC recruiter", "email": "recruiter@example.test", "role": "recruiter"}
+        elif path == "/recruiters/profile":
+            data = {"full_name": "ABC recruiter", "company_name": "ABC Ltd"}
+        elif path == "/enterprise/notifications":
+            data = {"items": [], "unread": 0}
+        elif path == "/recruiters/dashboard":
+            data = {"active_jobs": 1, "applications": 205, "interviews": 0, "shortlisted": 0,
+                    "offers": 0, "hired": 0, "verified": True}
+        elif path == "/jobs/my/listings":
+            data = [{
+                "id": "ui-job", "title": "Backend Engineer", "company_name": "ABC Ltd",
+                "target_organization_name": "XYZ College", "visibility": "campus",
+                "approval_status": "approved", "application_count": 205, "deadline": None,
+                "location": "XYZ College",
+            }]
+        elif path == "/enterprise/drives":
+            data = []
+        elif path == "/jobs/ui-job/screening":
+            data = {
+                "job_id": "ui-job", "job_title": "Backend Engineer",
+                "total_applicants": 205, "filtered_applicants": 205,
+                "offset": 0, "limit": 100, "has_more": True,
+                "status_counts": {"applied": 205, "shortlisted": 0, "interview": 0,
+                                  "offered": 0, "hired": 0, "rejected": 0, "withdrawn": 0},
+                "stage_counts": {"registration": 205},
+                "ai_scored_applicants": 0, "ai_strong_matches": 0,
+                "ai_below_threshold": 0, "ai_unscored_applicants": 205,
+                "applicants": [{
+                    "id": "ui-application", "student_id": "ui-student", "job_id": "ui-job",
+                    "status": "applied", "ai_match_score": None, "ai_match_reasoning": None,
+                    "pipeline_stage_key": "registration",
+                    "required_skills": ["Python"], "matched_skills": [],
+                    "skills_not_listed": ["Python"],
+                    "student": {"id": "ui-student", "full_name": "Alex Student",
+                                "college": "XYZ College", "degree": "B.Tech",
+                                "branch": "Computer Science", "graduation_year": 2027,
+                                "cgpa": 8.5, "skills": [], "has_resume": True, "is_verified": True},
+                }],
+            }
+        elif path == "/ai/rank-candidates/ui-job":
+            query = {}
+            if "?" in url:
+                query = dict(part.split("=", 1) for part in url.split("?", 1)[1].split("&"))
+            offset = int(query.get("offset", "0"))
+            limit = int(query.get("limit", "100"))
+            ranking_offsets.append(offset)
+            next_offset = min(offset + limit, 205)
+            data = {
+                "job_id": "ui-job", "job_title": "Backend Engineer",
+                "total_applicants": 205,
+                "ranked_applicants": next_offset - offset,
+                "offset": offset, "next_offset": next_offset,
+                "truncated": next_offset < 205, "ranked_candidates": [],
+            }
+        else:
+            data = {}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+
+    for pattern in (
+        "**/auth/**", "**/enterprise/**", "**/students/**", "**/recruiters/**",
+        "**/institutions/**", "**/platform/**", "**/billing/**", "**/ai/**",
+        "**/jobs/**", "**/intelligence/**", "**/learning-hub*",
+    ):
+        page.route(pattern, api_response)
+
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(BASE_URL, wait_until="load")
+    page.get_by_role("button", name="Essential only", exact=True).click()
+    page.locator("#app-shell").wait_for(state="visible")
+    page.get_by_role("button", name="Review", exact=True).click()
+    page.locator(".applicant-overview-grid").wait_for()
+
+    with page.expect_response(
+        lambda response: "/ai/rank-candidates/ui-job" in response.url
+        and "offset=200" in response.url
+        and response.status == 200
+    ), page.expect_response(
+        lambda response: "/jobs/ui-job/screening" in response.url
+        and response.request.method == "GET"
+        and response.status == 200
+    ):
+        page.get_by_role("button", name="Run AI screening", exact=True).click()
+
+    page.get_by_text("AI screening complete", exact=True).wait_for()
+    assert ranking_offsets == [0, 100, 200]
+    page.close()
+

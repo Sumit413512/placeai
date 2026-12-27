@@ -380,6 +380,11 @@ class ApplicationOut(BaseModel):
     ai_match_score: Optional[float] = None
     ai_match_reasoning: Optional[str] = None
     recruiter_notes: Optional[str] = None
+    drive_id: Optional[str] = None
+    pipeline_stage_key: str = "registration"
+    required_skills: List[str] = []
+    matched_skills: List[str] = []
+    skills_not_listed: List[str] = []
     applied_at: datetime
     job_title: Optional[str] = None
     company_name: Optional[str] = None
@@ -394,6 +399,19 @@ class ApplicationStatusUpdate(BaseModel):
     recruiter_notes: Optional[str] = Field(None, max_length=5000)
 
 
+class ApplicantBulkStageUpdate(BaseModel):
+    application_ids: List[str] = Field(min_length=1, max_length=100)
+    stage_key: str = Field(min_length=1, max_length=120)
+
+    @field_validator("stage_key")
+    @classmethod
+    def normalize_stage_key(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("A hiring stage is required")
+        return normalized
+
+
 class ApplicantScreeningResult(BaseModel):
     """One recruiter-owned page of applicants plus aggregate job-level counts."""
 
@@ -405,6 +423,11 @@ class ApplicantScreeningResult(BaseModel):
     limit: int
     has_more: bool
     status_counts: Dict[str, int] = {}
+    stage_counts: Dict[str, int] = {}
+    ai_scored_applicants: int = 0
+    ai_strong_matches: int = 0
+    ai_below_threshold: int = 0
+    ai_unscored_applicants: int = 0
     applicants: List[ApplicationOut] = []
 
 
@@ -432,6 +455,8 @@ class AIRankResult(BaseModel):
     job_title: str
     total_applicants: int
     ranked_applicants: int
+    offset: int = 0
+    next_offset: int = 0
     truncated: bool = False
     ranked_candidates: List[AIRankedCandidate]
 
