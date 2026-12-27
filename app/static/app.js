@@ -1749,7 +1749,8 @@
     const stageOverview = stageSummary
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
       : '';
-    const filterStageMap = new Map((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    const filterStageMap = new Map(Object.entries(reservedStageNames));
+    (pipelineStages || []).forEach(stage => filterStageMap.set(stage.stage_key, stage.name));
     for (const key of Object.keys(stageCounts)) {
       if (!filterStageMap.has(key)) {
         filterStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' ').replaceAll('_',' '));
