@@ -268,6 +268,7 @@ def seed_demo() -> None:
         if recruiter and recruiter.role != UserRole.recruiter:
             raise RuntimeError("The reserved demo recruiter email is already used by a different role.")
         hasher = PasswordHasher()
+        disabled_student_password_hash = hasher.hash(os.urandom(32).hex())
         if not recruiter:
             recruiter = User(
                 email=DEMO_RECRUITER_EMAIL,
@@ -374,7 +375,7 @@ def seed_demo() -> None:
                 user = User(
                     email=email,
                     username=username,
-                    hashed_password=hasher.hash(f"disabled-demo-account-{index}-{os.urandom(16).hex()}"),
+                    hashed_password=disabled_student_password_hash,
                     role=UserRole.student,
                     organization_id=college_org.id,
                     is_active=False,
