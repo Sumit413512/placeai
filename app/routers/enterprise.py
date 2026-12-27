@@ -21,6 +21,7 @@ from app.dependencies import get_current_user, require_institution_admin, requir
 from app.models import (
     Announcement,
     Application,
+    ApplicationStatus,
     ApprovalStatus,
     AttendanceRecord,
     AttendanceSession,
@@ -499,16 +500,59 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
     app = db.query(Application).filter(Application.id == application_id).first()
     if not app or not _application_access(current_user, app, db) or current_user.role == UserRole.student:
         raise HTTPException(status_code=404, detail="Application not found")
+    stage = None
     if app.drive_id:
-        stage = db.query(DriveStage).filter(DriveStage.drive_id == app.drive_id, DriveStage.stage_key == stage_key).first()
+        stage = db.query(DriveStage).filter(
+            DriveStage.drive_id == app.drive_id,
+            DriveStage.stage_key == stage_key,
+        ).first()
         if not stage:
             raise HTTPException(status_code=400, detail="Stage does not exist in this drive pipeline")
     app.pipeline_stage_key = stage_key
+    normalized_stage = stage_key.strip().lower().replace("_", "-")
+    status_for_stage = None
+    if "not-selected" in normalized_stage or "reject" in normalized_stage:
+        status_for_stage = ApplicationStatus.rejected
+    elif "shortlist" in normalized_stage:
+        status_for_stage = ApplicationStatus.shortlisted
+    elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer"):
+        status_for_stage = ApplicationStatus.offered
+    elif normalized_stage in {"joined", "selected", "hired"}:
+        status_for_stage = ApplicationStatus.hired
+    elif "interview" in normalized_stage or "round" in normalized_stage:
+        status_for_stage = ApplicationStatus.interview
+    if status_for_stage is not None:
+        app.status = status_for_stage
+
+    display_stage = stage.name if stage else stage_key.replace("-", " ").title()
     student_user_id = app.student.user_id if app.student else None
     if student_user_id:
-        create_notification(db, student_user_id, "Application stage updated", f"Your {app.job.title} application moved to {stage_key.replace('-', ' ').title()}.", organization_id=app.student.organization_id, category="application", link="applications")
+        create_notification(
+            db,
+            student_user_id,
+            "Application stage updated",
+            f"Your {app.job.title} application moved to {display_stage}.",
+            organization_id=app.student.organization_id,
+            category="application",
+            link="applications",
+        )
+    if app.job and app.job.target_organization_id:
+        record_audit(
+            db,
+            current_user,
+            "recruiter.application.stage_changed",
+            organization_id=app.job.target_organization_id,
+            entity_type="application",
+            entity_id=app.id,
+            metadata={"job_id": app.job.id, "stage_key": stage_key, "status": app.status.value},
+        )
     db.commit()
-    return {"application_id": app.id, "pipeline_stage_key": app.pipeline_stage_key}
+    return {
+        "application_id": app.id,
+        "pipeline_stage_key": app.pipeline_stage_key,
+        "status": app.status.value,
+        "stage_name": display_stage,
+    }
 
 
 # -----------------------------------------------------------------------------
@@ -1055,7 +1099,18 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     interviews = db.query(InterviewSchedule).filter(InterviewSchedule.application_id.in_(app_ids)).all() if app_ids else []
     offers = db.query(Offer).filter(Offer.application_id.in_(app_ids)).all() if app_ids else []
     interview_app_ids = {iv.application_id for iv in interviews}
-    interview_app_ids.update(a.id for a in apps if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "interview")
+    drive_ids = {a.drive_id for a in apps if a.drive_id}
+    interview_stage_keys = {
+        stage.stage_key.lower()
+        for stage in db.query(DriveStage).filter(DriveStage.drive_id.in_(drive_ids)).all()
+        if (stage.stage_type or "").lower() == "interview"
+    } if drive_ids else set()
+    interview_app_ids.update(
+        a.id for a in apps
+        if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "interview"
+        or (a.pipeline_stage_key or "").lower() in interview_stage_keys
+        or any(token in (a.pipeline_stage_key or "").lower() for token in ("interview", "round"))
+    )
     offer_app_ids = {offer.application_id for offer in offers}
     offer_app_ids.update(a.id for a in apps if (a.status.value if hasattr(a.status, "value") else str(a.status)) in {"offered", "hired"})
 
@@ -1097,16 +1152,40 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         job_app_ids = {a.id for a in job_apps}
         job_interview_ids = interview_app_ids & job_app_ids
         job_offer_ids = offer_app_ids & job_app_ids
-        qualified = sum(1 for a in job_apps if (a.ai_match_score or 0) >= 70)
+        qualified = sum(1 for a in job_apps if a.ai_match_score is not None and a.ai_match_score >= 70)
         total = len(job_apps)
+        job_stage_counts: dict[str, int] = {}
+        for application in job_apps:
+            stage_key = application.pipeline_stage_key or "registration"
+            job_stage_counts[stage_key] = job_stage_counts.get(stage_key, 0) + 1
+        shortlisted = sum(
+            1 for a in job_apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "shortlisted"
+            or "shortlist" in (a.pipeline_stage_key or "").lower()
+        )
+        selected = sum(
+            1 for a in job_apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "hired"
+            or (a.pipeline_stage_key or "").lower() in {"joined", "selected", "hired"}
+        )
+        not_selected = sum(
+            1 for a in job_apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "rejected"
+            or any(token in (a.pipeline_stage_key or "").lower() for token in ("reject", "not-selected"))
+        )
         job_analytics.append({
             "job_id": job.id,
             "job_title": job.title,
             "is_active": bool(job.is_active),
             "applications": total,
             "qualified_candidates": qualified,
+            "ai_scored_candidates": sum(1 for a in job_apps if a.ai_match_score is not None),
+            "shortlisted_candidates": shortlisted,
             "interviewed_candidates": len(job_interview_ids),
             "offered_candidates": len(job_offer_ids),
+            "selected_candidates": selected,
+            "not_selected_candidates": not_selected,
+            "stage_counts": job_stage_counts,
             "interview_conversion": round(len(job_interview_ids) / total * 100, 1) if total else 0,
             "offer_conversion": round(len(job_offer_ids) / total * 100, 1) if total else 0,
         })
@@ -1140,7 +1219,9 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
 
     return {
         "applications": len(apps),
-        "qualified_candidates": sum(1 for a in apps if (a.ai_match_score or 0) >= 70),
+        "qualified_candidates": sum(1 for a in apps if a.ai_match_score is not None and a.ai_match_score >= 70),
+        "ai_scored_candidates": sum(1 for a in apps if a.ai_match_score is not None),
+        "ai_unscored_candidates": sum(1 for a in apps if a.ai_match_score is None),
         "pipeline": stage_counts,
         "interviews": len(interview_app_ids),
         "interview_rounds": len(interviews),
