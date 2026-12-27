@@ -438,6 +438,8 @@ class AIResumeParseResult(BaseModel):
     experience: List[Dict[str, Any]] = []
     education: List[Dict[str, Any]] = []
     certifications: List[str] = []
+    projects: List[Dict[str, Any]] = []
+    achievements: List[str] = []
     languages: List[str] = []
     summary: Optional[str] = None
 
