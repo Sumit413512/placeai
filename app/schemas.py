@@ -399,6 +399,11 @@ class ApplicationStatusUpdate(BaseModel):
     recruiter_notes: Optional[str] = Field(None, max_length=5000)
 
 
+class ApplicantBulkStageUpdate(BaseModel):
+    application_ids: List[str] = Field(min_length=1, max_length=100)
+    stage_key: str = Field(min_length=1, max_length=120)
+
+
 class ApplicantScreeningResult(BaseModel):
     """One recruiter-owned page of applicants plus aggregate job-level counts."""
 
