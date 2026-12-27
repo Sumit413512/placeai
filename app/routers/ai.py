@@ -382,7 +382,6 @@ def rank_candidates(
                 "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
                 "resume_projects": _ranking_project_evidence(parsed_resume.get("projects")),
                 "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220),
-                "resume_summary": _ranking_text(parsed_resume.get("summary"), 500),
                 "profile_certifications": _ranking_list(student.certifications, limit=12),
             }
         )
