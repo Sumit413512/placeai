@@ -1545,4 +1545,6 @@ body.modal-open{overflow:hidden}
 .candidate-bulk-select{display:inline-flex;align-items:center;gap:6px;grid-column:1/-1;justify-self:end;color:#526174;font-size:11px;font-weight:650}
 .candidate-bulk-select input{width:16px;height:16px;accent-color:#245b9c}
 @media(max-width:620px){.applicant-bulk-toolbar{align-items:stretch}.applicant-bulk-toolbar>div,.applicant-bulk-toolbar select,.applicant-bulk-toolbar .button{flex:1 1 100%;width:100%}}
-
+.applicant-select-visible-label{display:inline-flex;align-items:center;gap:7px;color:#526174;font-size:11px;font-weight:650;white-space:nowrap}
+.applicant-select-visible-label input{width:16px;height:16px;accent-color:#245b9c}
+@media(max-width:620px){.applicant-select-visible-label{width:100%}}
