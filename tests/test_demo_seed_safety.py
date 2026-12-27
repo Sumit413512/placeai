@@ -10,8 +10,8 @@ def _configure_demo_env(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "test")
     monkeypatch.setenv("PLACEAI_DEMO_MODE", "true")
     monkeypatch.setenv("DEMO_SEED_CONFIRMATION", "PLACEAI_DEMO_ONLY")
-    monkeypatch.setenv("DATABASE_URL", "sqlite:////tmp/placeai-demo.db")
-    monkeypatch.setenv("UPLOAD_DIR", "/tmp/placeai-demo-uploads")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{seed_placeai_demo.DEMO_DATABASE_PATH}")
+    monkeypatch.setenv("UPLOAD_DIR", str(seed_placeai_demo.DEMO_UPLOAD_PATH))
     monkeypatch.setenv("DEMO_RECRUITER_PASSWORD", "strong-demo-password-12345")
     monkeypatch.setattr(
         seed_placeai_demo,
@@ -19,7 +19,7 @@ def _configure_demo_env(monkeypatch):
         lambda: SimpleNamespace(
             environment="test",
             running_on_vercel=False,
-            upload_dir=Path("/tmp/placeai-demo-uploads"),
+            upload_dir=seed_placeai_demo.DEMO_UPLOAD_PATH,
         ),
     )
 
