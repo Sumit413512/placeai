@@ -1763,7 +1763,6 @@
       '<div class="form-two"><label>Hiring stage<select class="filter-select" name="stage_filter"><option value="">All hiring stages</option>' + stageFilterOptions + '</select></label>' +
       '<label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label></div>' +
       '<div class="form-two"><label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
-      '<label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
       (filters.has_resume === 'true' || filters.has_resume === true ? ' selected' : '') + '>Resume uploaded</option><option value="false"' +
       (filters.has_resume === 'false' || filters.has_resume === false ? ' selected' : '') + '>No resume</option></select></label></div>' +
       '<div class="form-three"><label>Minimum CGPA<input class="field-input" name="min_cgpa" type="number" min="0" max="10" step="0.01" value="' + f('min_cgpa') + '"></label>' +
