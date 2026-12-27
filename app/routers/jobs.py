@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import mimetypes
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -514,7 +515,7 @@ def download_applicant_resume(
         db,
         resume.filepath,
         filename=resume.original_filename or "candidate-resume.pdf",
-        media_type="application/pdf",
+        media_type=mimetypes.guess_type(resume.original_filename or "")[0] or "application/octet-stream",
     )
 
 
@@ -545,7 +546,8 @@ def download_applicant_insights_pdf(
     parsed = resume.ai_parsed_data if resume else {}
     parsed = parsed if isinstance(parsed, dict) else {}
     required = [str(x) for x in (job.required_skills or []) if str(x).strip()]
-    evidence = {str(x).casefold() for x in list(student.skills or []) + list(parsed.get("skills") or [])}
+    parsed_skills = parsed.get("skills") if isinstance(parsed.get("skills"), list) else []
+    evidence = {str(x).casefold() for x in list(student.skills or []) + parsed_skills}
     matched = [x for x in required if x.casefold() in evidence]
     gaps = [x for x in required if x.casefold() not in evidence]
     output = BytesIO()
@@ -565,6 +567,8 @@ def download_applicant_insights_pdf(
         Paragraph("Not found in supplied data does not prove the candidate lacks a skill.", styles["Italic"]),
         Paragraph("AI assessment", styles["Subhead"]),
         Paragraph(escape(application.ai_match_reasoning or "No AI explanation is available. Review the resume and job requirements manually."), styles["BodyText"]),
+        Paragraph("Recruiter decision rationale", styles["Subhead"]),
+        Paragraph(escape(application.recruiter_notes or "No recruiter-authored decision reason has been recorded. This report does not infer the reason for rejection from the AI score."), styles["BodyText"]),
         Paragraph("Resume evidence summary", styles["Subhead"]),
         Paragraph(escape(str(parsed.get("summary") or "No parsed resume summary is available.")), styles["BodyText"]),
         Paragraph("Project evidence", styles["Subhead"]),
