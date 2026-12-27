@@ -92,6 +92,7 @@ def application_out(application: Application) -> ApplicationOut:
             branch=s.branch,
             graduation_year=s.graduation_year,
             has_resume=bool(s.resume),
+            resume_download_url=f"/jobs/{application.job_id}/applicants/{application.id}/resume" if s.resume else None,
             is_verified=bool(s.is_verified),
         )
     return out

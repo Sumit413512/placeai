@@ -352,7 +352,37 @@ def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screenin
     assert round_one.status_code == 200, round_one.text
     assert round_one.json()["status"] == "interview"
 
-    not_selected = client.patch(f"/enterprise/applications/{application_id}/pipeline/not-selected")
+    not_selected = client.patch(
+        f"/enterprise/applications/{application_id}/pipeline/not-selected",
+        params={"decision_reason": "The resume did not evidence the required role-specific production experience."},
+    )
     assert not_selected.status_code == 200, not_selected.text
     assert not_selected.json()["status"] == "rejected"
     assert not_selected.json()["stage_name"] == "Not selected"
+
+
+def test_bulk_not_selected_requires_and_persists_human_reason(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+    application_id = client.get(f"/jobs/{job_id}/screening").json()["applicants"][0]["id"]
+
+    missing = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": [application_id], "stage_key": "not-selected"},
+    )
+    assert missing.status_code == 422
+
+    reason = "The resume did not evidence the required production deployment experience."
+    saved = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={
+            "application_ids": [application_id],
+            "stage_key": "not-selected",
+            "decision_reason": reason,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    with screening_context["sessions"]() as db:
+        application = db.get(Application, application_id)
+        assert application.status == ApplicationStatus.rejected
+        assert application.recruiter_notes == reason

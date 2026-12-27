@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import mimetypes
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from app.storage import file_download_response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -490,6 +492,142 @@ def screen_applicants(
     )
 
 
+@router.get("/{job_id}/applicants/{application_id}/resume")
+def download_applicant_resume(
+    job_id: str,
+    application_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Download a resume only when the requesting recruiter owns the job."""
+    profile = _profile(current_user, db)
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+    application = db.query(Application).filter(
+        Application.id == application_id,
+        Application.job_id == job.id,
+    ).first()
+    if not application or not application.student or not application.student.resume:
+        raise HTTPException(status_code=404, detail="Applicant resume not found")
+    resume = application.student.resume
+    return file_download_response(
+        db,
+        resume.filepath,
+        filename=resume.original_filename or "candidate-resume.pdf",
+        media_type=mimetypes.guess_type(resume.original_filename or "")[0] or "application/octet-stream",
+    )
+
+
+@router.get("/{job_id}/applicants/{application_id}/insights.pdf")
+def download_applicant_insights_pdf(
+    job_id: str,
+    application_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Create an evidence-based candidate review PDF for the owning recruiter."""
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+
+    profile = _profile(current_user, db)
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+    application = db.query(Application).filter(Application.id == application_id, Application.job_id == job.id).first()
+    if not application or not application.student:
+        raise HTTPException(status_code=404, detail="Applicant not found")
+    student = application.student
+    resume = student.resume
+    parsed = resume.ai_parsed_data if resume else {}
+    parsed = parsed if isinstance(parsed, dict) else {}
+    required = [str(x) for x in (job.required_skills or []) if str(x).strip()]
+    parsed_skills = parsed.get("skills") if isinstance(parsed.get("skills"), list) else []
+    evidence = {str(x).casefold() for x in list(student.skills or []) + parsed_skills}
+    matched = [x for x in required if x.casefold() in evidence]
+    gaps = [x for x in required if x.casefold() not in evidence]
+    output = BytesIO()
+    doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm, topMargin=18*mm, bottomMargin=18*mm, title="Candidate evidence review")
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="Subhead", parent=styles["Heading2"], spaceBefore=10, spaceAfter=5))
+    story = [
+        Paragraph("PlaceAI | Candidate Evidence Review", styles["Title"]),
+        Paragraph(escape(job.title) + " · " + escape(profile.company_name or "Recruiter"), styles["Heading2"]),
+        Paragraph("Candidate: " + escape(student.full_name or "Student"), styles["Normal"]),
+        Paragraph("Application status: " + escape(application.status.value if hasattr(application.status, "value") else str(application.status)), styles["Normal"]),
+        Paragraph("AI job-match score: " + (f"{application.ai_match_score:.1f}/100" if application.ai_match_score is not None else "Not scored"), styles["Normal"]),
+        Spacer(1, 8),
+        Paragraph("Role requirements evidence", styles["Subhead"]),
+        Paragraph("Required skills found in profile/resume: " + escape(", ".join(matched) if matched else "None evidenced in supplied data"), styles["Normal"]),
+        Paragraph("Required skills not found in supplied data: " + escape(", ".join(gaps) if gaps else "No listed gaps"), styles["Normal"]),
+        Paragraph("Not found in supplied data does not prove the candidate lacks a skill.", styles["Italic"]),
+        Paragraph("AI assessment", styles["Subhead"]),
+        Paragraph(escape(application.ai_match_reasoning or "No AI explanation is available. Review the resume and job requirements manually."), styles["BodyText"]),
+        Paragraph("Recruiter decision rationale", styles["Subhead"]),
+        Paragraph(escape(application.recruiter_notes or "No recruiter-authored decision reason has been recorded. This report does not infer the reason for rejection from the AI score."), styles["BodyText"]),
+        Paragraph("Resume evidence summary", styles["Subhead"]),
+        Paragraph(escape(str(parsed.get("summary") or "No parsed resume summary is available.")), styles["BodyText"]),
+        Paragraph("Project evidence", styles["Subhead"]),
+    ]
+    projects = parsed.get("projects") if isinstance(parsed.get("projects"), list) else []
+    if projects:
+        for project in projects[:10]:
+            if isinstance(project, dict):
+                label = str(project.get("title") or project.get("name") or "Project")
+                detail = str(project.get("description") or project.get("impact") or "")
+                story.append(Paragraph(escape(label + (": " + detail if detail else "")), styles["BodyText"]))
+            else:
+                story.append(Paragraph(escape(str(project)), styles["BodyText"]))
+    else:
+        story.append(Paragraph("No structured project evidence was extracted.", styles["BodyText"]))
+
+    def add_evidence_section(title: str, rows: object, formatter):
+        story.append(Paragraph(title, styles["Subhead"]))
+        if not isinstance(rows, list) or not rows:
+            story.append(Paragraph("No structured evidence was extracted.", styles["BodyText"]))
+            return
+        for row in rows[:10]:
+            rendered = formatter(row)
+            if rendered:
+                story.append(Paragraph("• " + escape(rendered), styles["BodyText"]))
+
+    add_evidence_section(
+        "Internships and work experience",
+        parsed.get("experience"),
+        lambda row: " · ".join(str(row.get(key, "")).strip() for key in ("role", "company", "duration", "description") if str(row.get(key, "")).strip()) if isinstance(row, dict) else str(row),
+    )
+    add_evidence_section(
+        "Measurable achievements",
+        parsed.get("achievements"),
+        lambda row: str(row),
+    )
+    add_evidence_section(
+        "Education evidence",
+        parsed.get("education"),
+        lambda row: " · ".join(str(row.get(key, "")).strip() for key in ("degree", "field", "year", "cgpa_or_percentage") if str(row.get(key, "")).strip()) if isinstance(row, dict) else str(row),
+    )
+    add_evidence_section(
+        "Certifications",
+        parsed.get("certifications"),
+        lambda row: str(row),
+    )
+    story.extend([
+        Spacer(1, 10),
+        Paragraph("Human review required", styles["Subhead"]),
+        Paragraph("This report is decision support, not an automated hiring or rejection decision. Resume parsing and AI assessments may be incomplete or incorrect. Verify original documents, assess candidates consistently against published job criteria, and record the final decision with an authorized human reviewer.", styles["BodyText"]),
+        Paragraph("Generated by PlaceAI · " + datetime.now(timezone.utc).strftime("%d %b %Y %H:%M UTC"), styles["Italic"]),
+    ])
+    doc.build(story)
+    return Response(content=output.getvalue(), media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="candidate-insights-{application.id[:8]}.pdf"',
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
+
+
 @router.get("/{job_id}/applicants", response_model=List[ApplicationOut])
 def list_applicants(job_id: str, status_filter: Optional[str] = Query(None), current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
     profile = _profile(current_user, db)
@@ -515,8 +653,13 @@ def update_application_status(job_id: str, application_id: str, data: Applicatio
     application.status = ApplicationStatus(data.status.value)
     stage_map = {"applied": "registration", "shortlisted": "eligibility-screening", "interview": "technical-round-1", "offered": "offer", "hired": "joined", "rejected": "rejected", "withdrawn": "withdrawn"}
     application.pipeline_stage_key = stage_map.get(data.status.value, application.pipeline_stage_key)
-    if data.recruiter_notes is not None:
-        application.recruiter_notes = data.recruiter_notes
+    if data.status.value == "rejected":
+        reason = (data.recruiter_notes or "").strip()
+        if not reason:
+            raise HTTPException(status_code=422, detail="A decision reason is required when marking a candidate not selected")
+        application.recruiter_notes = reason
+    elif data.recruiter_notes is not None:
+        application.recruiter_notes = data.recruiter_notes.strip()
     if application.student and application.student.user_id:
         create_notification(db, application.student.user_id, "Application status updated", f"Your {job.title} application is now {data.status.value.replace('_',' ')}.", organization_id=application.student.organization_id, category="application", priority="high" if data.status.value in {"interview","offered","hired"} else "normal", link="applications")
     if job.target_organization_id:

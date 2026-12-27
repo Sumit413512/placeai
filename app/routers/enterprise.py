@@ -525,6 +525,9 @@ def bulk_move_applications(
 
     stage_key = data.stage_key.strip()
     normalized_stage = stage_key.lower().replace("_", "-")
+    decision_reason = (data.decision_reason or "").strip()
+    if normalized_stage in {"not-selected", "rejected"} and not decision_reason:
+        raise HTTPException(status_code=422, detail="A decision reason is required when marking applicants not selected")
     reserved_stages = {
         "shortlisted", "not-selected", "rejected", "registration",
         "eligibility-screening", "interview", "offer", "offered",
@@ -575,6 +578,8 @@ def bulk_move_applications(
             status_for_stage = ApplicationStatus.interview
         if status_for_stage is not None:
             application.status = status_for_stage
+        if status_for_stage == ApplicationStatus.rejected:
+            application.recruiter_notes = decision_reason
 
         if application.student and application.student.user_id:
             create_notification(
@@ -608,7 +613,13 @@ def bulk_move_applications(
 
 
 @router.patch("/applications/{application_id}/pipeline/{stage_key}")
-def move_pipeline_stage(application_id: str, stage_key: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def move_pipeline_stage(
+    application_id: str,
+    stage_key: str,
+    decision_reason: str | None = Query(None, max_length=5000),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     app = db.query(Application).filter(Application.id == application_id).first()
     if not app or not _application_access(current_user, app, db) or current_user.role == UserRole.student:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -641,6 +652,11 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
         status_for_stage = ApplicationStatus.interview
     if status_for_stage is not None:
         app.status = status_for_stage
+    if status_for_stage == ApplicationStatus.rejected:
+        reason = (decision_reason or "").strip()
+        if not reason:
+            raise HTTPException(status_code=422, detail="A decision reason is required when marking a candidate not selected")
+        app.recruiter_notes = reason
 
     display_stage = stage.name if stage else {
         "shortlisted": "Shortlisted",

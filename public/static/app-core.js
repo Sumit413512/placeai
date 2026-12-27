@@ -1826,7 +1826,12 @@
         '<label class="candidate-bulk-select"><input type="checkbox" class="applicant-select-checkbox" value="' + esc(a.id) + '"' + (isSelected ? ' checked' : '') + '><span>Select</span></label>' +
         '<div class="candidate-identity"><span class="candidate-avatar">' + initials(student.full_name || 'Student') + '</span>' +
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
-        '<small>' + esc(skills) + '</small></div></div>' +
+        '<small>' + esc(skills) + '</small>' +
+        '<div class="candidate-document-actions">' +
+        (student.resume_download_url ? '<a class="row-button primary" href="' + esc(student.resume_download_url) + '" target="_blank" rel="noopener">Download resume PDF</a>' : '<span class="table-secondary">Resume not uploaded</span>') +
+        '<a class="row-button" href="/jobs/' + encodeURIComponent(jobId) + '/applicants/' + encodeURIComponent(a.id) + '/insights.pdf">Insights PDF</a>' +
+        (a.status === 'rejected' ? '<span class="status-badge status-rejected">Not selected</span>' : '') +
+        '</div></div></div>' +
         skillEvidence +
         '<div class="candidate-facts"><div><span>CGPA</span><strong>' + esc(student.cgpa == null ? '—' : String(student.cgpa)) + '</strong></div>' +
         '<div><span>AI match</span><strong>' + esc(score) + '</strong>' +
@@ -2213,9 +2218,14 @@
         if(!selectedIds.length){toast('Select applicants','Choose at least one student first.','error');return;}
         if(selectedIds.length>100){toast('Too many selected','Move up to 100 applicants at a time.','error');return;}
         if(!stageKey){toast('Choose a hiring stage','Select the stage for these applicants.','error');return;}
+        let decisionReason;
+        if(['not-selected','rejected'].includes(stageKey.toLowerCase().replaceAll('_','-'))){
+          decisionReason=window.prompt("Add a concise, job-related reason that applies to every selected candidate. It will be saved as the recruiter decision rationale in each candidate Insights PDF. For different reasons, update candidates individually.");
+          if(decisionReason===null||!decisionReason.trim()){toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
         const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
           method:'PATCH',
-          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey})
+          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey,decision_reason:decisionReason||null})
         });
         toast('Applicants moved',`${result.updated_count} students moved to ${(result.stage_names||[]).join(', ')}.`);
         await viewApplicants(id,current.filters);
@@ -2357,13 +2367,25 @@
       if(e.target.classList.contains('application-stage-select')&&e.target.value){
         const filters=currentApplicantScreeningFilters();
         const stageKey=e.target.value;
-        await api(`/enterprise/applications/${e.target.dataset.id}/pipeline/${encodeURIComponent(stageKey)}`,{method:'PATCH'});
+        let decisionReason;
+        if(['not-selected','rejected'].includes(stageKey.toLowerCase())){
+          decisionReason=window.prompt('Add a concise, job-related reason for not selecting this candidate. This will appear in the candidate insights PDF.');
+          if(decisionReason===null||!decisionReason.trim()){e.target.value='';toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
+        const query=decisionReason?('?decision_reason='+encodeURIComponent(decisionReason.trim())):'';
+        await api(`/enterprise/applications/${e.target.dataset.id}/pipeline/${encodeURIComponent(stageKey)}${query}`,{method:'PATCH'});
         toast('Candidate moved',stageKey.replaceAll('-',' '));
         await viewApplicants(e.target.dataset.job,filters);
       }
       if(e.target.classList.contains('application-status-select')&&e.target.value){
         const filters=currentApplicantScreeningFilters();
-        await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status:e.target.value})});
+        const status=e.target.value;
+        let recruiter_notes;
+        if(status==='rejected'){
+          recruiter_notes=window.prompt('Add a concise, job-related reason for not selecting this candidate. This will appear in the candidate insights PDF.');
+          if(recruiter_notes===null||!recruiter_notes.trim()){e.target.value='';toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
+        await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status,recruiter_notes})});
         toast('Application updated');
         await viewApplicants(e.target.dataset.job,filters);
       }

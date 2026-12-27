@@ -62,28 +62,30 @@ _RANKING_EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 _RANKING_PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{8,}\d)(?!\d)")
 
 
-def _ranking_text(value: object, limit: int = 160) -> str | None:
-    """Bound candidate-provided text and remove obvious direct contact details."""
+def _ranking_text(value: object, limit: int = 160, private_name: str | None = None) -> str | None:
+    """Bound candidate-provided text and redact contact details and candidate identity."""
     if not isinstance(value, str):
         return None
     text = _RANKING_EMAIL_RE.sub("[redacted contact]", value)
     text = _RANKING_PHONE_RE.sub("[redacted contact]", text)
+    if private_name and private_name.strip():
+        text = re.sub(re.escape(private_name.strip()), "[redacted identity]", text, flags=re.IGNORECASE)
     text = " ".join(text.split())
     return text[:limit] or None
 
 
-def _ranking_list(value: object, *, limit: int = 20, item_limit: int = 120) -> list[str]:
+def _ranking_list(value: object, *, limit: int = 20, item_limit: int = 120, private_name: str | None = None) -> list[str]:
     if not isinstance(value, list):
         return []
     result = []
     for item in value[:limit]:
-        text = _ranking_text(item, item_limit)
+        text = _ranking_text(item, item_limit, private_name)
         if text:
             result.append(text)
     return result
 
 
-def _ranking_experience(value: object) -> list[dict[str, str]]:
+def _ranking_experience(value: object, private_name: str | None = None) -> list[dict[str, str]]:
     """Keep experience context structured; never send free-form summaries or contact data."""
     if not isinstance(value, list):
         return []
@@ -91,10 +93,53 @@ def _ranking_experience(value: object) -> list[dict[str, str]]:
     for row in value[:5]:
         if not isinstance(row, dict):
             continue
-        role = _ranking_text(row.get("role"), 120)
-        duration = _ranking_text(row.get("duration"), 60)
-        if role or duration:
-            result.append({key: value for key, value in (("role", role), ("duration", duration)) if value})
+        role = _ranking_text(row.get("role"), 120, private_name)
+        duration = _ranking_text(row.get("duration"), 60, private_name)
+        description = _ranking_text(row.get("description"), 220, private_name)
+        if role or duration or description:
+            result.append({key: value for key, value in (("role", role), ("duration", duration), ("description", description)) if value})
+    return result
+
+
+def _ranking_education(value: object, private_name: str | None = None) -> list[dict[str, str]]:
+    """Keep degree and qualification evidence without institution-prestige signals."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:6]:
+        if not isinstance(row, dict):
+            continue
+        item = {
+            key: text
+            for key, raw in (("degree", row.get("degree")), ("field", row.get("field")), ("year", row.get("year")), ("result", row.get("cgpa_or_percentage")))
+            if (text := _ranking_text(raw, 100, private_name))
+        }
+        if item:
+            result.append(item)
+    return result
+
+
+def _ranking_project_evidence(value: object, private_name: str | None = None) -> list[str]:
+    """Extract concise, contact-redacted project evidence from parsed resume records."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:8]:
+        if isinstance(row, str):
+            item = _ranking_text(row, 280, private_name)
+        elif isinstance(row, dict):
+            title = _ranking_text(row.get("title") or row.get("name"), 100, private_name)
+            description = _ranking_text(row.get("description") or row.get("impact") or row.get("outcome"), 180, private_name)
+            technologies = _ranking_list(row.get("technologies") or row.get("skills"), limit=8, item_limit=40, private_name=private_name)
+            item = "; ".join(part for part in [
+                title,
+                description,
+                ("Technologies: " + ", ".join(technologies)) if technologies else None,
+            ] if part) or None
+        else:
+            item = None
+        if item:
+            result.append(item[:320])
     return result
 
 
@@ -269,6 +314,10 @@ Return ONLY a valid JSON object with this exact structure (no other text):
     }}
   ],
   "certifications": ["cert1", "cert2"],
+  "projects": [
+    {"title": "Project name", "description": "What the candidate built, their contribution, tools used and measurable outcome where stated", "technologies": ["tool1", "tool2"]}
+  ],
+  "achievements": ["Specific achievement or measurable outcome explicitly stated in the resume"],
   "languages": ["English", "Hindi"],
   "summary": "A one-paragraph professional summary of this candidate"
 }}
@@ -346,11 +395,15 @@ def rank_candidates(
                 "branch": _ranking_text(student.branch, 120),
                 "cgpa": student.cgpa,
                 "graduation_year": student.graduation_year,
-                "self_reported_skills": _ranking_list(student.skills),
-                "desired_roles": _ranking_list(student.desired_roles, limit=12),
-                "resume_extracted_skills": _ranking_list(parsed_resume.get("skills")),
-                "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12),
-                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
+                "self_reported_skills": _ranking_list(student.skills, private_name=student.full_name),
+                "desired_roles": _ranking_list(student.desired_roles, limit=12, private_name=student.full_name),
+                "resume_extracted_skills": _ranking_list(parsed_resume.get("skills"), private_name=student.full_name),
+                "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12, private_name=student.full_name),
+                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience"), student.full_name),
+                "resume_education": _ranking_education(parsed_resume.get("education"), student.full_name),
+                "resume_projects": _ranking_project_evidence(parsed_resume.get("projects"), student.full_name),
+                "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220, private_name=student.full_name),
+                "profile_certifications": _ranking_list(student.certifications, limit=12, private_name=student.full_name),
             }
         )
 
@@ -367,6 +420,8 @@ Use degree, branch, CGPA or graduation year only when the job description explic
 Treat self-reported and resume-extracted details as unverified claims, not verified competencies.
 Do not penalize missing information as proof that a candidate lacks the skill; identify it as missing evidence.
 Give higher relevance to required skills and demonstrated role-related experience than to generic claims.
+Evaluate the whole job-relevant profile, not just keyword overlap. Use this transparent weighting as a guide: required-skill evidence 30%, project depth and relevance 25%, internships/work experience and responsibilities 20%, measurable achievements/impact 15%, and relevant education/certifications 10%. Adapt only when the job description explicitly prioritizes a different job-related criterion.
+For each required skill, look for evidence in project descriptions, responsibilities and outcomes; a keyword alone is weak evidence. Distinguish "not evidenced in supplied resume/profile" from "candidate lacks the skill". Consider scale, ownership, tools used, complexity and measurable outcomes when stated. Do not invent missing metrics.
 Never invent experience, certifications, projects, scores, eligibility or facts.
 Candidate references are temporary aliases. Return every supplied candidate exactly once.
 

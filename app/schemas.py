@@ -210,6 +210,7 @@ class RecruiterCandidatePreviewOut(BaseModel):
     cgpa: Optional[float] = None
     skills: List[str] = []
     has_resume: bool = False
+    resume_download_url: Optional[str] = None
     is_verified: bool = False
 
 
@@ -366,6 +367,7 @@ class StudentBasicOut(BaseModel):
     branch: Optional[str] = None
     graduation_year: Optional[int] = None
     has_resume: bool = False
+    resume_download_url: Optional[str] = None
     is_verified: bool = False
 
     model_config = {"from_attributes": True}
@@ -402,6 +404,7 @@ class ApplicationStatusUpdate(BaseModel):
 class ApplicantBulkStageUpdate(BaseModel):
     application_ids: List[str] = Field(min_length=1, max_length=100)
     stage_key: str = Field(min_length=1, max_length=120)
+    decision_reason: Optional[str] = Field(None, max_length=5000)
 
     @field_validator("stage_key")
     @classmethod
@@ -436,6 +439,8 @@ class AIResumeParseResult(BaseModel):
     experience: List[Dict[str, Any]] = []
     education: List[Dict[str, Any]] = []
     certifications: List[str] = []
+    projects: List[Dict[str, Any]] = []
+    achievements: List[str] = []
     languages: List[str] = []
     summary: Optional[str] = None
 

@@ -448,6 +448,7 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     assert bulk_requests == [{
         "application_ids": ["ui-application"],
         "stage_key": "shortlisted",
+        "decision_reason": None,
     }]
     page.close()
 
