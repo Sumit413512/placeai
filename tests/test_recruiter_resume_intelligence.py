@@ -102,3 +102,21 @@ def test_recruiter_must_record_job_related_reason_for_not_selected(resume_contex
     report = client.get(f"/jobs/{job_id}/applicants/{application_id}/insights.pdf")
     assert report.status_code == 200
     assert report.content.startswith(b"%PDF")
+
+
+def test_status_endpoint_requires_human_reason_for_rejection(resume_context):
+    client, job_id, application_id = resume_context
+    missing = client.patch(
+        f"/jobs/{job_id}/applicants/{application_id}/status",
+        json={"status": "rejected"},
+    )
+    assert missing.status_code == 422
+    saved = client.patch(
+        f"/jobs/{job_id}/applicants/{application_id}/status",
+        json={
+            "status": "rejected",
+            "recruiter_notes": "The application did not provide evidence of the required production API experience.",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["recruiter_notes"] == "The application did not provide evidence of the required production API experience."
