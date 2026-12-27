@@ -2362,13 +2362,25 @@
       if(e.target.classList.contains('application-stage-select')&&e.target.value){
         const filters=currentApplicantScreeningFilters();
         const stageKey=e.target.value;
-        await api(`/enterprise/applications/${e.target.dataset.id}/pipeline/${encodeURIComponent(stageKey)}`,{method:'PATCH'});
+        let decisionReason;
+        if(['not-selected','rejected'].includes(stageKey.toLowerCase())){
+          decisionReason=window.prompt('Add a concise, job-related reason for not selecting this candidate. This will appear in the candidate insights PDF.');
+          if(decisionReason===null||!decisionReason.trim()){e.target.value='';toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
+        const query=decisionReason?('?decision_reason='+encodeURIComponent(decisionReason.trim())):'';
+        await api(`/enterprise/applications/${e.target.dataset.id}/pipeline/${encodeURIComponent(stageKey)}${query}`,{method:'PATCH'});
         toast('Candidate moved',stageKey.replaceAll('-',' '));
         await viewApplicants(e.target.dataset.job,filters);
       }
       if(e.target.classList.contains('application-status-select')&&e.target.value){
         const filters=currentApplicantScreeningFilters();
-        await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status:e.target.value})});
+        const status=e.target.value;
+        let recruiter_notes;
+        if(status==='rejected'){
+          recruiter_notes=window.prompt('Add a concise, job-related reason for not selecting this candidate. This will appear in the candidate insights PDF.');
+          if(recruiter_notes===null||!recruiter_notes.trim()){e.target.value='';toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
+        }
+        await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status,recruiter_notes})});
         toast('Application updated');
         await viewApplicants(e.target.dataset.job,filters);
       }
