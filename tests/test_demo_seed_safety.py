@@ -1,4 +1,3 @@
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -36,7 +35,7 @@ def test_demo_seeder_requires_explicit_confirmation(monkeypatch):
         ("ENVIRONMENT", "production", "dedicated ENVIRONMENT=test"),
         ("PLACEAI_DEMO_MODE", "false", "dedicated ENVIRONMENT=test"),
         ("DATABASE_URL", "postgresql://example.invalid/db", "SQLite"),
-        ("DATABASE_URL", "sqlite:////tmp/placeai.db", "placeai-demo.db"),
+        ("DATABASE_URL", "sqlite:///./placeai.db", "placeai-demo.db"),
         ("UPLOAD_DIR", "/tmp/placeai-uploads", "UPLOAD_DIR"),
         ("DEMO_SEED_CONFIRMATION", "wrong", "DEMO_SEED_CONFIRMATION"),
     ],
