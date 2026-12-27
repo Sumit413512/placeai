@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.models import Application, ApplicationStatus, Job, RecruiterProfile, Resume, StudentProfile, User, UserRole
-from app.routers import jobs
+from app.routers import enterprise, jobs
 
 
 @pytest.fixture
@@ -50,6 +50,7 @@ def resume_context(tmp_path):
             yield session
     app = FastAPI()
     app.include_router(jobs.router)
+    app.include_router(enterprise.router)
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: user
     app.dependency_overrides[get_current_user] = lambda: user
@@ -86,3 +87,18 @@ def test_resume_and_insights_routes_are_scoped_to_recruiter_owned_job(resume_con
     client, _job_id, application_id = resume_context
     assert client.get(f"/jobs/not-owned/applicants/{application_id}/resume").status_code == 404
     assert client.get(f"/jobs/not-owned/applicants/{application_id}/insights.pdf").status_code == 404
+
+
+
+def test_recruiter_must_record_job_related_reason_for_not_selected(resume_context):
+    client, job_id, application_id = resume_context
+    missing = client.patch(f"/enterprise/applications/{application_id}/pipeline/not-selected")
+    assert missing.status_code == 422
+    saved = client.patch(
+        f"/enterprise/applications/{application_id}/pipeline/not-selected",
+        params={"decision_reason": "The submitted resume did not evidence production Docker deployment experience required for this role."},
+    )
+    assert saved.status_code == 200, saved.text
+    report = client.get(f"/jobs/{job_id}/applicants/{application_id}/insights.pdf")
+    assert report.status_code == 200
+    assert report.content.startswith(b"%PDF")
