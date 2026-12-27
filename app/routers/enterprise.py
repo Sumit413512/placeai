@@ -549,6 +549,7 @@ def bulk_move_applications(
         stage = stage_by_drive.get(application.drive_id)
         display_stage = stage.name if stage else {
             "shortlisted": "Shortlisted",
+            "eligibility-screening": "Shortlisted",
             "not-selected": "Not selected",
             "rejected": "Not selected",
         }.get(normalized_stage, stage_key.replace("-", " ").title())
@@ -644,6 +645,7 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
 
     display_stage = stage.name if stage else {
         "shortlisted": "Shortlisted",
+        "eligibility-screening": "Shortlisted",
         "not-selected": "Not selected",
         "rejected": "Not selected",
     }.get(stage_key, stage_key.replace("-", " ").title())
