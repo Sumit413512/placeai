@@ -404,6 +404,7 @@ class ApplicationStatusUpdate(BaseModel):
 class ApplicantBulkStageUpdate(BaseModel):
     application_ids: List[str] = Field(min_length=1, max_length=100)
     stage_key: str = Field(min_length=1, max_length=120)
+    decision_reason: Optional[str] = Field(None, max_length=5000)
 
     @field_validator("stage_key")
     @classmethod
