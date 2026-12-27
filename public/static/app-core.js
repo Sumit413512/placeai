@@ -1826,7 +1826,12 @@
         '<label class="candidate-bulk-select"><input type="checkbox" class="applicant-select-checkbox" value="' + esc(a.id) + '"' + (isSelected ? ' checked' : '') + '><span>Select</span></label>' +
         '<div class="candidate-identity"><span class="candidate-avatar">' + initials(student.full_name || 'Student') + '</span>' +
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
-        '<small>' + esc(skills) + '</small></div></div>' +
+        '<small>' + esc(skills) + '</small>' +
+        '<div class="candidate-document-actions">' +
+        (student.resume_download_url ? '<a class="row-button primary" href="' + esc(student.resume_download_url) + '" target="_blank" rel="noopener">Download resume PDF</a>' : '<span class="table-secondary">Resume not uploaded</span>') +
+        '<a class="row-button" href="/jobs/' + encodeURIComponent(jobId) + '/applicants/' + encodeURIComponent(a.id) + '/insights.pdf">Insights PDF</a>' +
+        (a.status === 'rejected' ? '<span class="status-badge status-rejected">Not selected</span>' : '') +
+        '</div></div></div>' +
         skillEvidence +
         '<div class="candidate-facts"><div><span>CGPA</span><strong>' + esc(student.cgpa == null ? '—' : String(student.cgpa)) + '</strong></div>' +
         '<div><span>AI match</span><strong>' + esc(score) + '</strong>' +
