@@ -426,12 +426,13 @@ Candidates:
     normalized.sort(key=lambda item: item[1], reverse=True)
 
     ranked_candidates = []
-    eligible_application_ids = set(application_by_ref.values())
+    eligible_application_ids = {
+        application.id for application in application_by_ref.values()
+    }
     batch_application_ids = [application.id for application in applications]
     missing_profile_ids = [
-        application_id
-        for application_id in batch_application_ids
-        if not any(item.id == application_id for item in eligible_application_ids)
+        application_id for application_id in batch_application_ids
+        if application_id not in eligible_application_ids
     ]
     try:
         # Clear stale scores only for records in this batch that have no profile.
