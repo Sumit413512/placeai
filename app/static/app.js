@@ -1357,6 +1357,8 @@
               '<dl>' +
                 '<div><dt>Applicants</dt><dd>' + job.applications + '</dd></div>' +
                 '<div><dt>Good AI matches</dt><dd>' + job.qualified_candidates + '</dd></div>' +
+                '<div><dt>Below match score</dt><dd>' + (job.ai_below_threshold_candidates || 0) + '</dd></div>' +
+                '<div><dt>Not yet scored</dt><dd>' + (job.ai_unscored_candidates || 0) + '</dd></div>' +
                 '<div><dt>Shortlisted</dt><dd>' + job.shortlisted_candidates + '</dd></div>' +
                 '<div><dt>Reached interview</dt><dd>' + job.interviewed_candidates + '</dd></div>' +
                 '<div><dt>Offers</dt><dd>' + job.offered_candidates + '</dd></div>' +
