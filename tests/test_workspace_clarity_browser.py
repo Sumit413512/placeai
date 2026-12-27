@@ -442,6 +442,7 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     page.locator("#applicant-bulk-stage").select_option("shortlisted")
     with page.expect_response(lambda response: "/enterprise/jobs/ui-job/applications/bulk-stage" in response.url and response.status == 200):
         page.get_by_role("button", name="Move selected", exact=True).click()
+    page.locator("#applicant-bulk-selection-count").get_by_text("0 selected", exact=True).wait_for()
     assert bulk_requests == [{
         "application_ids": ["ui-application"],
         "stage_key": "shortlisted",
