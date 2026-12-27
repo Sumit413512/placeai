@@ -51,6 +51,7 @@ from app.models import (
 )
 from app.schemas import (
     AnnouncementCreate,
+    ApplicantBulkStageUpdate,
     AttendanceSessionCreate,
     CommunicationMessageCreate,
     CommunicationThreadCreate,
@@ -494,6 +495,110 @@ def add_pipeline_stage(
         "stage_type": stage.stage_type,
         "is_terminal": stage.is_terminal,
     }
+
+@router.patch("/jobs/{job_id}/applications/bulk-stage")
+def bulk_move_applications(
+    job_id: str,
+    data: ApplicantBulkStageUpdate,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Move up to 100 recruiter-owned applicants through one hiring-stage update."""
+    requested_ids = data.application_ids
+    if len(set(requested_ids)) != len(requested_ids):
+        raise HTTPException(status_code=422, detail="Duplicate applicant IDs are not allowed")
+
+    recruiter = _recruiter(current_user, db)
+    job = db.query(Job).filter(
+        Job.id == job_id,
+        Job.recruiter_id == recruiter.id,
+    ).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    applications = db.query(Application).filter(
+        Application.job_id == job.id,
+        Application.id.in_(requested_ids),
+    ).all()
+    if len(applications) != len(requested_ids):
+        raise HTTPException(status_code=404, detail="One or more selected applicants were not found for this job")
+
+    stage_key = data.stage_key.strip()
+    normalized_stage = stage_key.lower().replace("_", "-")
+    reserved_stages = {"shortlisted", "not-selected", "rejected"}
+    drive_ids = {application.drive_id for application in applications if application.drive_id}
+    drive_stages = (
+        db.query(DriveStage).filter(
+            DriveStage.drive_id.in_(drive_ids),
+            DriveStage.stage_key == stage_key,
+        ).all()
+        if drive_ids else []
+    )
+    stage_by_drive = {stage.drive_id: stage for stage in drive_stages}
+
+    for application in applications:
+        if application.drive_id and application.drive_id not in stage_by_drive and normalized_stage not in reserved_stages:
+            raise HTTPException(status_code=400, detail="Selected applicants do not share this hiring stage")
+
+    display_stages = set()
+    for application in applications:
+        stage = stage_by_drive.get(application.drive_id)
+        display_stage = stage.name if stage else {
+            "shortlisted": "Shortlisted",
+            "not-selected": "Not selected",
+            "rejected": "Not selected",
+        }.get(normalized_stage, stage_key.replace("-", " ").title())
+        display_stages.add(display_stage)
+        application.pipeline_stage_key = stage_key
+
+        status_for_stage = None
+        stage_type = (stage.stage_type or "").lower() if stage else ""
+        if "not-selected" in normalized_stage or "reject" in normalized_stage:
+            status_for_stage = ApplicationStatus.rejected
+        elif "shortlist" in normalized_stage:
+            status_for_stage = ApplicationStatus.shortlisted
+        elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer") or stage_type == "offer":
+            status_for_stage = ApplicationStatus.offered
+        elif normalized_stage in {"joined", "selected", "hired"} or stage_type == "terminal":
+            status_for_stage = ApplicationStatus.hired
+        elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
+            status_for_stage = ApplicationStatus.applied
+        elif "interview" in normalized_stage or "round" in normalized_stage or stage_type == "interview":
+            status_for_stage = ApplicationStatus.interview
+        if status_for_stage is not None:
+            application.status = status_for_stage
+
+        if application.student and application.student.user_id:
+            create_notification(
+                db,
+                application.student.user_id,
+                "Application stage updated",
+                f"Your {job.title} application moved to {display_stage}.",
+                organization_id=application.student.organization_id,
+                category="application",
+            )
+
+    if job.target_organization_id:
+        record_audit(
+            db,
+            current_user,
+            "recruiter.applications.bulk_stage_changed",
+            organization_id=job.target_organization_id,
+            entity_type="job",
+            entity_id=job.id,
+            metadata={
+                "stage_key": stage_key,
+                "updated_count": len(applications),
+            },
+        )
+    db.commit()
+    return {
+        "job_id": job.id,
+        "stage_key": stage_key,
+        "stage_names": sorted(display_stages),
+        "updated_count": len(applications),
+    }
+
 
 @router.patch("/applications/{application_id}/pipeline/{stage_key}")
 def move_pipeline_stage(application_id: str, stage_key: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
