@@ -586,19 +586,18 @@ def bulk_move_applications(
                 category="application",
             )
 
-    if job.target_organization_id:
-        record_audit(
-            db,
-            current_user,
-            "recruiter.applications.bulk_stage_changed",
-            organization_id=job.target_organization_id,
-            entity_type="job",
-            entity_id=job.id,
-            metadata={
-                "stage_key": stage_key,
-                "updated_count": len(applications),
-            },
-        )
+    record_audit(
+        db,
+        current_user,
+        "recruiter.applications.bulk_stage_changed",
+        organization_id=job.target_organization_id,
+        entity_type="job",
+        entity_id=job.id,
+        metadata={
+            "stage_key": stage_key,
+            "updated_count": len(applications),
+        },
+    )
     db.commit()
     return {
         "job_id": job.id,
