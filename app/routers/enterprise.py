@@ -525,6 +525,9 @@ def bulk_move_applications(
 
     stage_key = data.stage_key.strip()
     normalized_stage = stage_key.lower().replace("_", "-")
+    decision_reason = (data.decision_reason or "").strip()
+    if normalized_stage in {"not-selected", "rejected"} and not decision_reason:
+        raise HTTPException(status_code=422, detail="A decision reason is required when marking applicants not selected")
     reserved_stages = {
         "shortlisted", "not-selected", "rejected", "registration",
         "eligibility-screening", "interview", "offer", "offered",
@@ -575,6 +578,8 @@ def bulk_move_applications(
             status_for_stage = ApplicationStatus.interview
         if status_for_stage is not None:
             application.status = status_for_stage
+        if status_for_stage == ApplicationStatus.rejected:
+            application.recruiter_notes = decision_reason
 
         if application.student and application.student.user_id:
             create_notification(
