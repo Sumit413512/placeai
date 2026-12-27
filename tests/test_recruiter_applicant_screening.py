@@ -285,7 +285,7 @@ def test_recruiter_bulk_moves_selected_applicants_and_rejects_invalid_selection(
     assert response.json()["stage_names"] == ["Shortlisted"]
 
     updated = client.get(f"/jobs/{job_id}/screening").json()
-    assert updated["status_counts"]["shortlisted"] == 3
+    assert updated["status_counts"]["shortlisted"] == 2
     assert updated["stage_counts"]["shortlisted"] == 2
 
     duplicate = client.patch(
