@@ -71,6 +71,9 @@ def test_labs_learning_to_project(browser, local_server):
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-placeai-workspace-ready", "true", timeout=20000)
     page.set_viewport_size({"width":1440,"height":1000})
-    page.locator('#app-nav [data-view="coding-lab"]').click()
-    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed")
+    page.locator('#app-nav [data-view="coding-lab"]').click(timeout=20000)
+    # The workspace shell becomes ready before the async Coding Lab API calls finish.
+    # Wait for the lesson panel, then verify server-persisted challenge evidence.
+    expect(page.locator("[data-lab-title]")).to_have_text("Variables and expressions", timeout=20000)
+    expect(page.locator("[data-lab-progress]")).to_contain_text("1/1 challenges passed", timeout=20000)
     context.close()
