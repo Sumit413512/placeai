@@ -1712,7 +1712,21 @@
     const statusCounts = result.status_counts || {};
     const stageCounts = result.stage_counts || {};
     const configuredStageNames = Object.fromEntries((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
-    const reservedStageNames = {shortlisted:'Shortlisted','not-selected':'Not selected',rejected:'Not selected'};
+    const reservedStageNames = {
+      registration:'Registration',
+      'eligibility-screening':'Shortlisted',
+      shortlisted:'Shortlisted',
+      interview:'Interview',
+      'technical-round-1':'Technical Round 1',
+      offer:'Offer',
+      offered:'Offer',
+      joined:'Selected',
+      selected:'Selected',
+      hired:'Selected',
+      'not-selected':'Not selected',
+      rejected:'Not selected',
+      withdrawn:'Withdrawn'
+    };
     const stageSummary = Object.entries(stageCounts).map(([key, count]) =>
       '<span class="status-pill">' + esc(configuredStageNames[key] || reservedStageNames[key] || key.replaceAll('-',' ')) + ' · ' + esc(String(count)) + '</span>'
     ).join('');
@@ -1737,7 +1751,10 @@
     if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
     const filterStages = pipelineStages.length
       ? [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}))
-      : Object.keys(stageCounts).map(key => ({stage_key:key,name:filterStageMap.get(key) || key.replaceAll('-',' ')}));
+      : Object.keys(stageCounts).map(key => ({
+          stage_key:key,
+          name:filterStageMap.get(key) || reservedStageNames[key] || key.replaceAll('-',' ')
+        }));
     const stageFilterOptions = filterStages.map(stage =>
       '<option value="' + esc(stage.stage_key) + '"' + (filters.stage_filter === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
     ).join('');
