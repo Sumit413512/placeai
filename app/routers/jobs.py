@@ -584,6 +584,37 @@ def download_applicant_insights_pdf(
                 story.append(Paragraph(escape(str(project)), styles["BodyText"]))
     else:
         story.append(Paragraph("No structured project evidence was extracted.", styles["BodyText"]))
+
+    def add_evidence_section(title: str, rows: object, formatter):
+        story.append(Paragraph(title, styles["Subhead"]))
+        if not isinstance(rows, list) or not rows:
+            story.append(Paragraph("No structured evidence was extracted.", styles["BodyText"]))
+            return
+        for row in rows[:10]:
+            rendered = formatter(row)
+            if rendered:
+                story.append(Paragraph("• " + escape(rendered), styles["BodyText"]))
+
+    add_evidence_section(
+        "Internships and work experience",
+        parsed.get("experience"),
+        lambda row: " · ".join(str(row.get(key, "")).strip() for key in ("role", "company", "duration", "description") if str(row.get(key, "")).strip()) if isinstance(row, dict) else str(row),
+    )
+    add_evidence_section(
+        "Measurable achievements",
+        parsed.get("achievements"),
+        lambda row: str(row),
+    )
+    add_evidence_section(
+        "Education evidence",
+        parsed.get("education"),
+        lambda row: " · ".join(str(row.get(key, "")).strip() for key in ("degree", "field", "year", "cgpa_or_percentage") if str(row.get(key, "")).strip()) if isinstance(row, dict) else str(row),
+    )
+    add_evidence_section(
+        "Certifications",
+        parsed.get("certifications"),
+        lambda row: str(row),
+    )
     story.extend([
         Spacer(1, 10),
         Paragraph("Human review required", styles["Subhead"]),
