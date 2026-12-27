@@ -525,7 +525,11 @@ def bulk_move_applications(
 
     stage_key = data.stage_key.strip()
     normalized_stage = stage_key.lower().replace("_", "-")
-    reserved_stages = {"shortlisted", "not-selected", "rejected"}
+    reserved_stages = {
+        "shortlisted", "not-selected", "rejected", "registration",
+        "eligibility-screening", "interview", "offer", "offered",
+        "selected", "joined", "hired", "withdrawn",
+    }
     drive_ids = {application.drive_id for application in applications if application.drive_id}
     drive_stages = (
         db.query(DriveStage).filter(
@@ -556,14 +560,16 @@ def bulk_move_applications(
         stage_descriptor = f"{normalized_stage} {(stage.name if stage else '').lower()}".replace("_", "-")
         if "not-selected" in stage_descriptor or "not selected" in stage_descriptor or "reject" in stage_descriptor:
             status_for_stage = ApplicationStatus.rejected
-        elif "shortlist" in stage_descriptor:
+        elif "shortlist" in stage_descriptor or normalized_stage == "eligibility-screening":
             status_for_stage = ApplicationStatus.shortlisted
         elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer") or stage_type == "offer":
             status_for_stage = ApplicationStatus.offered
         elif normalized_stage in {"joined", "selected", "hired"} or stage_type == "terminal":
             status_for_stage = ApplicationStatus.hired
-        elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
+        elif normalized_stage in {"registration", "screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
             status_for_stage = ApplicationStatus.applied
+        elif normalized_stage == "withdrawn":
+            status_for_stage = ApplicationStatus.withdrawn
         elif "interview" in stage_descriptor or "round" in stage_descriptor or stage_type == "interview":
             status_for_stage = ApplicationStatus.interview
         if status_for_stage is not None:
@@ -621,14 +627,16 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
     status_for_stage = None
     if "not-selected" in stage_descriptor or "not selected" in stage_descriptor or "reject" in stage_descriptor:
         status_for_stage = ApplicationStatus.rejected
-    elif "shortlist" in stage_descriptor:
+    elif "shortlist" in stage_descriptor or normalized_stage == "eligibility-screening":
         status_for_stage = ApplicationStatus.shortlisted
     elif normalized_stage in {"offer", "offered"} or normalized_stage.endswith("-offer") or stage_type == "offer":
         status_for_stage = ApplicationStatus.offered
     elif normalized_stage in {"joined", "selected", "hired"} or stage_type == "terminal":
         status_for_stage = ApplicationStatus.hired
-    elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
+    elif normalized_stage in {"registration", "screening", "online-assessment"} or stage_type in {"screening", "assessment"}:
         status_for_stage = ApplicationStatus.applied
+    elif normalized_stage == "withdrawn":
+        status_for_stage = ApplicationStatus.withdrawn
     elif "interview" in stage_descriptor or "round" in stage_descriptor or stage_type == "interview":
         status_for_stage = ApplicationStatus.interview
     if status_for_stage is not None:
