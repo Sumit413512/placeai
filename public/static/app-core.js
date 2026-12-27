@@ -296,7 +296,7 @@
       ['Workspace','dashboard','Dashboard'],['Workspace','opportunities','Opportunities'],['Workspace','verified-jobs','Verified external jobs'],['Workspace','applications','Applications'],['Campus','drives','Placement drives'],['Campus','interviews','Interviews'],['Campus','offers','Offers'],['Campus','calendar','Placement calendar'],['Career','readiness','Readiness score'],['Career','roadmap','AI Career Roadmap'],['Career','learning-hub','Learning Hub'],['Career','study-tracker','Study tracker'],['Career','mock-interview','Mock interview coach'],['Career','resume','Resume & ATS match'],['Career','documents','Document vault'],['Career','assistant','AI placement assistant'],['Updates','announcements','Announcements'],['Updates','notifications','Notifications'],['Safety','incidents','Report an issue'],['Account','approvals','Profile approvals'],['Account','profile','Profile']
     ],
     recruiter: [
-      ['Workspace','dashboard','Dashboard'],['Hiring','jobs','Jobs'],['Hiring','pipeline','Drive pipeline'],['Hiring','candidates','Candidates'],['Hiring','interviews','Interviews'],['Hiring','offers','Offers'],['Trust','verification','Company verification'],['Collaboration','communications','Placement office messages'],['Insights','analytics','Analytics'],['Insights','assistant','AI placement assistant'],['Updates','notifications','Notifications'],['Account','profile','Company profile']
+      ['Workspace','dashboard','Dashboard'],['Hiring','jobs','Jobs'],['Hiring','pipeline','Drive pipeline'],['Hiring','candidates','Candidates'],['Hiring','interviews','Interviews'],['Hiring','offers','Offers'],['Trust','verification','Company verification'],['Collaboration','communications','Placement office messages'],['Insights','analytics','Hiring progress'],['Insights','assistant','AI placement assistant'],['Updates','notifications','Notifications'],['Account','profile','Company profile']
     ],
     institution_admin: [
       ['Command centre','dashboard','Overview'],['Command centre','attention','Drive Rescue'],['Command centre','analytics2','Placement analytics'],['People','students','Students'],['People','documents','Student documents'],['People','approvals','Profile approvals'],['People','recruiters','Recruiters'],['Access','institution-access-requests','Access requests'],['Trust','verification','Company verification'],['Placements','external-opportunities','Verified opportunity pool'],['Placements','jobs','Campus jobs'],['Placements','drives','Placement drives'],['Placements','pipeline','Drive pipelines'],['Placements','applications','Applications'],['Placements','interviews','Interviews'],['Placements','offers','Offer management'],['Operations','attendance','QR attendance'],['Operations','calendar','Placement calendar'],['Operations','announcements','Announcements'],['Operations','communications','Recruiter communication'],['Governance','policies','Placement policies'],['Governance','custom-fields','Custom fields'],['Governance','incidents','Incident reports'],['Governance','reports','Reports'],['Updates','notifications','Notifications'],['Governance','audit','Audit log']
@@ -1213,9 +1213,10 @@
     if (view === 'dashboard') {
       setPage('Dashboard','Recruiter workspace'); setContextAction('Post job','open-job-form');
       const [d,jobs] = await Promise.all([api('/recruiters/dashboard'),api('/jobs/my/listings')]);
-      $('#app-content').innerHTML = `${pageHead('Hiring overview',d.verified ? 'Your recruiter account is verified and ready for controlled campus hiring.' : 'Your recruiter account is awaiting verification.','Post a job','open-job-form')}
-      <div class="metric-grid"><article class="metric-card"><small>Active jobs</small><strong>${d.active_jobs}</strong><span>${jobs.length} total listings</span></article><article class="metric-card"><small>Applications</small><strong>${d.applications}</strong><span>Across your hiring pipeline</span></article><article class="metric-card"><small>Interview stage</small><strong>${d.interviews}</strong><span>${d.shortlisted} shortlisted</span></article><article class="metric-card"><small>Offers / hires</small><strong>${d.offers} / ${d.hired}</strong><span class="${d.hired ? 'metric-good':''}">Tracked final outcomes</span></article></div>
-      <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Recent job listings</h2><p>Approval and application activity</p></div><button data-view="jobs">Manage jobs</button></div>${jobs.length ? `<div class="activity-list">${jobs.slice(0,5).map(j => `<div class="activity-item"><span class="activity-icon">${initials(j.company_name)}</span><div><strong>${esc(j.title)}</strong><small>${esc(j.company_name || '')} · ${j.application_count} applications</small></div>${statusBadge(j.approval_status)}</div>`).join('')}</div>` : emptyState('JB','No job listings','Create your first verified opportunity.')}</section><section class="panel"><div class="panel-head"><div><h2>Candidate access</h2><p>Relevant profiles for your hiring workflow</p></div></div><div class="ai-box"><div class="ai-box-head"><span>APPLICATION-BASED ACCESS</span></div><p>You can view only candidates who have applied to your jobs. This keeps student profiles private and your candidate list relevant.</p></div></section></div>`;
+      state.lastJobs = jobs;
+      $('#app-content').innerHTML = `${pageHead('Hiring overview',d.verified ? 'Your company account is verified and ready to review applicants.' : 'Your company account is awaiting verification.','Post a job','open-job-form')}
+      <div class="metric-grid"><article class="metric-card"><small>Active jobs</small><strong>${d.active_jobs}</strong><span>${jobs.length} total listings</span></article><article class="metric-card"><small>Applicants</small><strong>${d.applications}</strong><span>Across your jobs</span></article><article class="metric-card"><small>Reached interview</small><strong>${d.interviews}</strong><span>${d.shortlisted} shortlisted</span></article><article class="metric-card"><small>Offers / selected</small><strong>${d.offers} / ${d.hired}</strong><span class="${d.hired ? 'metric-good':''}">Final hiring outcomes</span></article></div>
+      <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Your jobs</h2><p>Open a job to review its applicants</p></div><button data-view="jobs">All jobs</button></div>${jobs.length ? `<div class="activity-list">${jobs.slice(0,5).map(j => `<div class="activity-item"><span class="activity-icon">${initials(j.company_name)}</span><div><strong>${esc(j.title)}</strong><small>${esc(j.target_organization_name || 'All eligible colleges')} · ${j.application_count} applicants</small></div><div class="row-actions"><button class="row-button primary" data-action="view-applicants" data-id="${esc(j.id)}">Review</button></div></div>`).join('')}</div>` : emptyState('JB','No jobs yet','Post a role to start receiving student applications.')}</section><section class="panel"><div class="panel-head"><div><h2>Your hiring steps</h2><p>One clear workflow for every job</p></div></div><div class="activity-list"><div class="activity-item"><span class="activity-icon">1</span><div><strong>Review applicants</strong><small>See AI match scores and role skills found or not listed.</small></div></div><div class="activity-item"><span class="activity-icon">2</span><div><strong>Shortlist students</strong><small>Choose who moves forward. AI does not make the decision.</small></div></div><div class="activity-item"><span class="activity-icon">3</span><div><strong>Track each round</strong><small>Move candidates through your college hiring stages.</small></div></div><div class="activity-item"><span class="activity-icon">4</span><div><strong>Record final results</strong><small>Keep selected and not-selected outcomes up to date.</small></div></div></div></section></div>`;
     } else if (view === 'jobs') {
       setPage('Jobs','Recruiter workspace'); setContextAction('Post job','open-job-form');
       const jobs = await api('/jobs/my/listings'); state.lastJobs = jobs;
@@ -1338,27 +1339,53 @@
         window.setTimeout(loadFilteredCandidates, 0);
       });
     } else if (view === 'analytics') {
-      setPage('Analytics','Recruiter insights'); setContextAction();
-      const [a,e] = await Promise.all([api('/recruiters/analytics'),api('/enterprise/analytics/recruiter')]);
-      const skillRows = e.skill_availability || (a.top_skills || []).map(x=>({skill:x.skill,candidates:x.count,coverage:a.total_applications?Math.round(x.count/a.total_applications*100):0}));
-      const campuses = e.campus_comparison || [];
+      setPage('Hiring progress','Recruiter workspace'); setContextAction();
+      const e = await api('/enterprise/analytics/recruiter');
       const jobAnalytics = e.job_analytics || [];
-      const evaluation = e.evaluation_summary || {};
-      const ratingFields = [
-        ['Technical knowledge', evaluation.average_ratings?.technical_knowledge],
-        ['Communication', evaluation.average_ratings?.communication],
-        ['Problem solving', evaluation.average_ratings?.problem_solving],
-        ['Role fit', evaluation.average_ratings?.role_fit]
-      ];
-      const recommendations = Object.entries(evaluation.recommendations || {});
-      const displayRating = value => value === null || value === undefined ? '—' : Number(value).toFixed(1);
-      $('#app-content').innerHTML = `${pageHead('Recruiter analytics','Pipeline conversion, capability supply and authorized campus-level hiring intelligence.')}
-      <div class="metric-grid">${enterpriseMetric('Applications',e.applications,'Across your active and historical roles')}${enterpriseMetric('Qualified signals',e.qualified_candidates,'AI score ≥ 70; human review required')}${enterpriseMetric('Interview conversion',`${e.interview_conversion}%`,`${e.interviews} applications · ${e.interview_rounds ?? e.interviews} interview rounds`)}${enterpriseMetric('Offer conversion',`${e.offer_conversion}%`,`${e.offers} formal offers recorded`)}</div>
-      ${featurePanel('Applicant capability snapshot','Ranked skill availability across candidates already inside your authorized pipeline.',skillRows.length?`<div class="skill-intelligence-grid">${skillRows.slice(0,8).map((item,i)=>{const coverage=Math.min(100,Math.round(item.coverage||0));const blocks=Math.max(1,Math.ceil(coverage/20));return `<article class="skill-intel-card"><div class="skill-intel-rank">${String(i+1).padStart(2,'0')}</div><div class="skill-intel-body"><strong>${esc(item.skill)}</strong><span>${item.candidates} candidate${item.candidates===1?'':'s'} · ${coverage}% pipeline coverage</span><div class="signal-meter" aria-label="${coverage}% pipeline coverage">${[1,2,3,4,5].map(n=>`<i class="${n<=blocks?'on':''}"></i>`).join('')}</div></div><b>${coverage}%</b></article>`}).join('')}</div>`:emptyState('SK','Not enough data','Capability intelligence will appear after candidates enter your pipeline.'))}
-      ${featurePanel('Pipeline distribution','Current movement across recruiter-controlled stages.',Object.keys(e.pipeline||{}).length?`<div class="pipeline-summary-grid">${Object.entries(e.pipeline).map(([stage,count])=>`<article><span>${esc(stage.replaceAll('-',' '))}</span><strong>${count}</strong></article>`).join('')}</div>`:emptyState('PL','No stage activity','Move candidates through a drive pipeline to populate conversion intelligence.'))}
-      ${featurePanel('Hiring funnel by job','Applications and candidate progression for each recruiter-owned role.',jobAnalytics.length ? '<div class="campus-comparison-grid">' + jobAnalytics.map(job => '<article><div><strong>' + esc(job.job_title) + '</strong><span>' + (job.is_active ? 'Active role' : 'Inactive role') + ' · ' + job.applications + ' applications</span></div><dl><div><dt>Qualified</dt><dd>' + job.qualified_candidates + '</dd></div><div><dt>Interviewed</dt><dd>' + job.interviewed_candidates + '</dd></div><div><dt>Offered</dt><dd>' + job.offered_candidates + '</dd></div><div><dt>Interview conversion</dt><dd>' + job.interview_conversion + '%</dd></div><div><dt>Offer conversion</dt><dd>' + job.offer_conversion + '%</dd></div></dl></article>').join('') + '</div>' : emptyState('HF','No role activity','Per-job funnel metrics appear when applications are received for your roles.'))}
-      ${featurePanel('Human interview evaluations','Aggregate human ratings on a 0–10 scale. Private evaluator notes and written feedback are not displayed.',Number(evaluation.evaluations || 0) ? '<div class="pipeline-summary-grid"><article><span>Evaluations</span><strong>' + evaluation.evaluations + '</strong></article>' + ratingFields.map(([label,value]) => '<article><span>' + label + '</span><strong>' + displayRating(value) + '<small>/10</small></strong></article>').join('') + '</div>' + (recommendations.length ? '<div class="secondary-skill-row"><span>Recommendations</span>' + recommendations.map(([name,count]) => '<em>' + esc(name.replaceAll('_',' ')) + '<b>' + count + '</b></em>').join('') + '</div>' : '') : emptyState('EV','No evaluations yet','Aggregate interview ratings and recommendations appear after interviewers submit evaluations.'))}
-      ${featurePanel('Campus comparison','Visible only for campuses represented in your authorized applicant pipeline.',campuses.length?`<div class="campus-comparison-grid">${campuses.map(c=>`<article><div><strong>${esc(c.campus)}</strong><span>${c.applications} applications</span></div><dl><div><dt>Interview conversion</dt><dd>${c.interview_conversion}%</dd></div><div><dt>Offer conversion</dt><dd>${c.offer_conversion}%</dd></div></dl></article>`).join('')}</div>`:emptyState('CP','Single-campus or no campus data','Cross-campus comparison appears only when your own applicant pipeline contains multiple authorized campuses.'))}`;
+      const stageRows = Object.entries(e.pipeline || {}).sort((x,y)=>y[1]-x[1]);
+      const stageMarkup = stageRows.length
+        ? '<div class="pipeline-summary-grid">' + stageRows.map(([stage,count]) =>
+            '<article><span>' + esc(stage) + '</span><strong>' + count + '</strong></article>'
+          ).join('') + '</div>'
+        : emptyState('PL','No applicants yet','Applicants and round counts will appear after students apply.');
+      const jobMarkup = jobAnalytics.length
+        ? '<div class="campus-comparison-grid">' + jobAnalytics.map(job => {
+            const rounds = Object.entries(job.stage_counts || {}).sort((x,y)=>y[1]-x[1]);
+            return '<article class="recruiter-job-progress-card">' +
+              '<div><strong>' + esc(job.job_title) + '</strong>' +
+              '<span>' + esc(job.target_college || 'All eligible applicants') + ' · ' + (job.is_active ? 'Active job' : 'Closed job') + '</span></div>' +
+              '<dl>' +
+                '<div><dt>Applicants</dt><dd>' + job.applications + '</dd></div>' +
+                '<div><dt>Good AI matches</dt><dd>' + job.qualified_candidates + '</dd></div>' +
+                '<div><dt>Below match score</dt><dd>' + (job.ai_below_threshold_candidates || 0) + '</dd></div>' +
+                '<div><dt>Not yet scored</dt><dd>' + (job.ai_unscored_candidates || 0) + '</dd></div>' +
+                '<div><dt>Shortlisted</dt><dd>' + job.shortlisted_candidates + '</dd></div>' +
+                '<div><dt>Reached interview</dt><dd>' + job.interviewed_candidates + '</dd></div>' +
+                '<div><dt>Offers</dt><dd>' + job.offered_candidates + '</dd></div>' +
+                '<div><dt>Selected</dt><dd>' + job.selected_candidates + '</dd></div>' +
+                '<div><dt>Not selected</dt><dd>' + job.not_selected_candidates + '</dd></div>' +
+              '</dl>' +
+              (rounds.length ? '<div class="applicant-stage-summary"><strong>Round-wise count</strong><div class="filter-chip-row">' +
+                rounds.map(([stage,count]) => '<span class="status-pill">' + esc(stage) + ' · ' + count + '</span>').join('') +
+              '</div></div>' : '') +
+              '<div class="row-actions"><button class="row-button primary" data-action="view-applicants" data-id="' + esc(job.job_id) + '">Review applicants</button></div>' +
+            '</article>';
+          }).join('') + '</div>'
+        : emptyState('JB','No jobs yet','Post a job to start receiving and tracking applications.');
+      $('#app-content').innerHTML = pageHead('Hiring progress','A simple view of applicants, AI matches, interview rounds and final results.') +
+        '<div class="metric-grid">' +
+          enterpriseMetric('Applicants',e.applications || 0,'Across all your jobs') +
+          enterpriseMetric('Good AI matches',e.qualified_candidates || 0,'Match score 70 or higher') +
+          enterpriseMetric('Below match score',e.ai_below_threshold || 0,'AI score below 70') +
+          enterpriseMetric('Awaiting AI score',e.ai_unscored_candidates || 0,'Not yet scored') +
+          enterpriseMetric('Shortlisted',e.shortlisted_candidates || 0,'Moved forward by your team') +
+          enterpriseMetric('Reached interview',e.interviews || 0,'Applicants who reached an interview') +
+          enterpriseMetric('Offers',e.offers || 0,'Offers recorded') +
+          enterpriseMetric('Selected',e.selected_candidates || 0,'Marked as selected or hired') +
+          enterpriseMetric('Not selected',e.not_selected_candidates || 0,'Closed without selection') +
+        '</div>' +
+        featurePanel('Applicants by stage','See the number of students at each current hiring step.',stageMarkup) +
+        featurePanel('Progress by job','Open the applicant list for a specific role to review skills and move candidates to the next round.',jobMarkup);
     } else if (view === 'profile') {
       setPage('Company profile','Recruiter account'); setContextAction();
       const [p,trust] = await Promise.all([api('/recruiters/profile'),api('/recruiters/company-trust')]);
@@ -1659,24 +1686,104 @@
 
   async function viewApplicants(jobId, filters = {}, offset = 0, append = false) {
     const params = new URLSearchParams();
-    ['q','status_filter','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
+    ['q','status_filter','stage_filter','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
       const value = String(filters[key] ?? '').trim();
       if (value) params.set(key, value);
     });
     params.set('offset', String(offset));
-    params.set('limit', '50');
+    params.set('limit', '100');
     const result = await api('/jobs/' + encodeURIComponent(jobId) + '/screening?' + params.toString());
+    let pipelineStages = [];
+    try {
+      const drives = await api('/enterprise/drives');
+      const drive = (drives || []).find(item => item.job_id === jobId);
+      if (drive) pipelineStages = await api('/enterprise/drives/' + encodeURIComponent(drive.id) + '/pipeline');
+    } catch (_) {
+      pipelineStages = [];
+    }
     const previous = append && state.lastApplicantScreening?.jobId === jobId
       ? state.lastApplicantScreening.applicants : [];
+    const selectedIds = append && state.lastApplicantScreening?.jobId === jobId
+      ? [...(state.lastApplicantScreening.selectedIds || [])] : [];
     const apps = append ? previous.concat(result.applicants || []) : (result.applicants || []);
+    const pageApplicantIds = (result.applicants || []).map(application => application.id);
     state.lastApplicantScreening = {
-      jobId, filters, applicants: apps, filtered: result.filtered_applicants,
-      total: result.total_applicants, hasMore: result.has_more,
+      jobId, filters, applicants: apps, pageApplicantIds, filtered: result.filtered_applicants,
+      total: result.total_applicants, hasMore: result.has_more, selectedIds,
     };
     const job = (state.lastJobs || []).find(item => item.id === jobId);
     const statusCounts = result.status_counts || {};
-    const summary = Object.entries(statusCounts).map(([key, count]) =>
-      '<span class="status-pill">' + esc(key.replaceAll('_',' ')) + ' · ' + esc(String(count)) + '</span>'
+    const stageCounts = result.stage_counts || {};
+    const configuredStageNames = Object.fromEntries((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    const reservedStageNames = {
+      registration:'Registration',
+      'eligibility-screening':'Shortlisted',
+      shortlisted:'Shortlisted',
+      interview:'Interview',
+      'technical-round-1':'Technical Round 1',
+      offer:'Offer',
+      offered:'Offer',
+      joined:'Selected',
+      selected:'Selected',
+      hired:'Selected',
+      'not-selected':'Not selected',
+      rejected:'Not selected',
+      withdrawn:'Withdrawn'
+    };
+    const stageSummary = Object.entries(stageCounts).map(([key, count]) =>
+      '<span class="status-pill">' + esc(configuredStageNames[key] || reservedStageNames[key] || key.replaceAll('-',' ')) + ' · ' + esc(String(count)) + '</span>'
+    ).join('');
+    const interviewApplicants = Number(statusCounts.interview || 0) || Object.entries(stageCounts)
+      .filter(([key]) => /interview|round/i.test(key))
+      .reduce((sum, [, count]) => sum + Number(count || 0), 0);
+    const applicantOverview = '<div class="applicant-overview-grid">' +
+      '<article><span>Total applicants</span><strong>' + esc(String(result.total_applicants)) + '</strong></article>' +
+      '<article><span>Good AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>Score 70 or higher</small></article>' +
+      '<article><span>Below match score</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Score below 70</small></article>' +
+      '<article><span>Not yet scored</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI ranking to score</small></article>' +
+      '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
+      '<article><span>Reached an interview</span><strong>' + esc(String(interviewApplicants)) + '</strong></article>' +
+      '<article><span>Selected</span><strong>' + esc(String(statusCounts.hired || 0)) + '</strong></article>' +
+      '<article><span>Not selected</span><strong>' + esc(String(statusCounts.rejected || 0)) + '</strong></article>' +
+      '</div>';
+    const stageOverview = stageSummary
+      ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
+      : '';
+    const filterStageMap = new Map((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    for (const key of Object.keys(stageCounts)) {
+      if (!filterStageMap.has(key)) {
+        filterStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' ').replaceAll('_',' '));
+      }
+    }
+    if (!filterStageMap.has('shortlisted')) filterStageMap.set('shortlisted', 'Shortlisted');
+    if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
+    const filterStages = [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}));
+    const bulkStageMap = new Map(filterStageMap);
+    for (const key of ['shortlisted','not-selected']) {
+      if (!bulkStageMap.has(key)) {
+        bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+      }
+    }
+    if (!pipelineStages.length) {
+      for (const key of ['interview','offered','hired','rejected','registration','eligibility-screening','withdrawn']) {
+        if (!bulkStageMap.has(key)) {
+          bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+        }
+      }
+    }
+    const bulkStageOptions = [...bulkStageMap.entries()].map(([stage_key,name]) =>
+      '<option value="' + esc(stage_key) + '">' + esc(name) + '</option>'
+    ).join('');
+    const visiblePageAllSelected = pageApplicantIds.length > 0 && pageApplicantIds.every(id => selectedIds.includes(id));
+    const visiblePageSomeSelected = pageApplicantIds.some(id => selectedIds.includes(id));
+    const bulkToolbar = '<div class="applicant-bulk-toolbar">' +
+      '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>This selects only the latest 100-applicant batch.</small></div>' +
+      '<label class="applicant-select-visible-label"><input type="checkbox" id="applicant-select-visible-page"' + (visiblePageAllSelected ? ' checked' : '') + '> Select this 100-applicant batch</label>' +
+      '<select class="filter-select" id="applicant-bulk-stage"><option value="">Move selected to…</option>' + bulkStageOptions + '</select>' +
+      '<button type="button" class="button button-secondary" data-action="bulk-move-applicants" data-id="' + esc(jobId) + '">Move selected</button>' +
+      '</div>';
+    const stageFilterOptions = filterStages.map(stage =>
+      '<option value="' + esc(stage.stage_key) + '"' + (filters.stage_filter === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
     ).join('');
     const cards = apps.map(a => {
       const student = a.student || {};
@@ -1690,19 +1797,42 @@
       ].filter(Boolean).join(' · ');
       const skills = (student.skills || []).slice(0,5).join(' · ') || 'Skills not listed';
       const score = a.ai_match_score == null ? 'Not scored' : Math.round(a.ai_match_score) + '/100';
+      const matchedSkills = a.matched_skills || [];
+      const skillsNotListed = a.skills_not_listed || [];
+      const skillEvidence = (a.required_skills || []).length
+        ? '<div class="skill-evidence">' +
+          '<strong>Role skills found</strong><div class="skill-chip-list">' +
+          (matchedSkills.length ? matchedSkills.map(skill => '<span class="skill-chip skill-chip-match">' + esc(skill) + '</span>').join('') : '<span class="table-secondary">None listed</span>') +
+          '</div><strong>Role skills not listed</strong><div class="skill-chip-list">' +
+          (skillsNotListed.length ? skillsNotListed.map(skill => '<span class="skill-chip skill-chip-gap">' + esc(skill) + '</span>').join('') : '<span class="table-secondary">All required skills are listed</span>') +
+          '</div><small>Based on the profile and parsed resume, where available. This does not verify skill ability.</small></div>'
+        : '<div class="skill-evidence"><small>No required skills have been added to this job listing.</small></div>';
+      const currentStage = configuredStageNames[a.pipeline_stage_key] || reservedStageNames[a.pipeline_stage_key] || String(a.pipeline_stage_key || 'registration').replaceAll('-',' ');
+      const isSelected = selectedIds.includes(a.id);
       const options = ['shortlisted','interview','offered','hired','rejected'].map(value =>
         '<option value="' + value + '">' + value.replaceAll('_',' ') + '</option>'
       ).join('');
+      const stageOptions = (pipelineStages || []).map(stage =>
+        '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
+      ).join('') +
+        (pipelineStages.some(stage => stage.stage_key === 'shortlisted') ? '' : '<option value="shortlisted">Shortlisted</option>') +
+        (pipelineStages.some(stage => stage.stage_key === 'not-selected') ? '' : '<option value="not-selected">Not selected</option>');
+      const stageControl = pipelineStages.length
+        ? '<label>Move to hiring stage<select class="filter-select application-stage-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
+          '<option value="">Move from ' + esc(currentStage) + '…</option>' + stageOptions + '</select></label>'
+        : '<label>Move to next step<select class="filter-select application-status-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
+          '<option value="">Choose next step…</option>' + options + '</select></label>';
       return '<article class="candidate-pipeline-card">' +
+        '<label class="candidate-bulk-select"><input type="checkbox" class="applicant-select-checkbox" value="' + esc(a.id) + '"' + (isSelected ? ' checked' : '') + '><span>Select</span></label>' +
         '<div class="candidate-identity"><span class="candidate-avatar">' + initials(student.full_name || 'Student') + '</span>' +
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
         '<small>' + esc(skills) + '</small></div></div>' +
+        skillEvidence +
         '<div class="candidate-facts"><div><span>CGPA</span><strong>' + esc(student.cgpa == null ? '—' : String(student.cgpa)) + '</strong></div>' +
         '<div><span>AI match</span><strong>' + esc(score) + '</strong>' +
-        (a.ai_match_reasoning ? '<button class="reason-link" type="button" data-action="show-ai-reason" data-reason="' + esc(a.ai_match_reasoning) + '">View reasoning</button>' : '') +
-        '</div><div><span>Current status</span>' + statusBadge(a.status) + '</div></div>' +
-        '<div class="candidate-stage-action"><label>Move candidate<select class="filter-select application-status-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
-        '<option value="">Select next status…</option>' + options + '</select></label></div></article>';
+        (a.ai_match_reasoning ? '<button class="reason-link" type="button" data-action="show-ai-reason" data-reason="' + esc(a.ai_match_reasoning) + '">Why this match?</button>' : '') +
+        '</div><div><span>Current stage</span><strong>' + esc(currentStage) + '</strong><small>' + statusBadge(a.status) + '</small></div></div>' +
+        '<div class="candidate-stage-action">' + stageControl + '</div></article>';
     }).join('');
     const f = key => esc(filters[key] ?? '');
     const filterForm = '<form id="applicant-screening-filters" data-job="' + esc(jobId) + '" class="form-stack">' +
@@ -1711,8 +1841,9 @@
       ['applied','shortlisted','interview','offered','hired','rejected','withdrawn'].map(value =>
         '<option value="' + value + '"' + (filters.status_filter === value ? ' selected' : '') + '>' + value.replaceAll('_',' ') + '</option>'
       ).join('') + '</select></label></div>' +
-      '<div class="form-two"><label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label>' +
-      '<label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
+      '<div class="form-two"><label>Hiring stage<select class="filter-select" name="stage_filter"><option value="">All hiring stages</option>' + stageFilterOptions + '</select></label>' +
+      '<label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label></div>' +
+      '<div class="form-two"><label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
       (filters.has_resume === 'true' || filters.has_resume === true ? ' selected' : '') + '>Resume uploaded</option><option value="false"' +
       (filters.has_resume === 'false' || filters.has_resume === false ? ' selected' : '') + '>No resume</option></select></label></div>' +
       '<div class="form-three"><label>Minimum CGPA<input class="field-input" name="min_cgpa" type="number" min="0" max="10" step="0.01" value="' + f('min_cgpa') + '"></label>' +
@@ -1730,14 +1861,13 @@
       : emptyState('AP',result.total_applicants ? 'No matching applicants' : 'No applicants yet',
           result.total_applicants ? 'Try widening the selected filters.' : 'Applications will appear here when students submit.');
     const more = result.has_more
-      ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 50 applicants</button></div>'
+      ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 100 applicants</button></div>'
       : '';
-    const ranking = '<div class="form-footer candidate-pipeline-footer"><span>Screening filters organize submitted applications; they do not determine eligibility or make hiring decisions. AI ranking is optional decision support and requires human review.</span>' +
-      '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI-assisted ranking</button></div>';
-    openModal('<span class="section-kicker">Recruiter workspace · applicant screening</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
-      '<p class="form-intro">' + esc(String(result.filtered_applicants)) + ' matching of ' + esc(String(result.total_applicants)) +
-      ' applicants · showing ' + esc(String(apps.length)) + '. Review evidence and make every decision yourself.</p>' +
-      '<div class="filter-chip-row">' + summary + '</div>' + filterForm +
+    const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI screens every applicant in batches of 100 and highlights role-fit evidence. You decide who moves forward.</span>' +
+      '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
+    openModal('<span class="section-kicker">Applicants · ' + esc(job?.target_organization_name || 'Campus hiring') + '</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
+      '<p class="form-intro">Review applicants, compare role skills, shortlist candidates and move them through each configured round.</p>' +
+      applicantOverview + stageOverview + bulkToolbar + filterForm +
       (cards ? '<div class="candidate-pipeline-list">' + cards + '</div>' : empty) + more + ranking);
   }
 
@@ -2076,11 +2206,49 @@
       else if(a==='toggle-student-verify'){await api(`/institutions/students/${id}/verification`,{method:'PATCH',body:JSON.stringify({is_verified:action.dataset.value==='true'})});toast('Verification updated');navigate('students');}
       else if(a==='screening-more'){const current=state.lastApplicantScreening;if(current&&current.jobId===id)await viewApplicants(id,current.filters,current.applicants.length,true);}
       else if(a==='reset-applicant-screening'){await viewApplicants(id,{},0,false);}
-      else if(a==='rank-candidates'){const filters=currentApplicantScreeningFilters();const result=await api(`/ai/rank-candidates/${id}`,{method:'POST'});const ranked=result.ranked_candidates?.length||0;const detail=result.truncated?`${ranked} of ${result.total_applicants} applicants ranked (most recent applicants). Review AI reasoning before making any hiring decision.`:`${ranked} applicants scored. Review AI reasoning before making any hiring decision.`;toast('AI ranking complete',detail);await viewApplicants(id,filters);}
+      else if(a==='bulk-move-applicants'){
+        const current=state.lastApplicantScreening;
+        const selectedIds=current?.jobId===id?[...(current.selectedIds||[])]:[];
+        const stageKey=document.getElementById('applicant-bulk-stage')?.value||'';
+        if(!selectedIds.length){toast('Select applicants','Choose at least one student first.','error');return;}
+        if(selectedIds.length>100){toast('Too many selected','Move up to 100 applicants at a time.','error');return;}
+        if(!stageKey){toast('Choose a hiring stage','Select the stage for these applicants.','error');return;}
+        const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
+          method:'PATCH',
+          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey})
+        });
+        toast('Applicants moved',`${result.updated_count} students moved to ${(result.stage_names||[]).join(', ')}.`);
+        await viewApplicants(id,current.filters);
+      }
+      else if(a==='rank-candidates'){
+        const filters=currentApplicantScreeningFilters();
+        const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
+        if(estimatedTotal>100&&!window.confirm(`AI will review all ${estimatedTotal} applicants in batches of 100. This makes multiple AI requests. Continue?`))return;
+        let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+        try{
+          do{
+            const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
+            totalApplicants=Number(result.total_applicants||totalApplicants);
+            ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
+            const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
+            if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
+            offset=nextOffset;
+            batches+=1;
+            if(offset<totalApplicants)toast('AI screening progress',`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
+          }while(offset<totalApplicants);
+          toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+        }catch(err){
+          const detail=ranked
+            ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${err.message}`
+            : err.message;
+          toast('AI screening incomplete',detail,'error');
+        }
+        await viewApplicants(id,filters);
+      }
       else if(a==='company-trust-review'){await openCompanyTrustReview(id);}
       else if(a==='placement-action-start'){await api(`/intelligence/institution/actions/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({status:'in_progress'})});toast('Action assigned','You now own this placement follow-up.');navigate('attention');}
       else if(a==='placement-action-resolve'){const note=window.prompt('Resolution note (optional)')||'';await api(`/intelligence/institution/actions/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({status:'resolved',resolution_note:note})});toast('Action resolved','The resolution is now part of the placement action history.');navigate('attention');}
-      else if(a==='show-ai-reason'){openModal(`<span class="section-kicker">AI match explanation</span><h2>Why this score?</h2><p class="form-intro">${esc(action.dataset.reason||'No reasoning is available yet.')}</p><div class="ai-box"><div class="ai-box-head"><span>HUMAN REVIEW REQUIRED</span></div><p>AI ranking is decision support only. Recruiters should review the candidate's actual resume, interview evidence and role requirements before making a hiring decision.</p></div><button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}
+      else if(a==='show-ai-reason'){openModal(`<span class="section-kicker">AI match explanation</span><h2>Why this candidate matches</h2><p class="form-intro">${esc(action.dataset.reason||'No explanation is available yet.')}</p><div class="ai-box"><p>AI suggestions are only a starting point. Check the resume and role skills, then decide whether to shortlist this candidate.</p></div><button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}
       else if(a==='export-students'){const r=await fetch('/institutions/export/students.csv',{headers:{Authorization:`Bearer ${state.token}`}});if(!r.ok)throw new Error('Could not export student records');const blob=await r.blob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='placeai-students.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}
       else if(a==='download-candidate-resume'){const r=await fetch(`/recruiters/students/${id}/resume`,{headers:{Authorization:`Bearer ${state.token}`}});if(!r.ok)throw new Error('Candidate resume is not available');const blob=await r.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);}
     }catch(err){toast('Action failed',err.message,'error');}
@@ -2090,6 +2258,65 @@
 
   document.addEventListener('change',async e=>{
     try{
+      if(e.target.id==='applicant-select-visible-page'){
+        const current=state.lastApplicantScreening;
+        if(current){
+          const selected=new Set(current.selectedIds||[]);
+          const visibleIds=current.pageApplicantIds||[];
+          if(e.target.checked){
+            for(const id of visibleIds){
+              if(selected.has(id))continue;
+              if(selected.size>=100){
+                toast('Selection limit reached','Only 100 applicants can be moved together. Some visible applicants were left unchecked.','error');
+                break;
+              }
+              selected.add(id);
+            }
+          }else{
+            visibleIds.forEach(id=>selected.delete(id));
+          }
+          current.selectedIds=[...selected];
+          document.querySelectorAll('.applicant-select-checkbox').forEach(input=>{
+            input.checked=selected.has(input.value);
+          });
+          const count=document.getElementById('applicant-bulk-selection-count');
+          if(count)count.textContent=selected.size+' selected';
+          const allVisible=document.getElementById('applicant-select-visible-page');
+          if(allVisible){
+            const selectedVisible=visibleIds.filter(id=>selected.has(id)).length;
+            allVisible.checked=visibleIds.length>0&&selectedVisible===visibleIds.length;
+            allVisible.indeterminate=selectedVisible>0&&selectedVisible<visibleIds.length;
+          }
+        }
+        return;
+      }
+      if(e.target.classList.contains('applicant-select-checkbox')){
+        const current=state.lastApplicantScreening;
+        if(current){
+          const selected=new Set(current.selectedIds||[]);
+          if(e.target.checked){
+            if(selected.size>=100){
+              e.target.checked=false;
+              toast('Selection limit reached','Move up to 100 applicants at a time.','error');
+              return;
+            }
+            selected.add(e.target.value);
+          }else{
+            selected.delete(e.target.value);
+          }
+          current.selectedIds=[...selected];
+          const count=document.getElementById('applicant-bulk-selection-count');
+          if(count)count.textContent=selected.size+' selected';
+          const visibleIds=current.pageApplicantIds||[];
+          const selectedVisible=visibleIds.filter(id=>selected.has(id)).length;
+          const allVisible=document.getElementById('applicant-select-visible-page');
+          if(allVisible){
+            allVisible.checked=visibleIds.length>0&&selectedVisible===visibleIds.length;
+            allVisible.indeterminate=selectedVisible>0&&selectedVisible<visibleIds.length;
+          }
+        }
+        return;
+      }
       if(e.target.id==='job-type-filter'){filterStudentJobs();return;}
       if(e.target.matches?.('[data-platform-access-status]')){
         const select=e.target,previous=select.dataset.currentStatus||select.value,next=select.value,id=select.dataset.id;
@@ -2127,7 +2354,19 @@
       }
       if(e.target.id==='platform-registration-role'){state.platformRegistrationRole=e.target.value||'';await navigate('registrations');return;}
       if(e.target.id==='student-csv-file'&&e.target.files[0]){const form=new FormData();form.append('file',e.target.files[0]);const result=await api('/institutions/import/students.csv',{method:'POST',body:form});toast('CSV import complete',`${result.created} created · ${result.failed} failed`);if(result.errors?.length){openModal(`<span class="section-kicker">CSV import report</span><h2>${result.created} students created</h2><p class="form-intro">${result.failed} rows could not be imported.</p><div class="ai-box"><div class="ai-box-head"><span>ROW ERRORS</span></div><p>${result.errors.map(x=>`Row ${x.row}: ${esc(x.error)}`).join('<br>')}</p></div><button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}await navigate('students');}
-      if(e.target.classList.contains('application-status-select')&&e.target.value){const filters=currentApplicantScreeningFilters();await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status:e.target.value})});toast('Application stage updated');await viewApplicants(e.target.dataset.job,filters);}
+      if(e.target.classList.contains('application-stage-select')&&e.target.value){
+        const filters=currentApplicantScreeningFilters();
+        const stageKey=e.target.value;
+        await api(`/enterprise/applications/${e.target.dataset.id}/pipeline/${encodeURIComponent(stageKey)}`,{method:'PATCH'});
+        toast('Candidate moved',stageKey.replaceAll('-',' '));
+        await viewApplicants(e.target.dataset.job,filters);
+      }
+      if(e.target.classList.contains('application-status-select')&&e.target.value){
+        const filters=currentApplicantScreeningFilters();
+        await api(`/jobs/${e.target.dataset.job}/applicants/${e.target.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({status:e.target.value})});
+        toast('Application updated');
+        await viewApplicants(e.target.dataset.job,filters);
+      }
     }catch(err){toast('Update failed',err.message,'error');}
   });
 
