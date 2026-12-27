@@ -1659,7 +1659,7 @@
 
   async function viewApplicants(jobId, filters = {}, offset = 0, append = false) {
     const params = new URLSearchParams();
-    ['q','status_filter','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
+    ['q','status_filter','stage_filter','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
       const value = String(filters[key] ?? '').trim();
       if (value) params.set(key, value);
     });
@@ -1702,6 +1702,12 @@
     const stageOverview = stageSummary
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
       : '';
+    const filterStages = pipelineStages.length
+      ? pipelineStages
+      : Object.keys(stageCounts).map(key => ({stage_key:key,name:key.replaceAll('-',' ')}));
+    const stageFilterOptions = filterStages.map(stage =>
+      '<option value="' + esc(stage.stage_key) + '"' + (filters.stage_filter === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
+    ).join('');
     const cards = apps.map(a => {
       const student = a.student || {};
       const facts = [
@@ -1729,11 +1735,11 @@
         '<option value="' + value + '">' + value.replaceAll('_',' ') + '</option>'
       ).join('');
       const stageOptions = (pipelineStages || []).map(stage =>
-        '<option value="' + esc(stage.stage_key) + '"' + (a.pipeline_stage_key === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
+        '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
       ).join('');
       const stageControl = pipelineStages.length
         ? '<label>Move to hiring stage<select class="filter-select application-stage-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
-          '<option value="">Choose next stage…</option>' + stageOptions + '</select></label>'
+          '<option value="">Move from ' + esc(currentStage) + '…</option>' + stageOptions + '</select></label>'
         : '<label>Move to next step<select class="filter-select application-status-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
           '<option value="">Choose next step…</option>' + options + '</select></label>';
       return '<article class="candidate-pipeline-card">' +
@@ -1754,7 +1760,9 @@
       ['applied','shortlisted','interview','offered','hired','rejected','withdrawn'].map(value =>
         '<option value="' + value + '"' + (filters.status_filter === value ? ' selected' : '') + '>' + value.replaceAll('_',' ') + '</option>'
       ).join('') + '</select></label></div>' +
-      '<div class="form-two"><label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label>' +
+      '<div class="form-two"><label>Hiring stage<select class="filter-select" name="stage_filter"><option value="">All hiring stages</option>' + stageFilterOptions + '</select></label>' +
+      '<label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label></div>' +
+      '<div class="form-two"><label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
       '<label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
       (filters.has_resume === 'true' || filters.has_resume === true ? ' selected' : '') + '>Resume uploaded</option><option value="false"' +
       (filters.has_resume === 'false' || filters.has_resume === false ? ' selected' : '') + '>No resume</option></select></label></div>' +
