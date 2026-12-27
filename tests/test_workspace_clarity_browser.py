@@ -536,10 +536,14 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
         lambda response: "/ai/rank-candidates/ui-job" in response.url
         and "offset=200" in response.url
         and response.status == 200
+    ), page.expect_response(
+        lambda response: "/jobs/ui-job/screening" in response.url
+        and response.request.method == "GET"
+        and response.status == 200
     ):
         page.get_by_role("button", name="Run AI screening", exact=True).click()
 
-    page.wait_for_function("document.querySelector('.modal-overlay') !== null")
+    page.get_by_text("AI screening complete", exact=True).wait_for()
     assert ranking_offsets == [0, 100, 200]
     page.close()
 
