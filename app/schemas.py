@@ -413,6 +413,7 @@ class ApplicantScreeningResult(BaseModel):
     stage_counts: Dict[str, int] = {}
     ai_scored_applicants: int = 0
     ai_strong_matches: int = 0
+    ai_below_threshold: int = 0
     ai_unscored_applicants: int = 0
     applicants: List[ApplicationOut] = []
 
