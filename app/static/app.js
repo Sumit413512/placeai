@@ -1710,8 +1710,9 @@
     const statusCounts = result.status_counts || {};
     const stageCounts = result.stage_counts || {};
     const configuredStageNames = Object.fromEntries((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    const reservedStageNames = {shortlisted:'Shortlisted','not-selected':'Not selected',rejected:'Not selected'};
     const stageSummary = Object.entries(stageCounts).map(([key, count]) =>
-      '<span class="status-pill">' + esc(configuredStageNames[key] || key.replaceAll('-',' ')) + ' · ' + esc(String(count)) + '</span>'
+      '<span class="status-pill">' + esc(configuredStageNames[key] || reservedStageNames[key] || key.replaceAll('-',' ')) + ' · ' + esc(String(count)) + '</span>'
     ).join('');
     const interviewApplicants = Number(statusCounts.interview || 0) || Object.entries(stageCounts)
       .filter(([key]) => /interview|round/i.test(key))
@@ -1760,7 +1761,7 @@
           (skillsNotListed.length ? skillsNotListed.map(skill => '<span class="skill-chip skill-chip-gap">' + esc(skill) + '</span>').join('') : '<span class="table-secondary">All required skills are listed</span>') +
           '</div><small>Based on the profile and parsed resume, where available. This does not verify skill ability.</small></div>'
         : '<div class="skill-evidence"><small>No required skills have been added to this job listing.</small></div>';
-      const currentStage = configuredStageNames[a.pipeline_stage_key] || String(a.pipeline_stage_key || 'registration').replaceAll('-',' ');
+      const currentStage = configuredStageNames[a.pipeline_stage_key] || reservedStageNames[a.pipeline_stage_key] || String(a.pipeline_stage_key || 'registration').replaceAll('-',' ');
       const options = ['shortlisted','interview','offered','hired','rejected'].map(value =>
         '<option value="' + value + '">' + value.replaceAll('_',' ') + '</option>'
       ).join('');
@@ -1814,8 +1815,8 @@
     const more = result.has_more
       ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 50 applicants</button></div>'
       : '';
-    const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI suggests possible matches. You decide who moves to the next round.</span>' +
-      '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI ranking</button></div>';
+    const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI screens every applicant in batches of 100 and highlights role-fit evidence. You decide who moves forward.</span>' +
+      '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
     openModal('<span class="section-kicker">Applicants · ' + esc(job?.target_organization_name || 'Campus hiring') + '</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
       '<p class="form-intro">Review applicants, compare role skills, shortlist candidates and move them through each configured round.</p>' +
       applicantOverview + stageOverview + filterForm +
