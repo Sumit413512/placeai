@@ -199,6 +199,10 @@ def test_applicant_screening_search_sort_and_pagination(screening_context):
     assert first_page["applicants"][0]["student"]["full_name"] == "Asha Rao"
     assert first_page["has_more"] is True
 
+    stage_response = client.get(f"/jobs/{job_id}/screening", params={"stage_filter": "technical-round-1"})
+    assert stage_response.status_code == 200, stage_response.text
+    assert stage_response.json()["filtered_applicants"] == 1
+
     second_response = client.get(
         f"/jobs/{job_id}/screening",
         params={"q": "Northstar", "sort_by": "name", "limit": 1, "offset": 1},
