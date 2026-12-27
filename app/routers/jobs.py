@@ -622,8 +622,13 @@ def update_application_status(job_id: str, application_id: str, data: Applicatio
     application.status = ApplicationStatus(data.status.value)
     stage_map = {"applied": "registration", "shortlisted": "eligibility-screening", "interview": "technical-round-1", "offered": "offer", "hired": "joined", "rejected": "rejected", "withdrawn": "withdrawn"}
     application.pipeline_stage_key = stage_map.get(data.status.value, application.pipeline_stage_key)
-    if data.recruiter_notes is not None:
-        application.recruiter_notes = data.recruiter_notes
+    if data.status.value == "rejected":
+        reason = (data.recruiter_notes or "").strip()
+        if not reason:
+            raise HTTPException(status_code=422, detail="A decision reason is required when marking a candidate not selected")
+        application.recruiter_notes = reason
+    elif data.recruiter_notes is not None:
+        application.recruiter_notes = data.recruiter_notes.strip()
     if application.student and application.student.user_id:
         create_notification(db, application.student.user_id, "Application status updated", f"Your {job.title} application is now {data.status.value.replace('_',' ')}.", organization_id=application.student.organization_id, category="application", priority="high" if data.status.value in {"interview","offered","hired"} else "normal", link="applications")
     if job.target_organization_id:
