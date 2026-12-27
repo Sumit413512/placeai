@@ -1759,9 +1759,16 @@
     if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
     const filterStages = [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}));
     const bulkStageMap = new Map(filterStageMap);
+    for (const key of ['shortlisted','not-selected']) {
+      if (!bulkStageMap.has(key)) {
+        bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+      }
+    }
     if (!pipelineStages.length) {
-      for (const key of ['shortlisted','interview','offered','hired','rejected','registration','eligibility-screening','withdrawn']) {
-        if (!bulkStageMap.has(key)) bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+      for (const key of ['interview','offered','hired','rejected','registration','eligibility-screening','withdrawn']) {
+        if (!bulkStageMap.has(key)) {
+          bulkStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' '));
+        }
       }
     }
     const bulkStageOptions = [...bulkStageMap.entries()].map(([stage_key,name]) =>
