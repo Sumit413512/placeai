@@ -81,6 +81,8 @@ def test_rejected_candidate_insights_pdf_contains_evidence_review(resume_context
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
     assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert "attachment" in response.headers["content-disposition"]
 
 
 def test_resume_and_insights_routes_are_scoped_to_recruiter_owned_job(resume_context):
