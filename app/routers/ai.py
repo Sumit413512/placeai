@@ -10,7 +10,7 @@ import json
 import math
 import re
 from typing import Any, List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 try:
@@ -301,6 +301,8 @@ Resume Text:
 )
 def rank_candidates(
     job_id: str,
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(100, ge=1, le=100),
     current_user: User = Depends(require_recruiter),
     db: Session = Depends(get_db),
 ):
@@ -319,7 +321,8 @@ def rank_candidates(
         db.query(Application)
         .filter(Application.job_id == job.id)
         .order_by(Application.applied_at.desc(), Application.id.asc())
-        .limit(100)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
 
@@ -423,20 +426,27 @@ Candidates:
     normalized.sort(key=lambda item: item[1], reverse=True)
 
     ranked_candidates = []
-    eligible_application_ids = [application.id for application in application_by_ref.values()]
+    eligible_application_ids = set(application_by_ref.values())
+    batch_application_ids = [application.id for application in applications]
+    missing_profile_ids = [
+        application_id
+        for application_id in batch_application_ids
+        if not any(item.id == application_id for item in eligible_application_ids)
+    ]
     try:
-        # Scores for applications omitted by the 100-applicant cap (or lacking a student
-        # profile) are no longer represented as current ranking output after a successful run.
-        db.query(Application).filter(
-            Application.job_id == job.id,
-            ~Application.id.in_(eligible_application_ids),
-        ).update(
-            {
-                Application.ai_match_score: None,
-                Application.ai_match_reasoning: None,
-            },
-            synchronize_session=False,
-        )
+        # Clear stale scores only for records in this batch that have no profile.
+        # Scores from other batches remain intact if a later AI call fails.
+        if missing_profile_ids:
+            db.query(Application).filter(
+                Application.job_id == job.id,
+                Application.id.in_(missing_profile_ids),
+            ).update(
+                {
+                    Application.ai_match_score: None,
+                    Application.ai_match_reasoning: None,
+                },
+                synchronize_session=False,
+            )
 
         for candidate_ref, score, reasoning in normalized:
             application = application_by_ref[candidate_ref]
@@ -471,7 +481,9 @@ Candidates:
         job_title=job.title,
         total_applicants=total_applicants,
         ranked_applicants=len(ranked_candidates),
-        truncated=total_applicants > len(ranked_candidates),
+        offset=offset,
+        next_offset=offset + len(applications),
+        truncated=offset + len(applications) < total_applicants,
         ranked_candidates=ranked_candidates,
     )
 
