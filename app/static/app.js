@@ -2220,7 +2220,7 @@
         if(!stageKey){toast('Choose a hiring stage','Select the stage for these applicants.','error');return;}
         let decisionReason;
         if(['not-selected','rejected'].includes(stageKey.toLowerCase().replaceAll('_','-'))){
-          decisionReason=window.prompt('Add a concise, job-related reason that applies to every selected candidate. It will be saved as the recruiter decision rationale in each candidate's Insights PDF. For different reasons, update candidates individually.');
+          decisionReason=window.prompt('Add a concise, job-related reason that applies to every selected candidate. It will be saved as the recruiter decision rationale in each candidate Insights PDF. For different reasons, update candidates individually.');
           if(decisionReason===null||!decisionReason.trim()){toast('Decision not saved','A reason is required for a not-selected outcome.','error');return;}
         }
         const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
