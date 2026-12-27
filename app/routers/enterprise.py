@@ -1203,6 +1203,10 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
             "applications": total,
             "qualified_candidates": qualified,
             "ai_scored_candidates": sum(1 for a in job_apps if a.ai_match_score is not None),
+            "ai_below_threshold_candidates": sum(
+                1 for a in job_apps if a.ai_match_score is not None and a.ai_match_score < 70
+            ),
+            "ai_unscored_candidates": sum(1 for a in job_apps if a.ai_match_score is None),
             "shortlisted_candidates": shortlisted,
             "interviewed_candidates": len(job_interview_ids),
             "offered_candidates": len(job_offer_ids),
