@@ -1548,3 +1548,5 @@ body.modal-open{overflow:hidden}
 .applicant-select-visible-label{display:inline-flex;align-items:center;gap:7px;color:#526174;font-size:11px;font-weight:650;white-space:nowrap}
 .applicant-select-visible-label input{width:16px;height:16px;accent-color:#245b9c}
 @media(max-width:620px){.applicant-select-visible-label{width:100%}}
+
+.candidate-document-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;align-items:center}.candidate-document-actions .row-button{font-size:11px;padding:6px 9px;text-decoration:none;display:inline-flex;align-items:center}.candidate-document-actions .status-badge{font-size:10px}
