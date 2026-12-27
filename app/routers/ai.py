@@ -379,7 +379,11 @@ def rank_candidates(
                 "desired_roles": _ranking_list(student.desired_roles, limit=12),
                 "resume_extracted_skills": _ranking_list(parsed_resume.get("skills")),
                 "resume_extracted_certifications": _ranking_list(parsed_resume.get("certifications"), limit=12),
-                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),\n                "resume_projects": _ranking_project_evidence(parsed_resume.get("projects")),\n                "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220),\n                "resume_summary": _ranking_text(parsed_resume.get("summary"), 500),\n                "profile_certifications": _ranking_list(student.certifications, limit=12),,
+                "resume_experience_roles": _ranking_experience(parsed_resume.get("experience")),
+                "resume_projects": _ranking_project_evidence(parsed_resume.get("projects")),
+                "resume_achievements": _ranking_list(parsed_resume.get("achievements"), limit=10, item_limit=220),
+                "resume_summary": _ranking_text(parsed_resume.get("summary"), 500),
+                "profile_certifications": _ranking_list(student.certifications, limit=12),
             }
         )
 
