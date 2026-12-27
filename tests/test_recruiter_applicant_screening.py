@@ -291,6 +291,18 @@ def test_recruiter_bulk_moves_selected_applicants_and_rejects_invalid_selection(
     )
     assert unknown.status_code == 404
 
+    blank_stage = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": [selected_ids[0]], "stage_key": "   "},
+    )
+    assert blank_stage.status_code == 422
+
+    too_many = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={"application_ids": [f"unknown-{index}" for index in range(101)], "stage_key": "not-selected"},
+    )
+    assert too_many.status_code == 422
+
 
 def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screening_context):
     client = screening_context["client"]
