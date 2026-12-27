@@ -519,6 +519,8 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
         status_for_stage = ApplicationStatus.offered
     elif normalized_stage in {"joined", "selected", "hired"}:
         status_for_stage = ApplicationStatus.hired
+    elif normalized_stage in {"registration", "screening", "eligibility-screening", "online-assessment"}:
+        status_for_stage = ApplicationStatus.applied
     elif "interview" in normalized_stage or "round" in normalized_stage:
         status_for_stage = ApplicationStatus.interview
     if status_for_stage is not None:
