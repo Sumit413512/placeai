@@ -380,6 +380,11 @@ class ApplicationOut(BaseModel):
     ai_match_score: Optional[float] = None
     ai_match_reasoning: Optional[str] = None
     recruiter_notes: Optional[str] = None
+    drive_id: Optional[str] = None
+    pipeline_stage_key: str = "registration"
+    required_skills: List[str] = []
+    matched_skills: List[str] = []
+    skills_not_listed: List[str] = []
     applied_at: datetime
     job_title: Optional[str] = None
     company_name: Optional[str] = None
@@ -405,6 +410,10 @@ class ApplicantScreeningResult(BaseModel):
     limit: int
     has_more: bool
     status_counts: Dict[str, int] = {}
+    stage_counts: Dict[str, int] = {}
+    ai_scored_applicants: int = 0
+    ai_strong_matches: int = 0
+    ai_unscored_applicants: int = 0
     applicants: List[ApplicationOut] = []
 
 
