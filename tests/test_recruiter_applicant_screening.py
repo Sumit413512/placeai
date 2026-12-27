@@ -102,6 +102,11 @@ def screening_context():
     third = create_student("meera", "Meera Nair", 9.1, 2026, ["Python", "FastAPI"])
     foreign = create_student("dev", "Dev Patel", 9.8, 2026, ["Python"], college="South Institute")
 
+    foreign_application = Application(
+        student_id=foreign.id,
+        job_id=other_job.id,
+        status=ApplicationStatus.applied,
+    )
     db.add_all([
         Application(
             student_id=first.id,
@@ -125,7 +130,7 @@ def screening_context():
             applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1),
             ai_match_score=None,
         ),
-        Application(student_id=foreign.id, job_id=other_job.id, status=ApplicationStatus.applied),
+        foreign_application,
     ])
     db.commit()
 
@@ -146,6 +151,7 @@ def screening_context():
                 "client": client,
                 "job_id": job.id,
                 "other_job_id": other_job.id,
+                "foreign_application_id": foreign_application.id,
             }
     finally:
         app.dependency_overrides.clear()
@@ -290,6 +296,21 @@ def test_recruiter_bulk_moves_selected_applicants_and_rejects_invalid_selection(
         json={"application_ids": [selected_ids[0], "not-an-application"], "stage_key": "not-selected"},
     )
     assert unknown.status_code == 404
+
+    foreign_application = client.patch(
+        f"/enterprise/jobs/{job_id}/applications/bulk-stage",
+        json={
+            "application_ids": [screening_context["foreign_application_id"]],
+            "stage_key": "shortlisted",
+        },
+    )
+    assert foreign_application.status_code == 404
+
+    other_job_access = client.patch(
+        f"/enterprise/jobs/{screening_context['other_job_id']}/applications/bulk-stage",
+        json={"application_ids": [selected_ids[0]], "stage_key": "shortlisted"},
+    )
+    assert other_job_access.status_code == 404
 
     blank_stage = client.patch(
         f"/enterprise/jobs/{job_id}/applications/bulk-stage",
