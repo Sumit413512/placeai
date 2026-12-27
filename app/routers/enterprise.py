@@ -1079,6 +1079,17 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     apps_by_job = {job.id: list(job.applications) for job in jobs}
     apps = [application for job_apps in apps_by_job.values() for application in job_apps]
     app_ids = [application.id for application in apps]
+    drive_ids = {application.drive_id for application in apps if application.drive_id}
+    drive_stages = (
+        db.query(DriveStage).filter(DriveStage.drive_id.in_(drive_ids)).all()
+        if drive_ids else []
+    )
+    stage_names_by_key: dict[str, str] = {}
+    for drive_stage in drive_stages:
+        stage_names_by_key.setdefault(
+            drive_stage.stage_key,
+            drive_stage.name,
+        )
 
     stage_counts: dict[str, int] = {}
     skill_counts: dict[str, int] = {}
@@ -1093,8 +1104,9 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
 
     for application in apps:
         status_value = application.status.value if hasattr(application.status, "value") else str(application.status)
-        key = application.pipeline_stage_key or status_value
-        stage_counts[key] = stage_counts.get(key, 0) + 1
+        stage_key = application.pipeline_stage_key or status_value
+        stage_label = stage_names_by_key.get(stage_key, stage_key.replace("-", " ").replace("_", " ").title())
+        stage_counts[stage_label] = stage_counts.get(stage_label, 0) + 1
         if application.student:
             for skill in application.student.skills:
                 skill_counts[skill] = skill_counts.get(skill, 0) + 1
@@ -1108,9 +1120,9 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     drive_ids = {a.drive_id for a in apps if a.drive_id}
     interview_stage_keys = {
         stage.stage_key.lower()
-        for stage in db.query(DriveStage).filter(DriveStage.drive_id.in_(drive_ids)).all()
+        for stage in drive_stages
         if (stage.stage_type or "").lower() == "interview"
-    } if drive_ids else set()
+    }
     interview_app_ids.update(
         a.id for a in apps
         if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "interview"
@@ -1163,7 +1175,8 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         job_stage_counts: dict[str, int] = {}
         for application in job_apps:
             stage_key = application.pipeline_stage_key or "registration"
-            job_stage_counts[stage_key] = job_stage_counts.get(stage_key, 0) + 1
+            stage_label = stage_names_by_key.get(stage_key, stage_key.replace("-", " ").replace("_", " ").title())
+            job_stage_counts[stage_label] = job_stage_counts.get(stage_label, 0) + 1
         shortlisted = sum(
             1 for a in job_apps
             if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "shortlisted"
@@ -1182,6 +1195,7 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         job_analytics.append({
             "job_id": job.id,
             "job_title": job.title,
+            "target_college": job.target_institution.name if job.target_institution else None,
             "is_active": bool(job.is_active),
             "applications": total,
             "qualified_candidates": qualified,
@@ -1224,10 +1238,27 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     }
 
     return {
+        "company_name": r.company_name,
         "applications": len(apps),
         "qualified_candidates": sum(1 for a in apps if a.ai_match_score is not None and a.ai_match_score >= 70),
         "ai_scored_candidates": sum(1 for a in apps if a.ai_match_score is not None),
+        "ai_below_threshold": sum(1 for a in apps if a.ai_match_score is not None and a.ai_match_score < 70),
         "ai_unscored_candidates": sum(1 for a in apps if a.ai_match_score is None),
+        "shortlisted_candidates": sum(
+            1 for a in apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "shortlisted"
+            or "shortlist" in (a.pipeline_stage_key or "").lower()
+        ),
+        "selected_candidates": sum(
+            1 for a in apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "hired"
+            or (a.pipeline_stage_key or "").lower() in {"joined", "selected", "hired"}
+        ),
+        "not_selected_candidates": sum(
+            1 for a in apps
+            if (a.status.value if hasattr(a.status, "value") else str(a.status)) == "rejected"
+            or any(token in (a.pipeline_stage_key or "").lower() for token in ("reject", "not-selected"))
+        ),
         "pipeline": stage_counts,
         "interviews": len(interview_app_ids),
         "interview_rounds": len(interviews),
