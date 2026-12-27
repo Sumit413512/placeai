@@ -1084,12 +1084,10 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         db.query(DriveStage).filter(DriveStage.drive_id.in_(drive_ids)).all()
         if drive_ids else []
     )
-    stage_names_by_key: dict[str, str] = {}
-    for drive_stage in drive_stages:
-        stage_names_by_key.setdefault(
-            drive_stage.stage_key,
-            drive_stage.name,
-        )
+    stage_names_by_drive_key = {
+        (drive_stage.drive_id, drive_stage.stage_key): drive_stage.name
+        for drive_stage in drive_stages
+    }
 
     stage_counts: dict[str, int] = {}
     skill_counts: dict[str, int] = {}
@@ -1105,7 +1103,10 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
     for application in apps:
         status_value = application.status.value if hasattr(application.status, "value") else str(application.status)
         stage_key = application.pipeline_stage_key or status_value
-        stage_label = stage_names_by_key.get(stage_key, stage_key.replace("-", " ").replace("_", " ").title())
+        stage_label = stage_names_by_drive_key.get(
+            (application.drive_id, stage_key),
+            stage_key.replace("-", " ").replace("_", " ").title(),
+        )
         stage_counts[stage_label] = stage_counts.get(stage_label, 0) + 1
         if application.student:
             for skill in application.student.skills:
@@ -1175,7 +1176,10 @@ def analytics_recruiter(current_user: User = Depends(require_recruiter), db: Ses
         job_stage_counts: dict[str, int] = {}
         for application in job_apps:
             stage_key = application.pipeline_stage_key or "registration"
-            stage_label = stage_names_by_key.get(stage_key, stage_key.replace("-", " ").replace("_", " ").title())
+            stage_label = stage_names_by_drive_key.get(
+            (application.drive_id, stage_key),
+            stage_key.replace("-", " ").replace("_", " ").title(),
+        )
             job_stage_counts[stage_label] = job_stage_counts.get(stage_label, 0) + 1
         shortlisted = sum(
             1 for a in job_apps
