@@ -1702,9 +1702,12 @@
     const stageOverview = stageSummary
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
       : '';
+    const filterStageMap = new Map((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    if (!filterStageMap.has('shortlisted')) filterStageMap.set('shortlisted', 'Shortlisted');
+    if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
     const filterStages = pipelineStages.length
-      ? pipelineStages
-      : Object.keys(stageCounts).map(key => ({stage_key:key,name:key.replaceAll('-',' ')}));
+      ? [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}))
+      : Object.keys(stageCounts).map(key => ({stage_key:key,name:filterStageMap.get(key) || key.replaceAll('-',' ')}));
     const stageFilterOptions = filterStages.map(stage =>
       '<option value="' + esc(stage.stage_key) + '"' + (filters.stage_filter === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
     ).join('');
@@ -1736,7 +1739,9 @@
       ).join('');
       const stageOptions = (pipelineStages || []).map(stage =>
         '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
-      ).join('');
+      ).join('') +
+        (pipelineStages.some(stage => stage.stage_key === 'shortlisted') ? '' : '<option value="shortlisted">Shortlisted</option>') +
+        (pipelineStages.some(stage => stage.stage_key === 'not-selected') ? '' : '<option value="not-selected">Not selected</option>');
       const stageControl = pipelineStages.length
         ? '<label>Move to hiring stage<select class="filter-select application-stage-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
           '<option value="">Move from ' + esc(currentStage) + '…</option>' + stageOptions + '</select></label>'
