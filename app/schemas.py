@@ -210,6 +210,7 @@ class RecruiterCandidatePreviewOut(BaseModel):
     cgpa: Optional[float] = None
     skills: List[str] = []
     has_resume: bool = False
+    resume_download_url: Optional[str] = None
     is_verified: bool = False
 
 
