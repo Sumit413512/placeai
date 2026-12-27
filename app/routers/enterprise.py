@@ -506,7 +506,7 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
             DriveStage.drive_id == app.drive_id,
             DriveStage.stage_key == stage_key,
         ).first()
-        if not stage:
+        if not stage and stage_key not in {"shortlisted", "not-selected", "rejected"}:
             raise HTTPException(status_code=400, detail="Stage does not exist in this drive pipeline")
     app.pipeline_stage_key = stage_key
     normalized_stage = stage_key.strip().lower().replace("_", "-")
@@ -526,7 +526,11 @@ def move_pipeline_stage(application_id: str, stage_key: str, current_user: User 
     if status_for_stage is not None:
         app.status = status_for_stage
 
-    display_stage = stage.name if stage else stage_key.replace("-", " ").title()
+    display_stage = stage.name if stage else {
+        "shortlisted": "Shortlisted",
+        "not-selected": "Not selected",
+        "rejected": "Not selected",
+    }.get(stage_key, stage_key.replace("-", " ").title())
     student_user_id = app.student.user_id if app.student else None
     if student_user_id:
         create_notification(
