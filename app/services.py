@@ -55,12 +55,33 @@ def job_out(job: Job) -> JobOut:
 
 def application_out(application: Application) -> ApplicationOut:
     out = ApplicationOut.model_validate(application)
+    out.drive_id = application.drive_id
+    out.pipeline_stage_key = application.pipeline_stage_key or "registration"
     if application.job:
         out.job_title = application.job.title
         out.job_type = application.job.job_type
         out.company_name = application.job.recruiter.company_name if application.job.recruiter else None
+        out.required_skills = list(application.job.required_skills or [])
     if application.student:
         s = application.student
+        profile_skills = list(s.skills or [])
+        parsed_resume = s.resume.ai_parsed_data if s.resume else {}
+        parsed_resume = parsed_resume if isinstance(parsed_resume, dict) else {}
+        resume_skills = parsed_resume.get("skills", [])
+        resume_skills = resume_skills if isinstance(resume_skills, list) else []
+        evidence_by_key = {}
+        for skill in profile_skills + resume_skills:
+            value = str(skill).strip()
+            if value:
+                evidence_by_key.setdefault(value.casefold(), value)
+        out.matched_skills = [
+            skill for skill in out.required_skills
+            if str(skill).strip().casefold() in evidence_by_key
+        ]
+        out.skills_not_listed = [
+            skill for skill in out.required_skills
+            if str(skill).strip().casefold() not in evidence_by_key
+        ]
         out.student = StudentBasicOut(
             id=s.id,
             full_name=s.full_name,
