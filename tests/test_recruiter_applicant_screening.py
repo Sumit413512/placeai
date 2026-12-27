@@ -58,6 +58,7 @@ def screening_context():
     db.flush()
 
     job = Job(recruiter_id=recruiter.id, title="Backend Engineer", description="Build reliable APIs.")
+    job.required_skills = ["Python", "Java"]
     other_job = Job(recruiter_id=other_recruiter.id, title="Other role", description="Not owned by this recruiter.")
     db.add_all([job, other_job])
     db.flush()
@@ -113,6 +114,7 @@ def screening_context():
             student_id=second.id,
             job_id=job.id,
             status=ApplicationStatus.shortlisted,
+            pipeline_stage_key="technical-round-1",
             applied_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=2),
             ai_match_score=91,
         ),
@@ -169,11 +171,21 @@ def test_applicant_screening_filters_status_skills_academics_and_resume(screenin
     assert payload["filtered_applicants"] == 1
     assert payload["status_counts"]["applied"] == 2
     assert payload["status_counts"]["shortlisted"] == 1
+    assert payload["stage_counts"]["registration"] == 2
+    assert payload["stage_counts"]["technical-round-1"] == 1
+    assert payload["ai_scored_applicants"] == 2
+    assert payload["ai_strong_matches"] == 2
+    assert payload["ai_unscored_applicants"] == 1
     assert len(payload["applicants"]) == 1
-    candidate = payload["applicants"][0]["student"]
+    application = payload["applicants"][0]
+    candidate = application["student"]
     assert candidate["full_name"] == "Asha Rao"
     assert candidate["has_resume"] is True
     assert candidate["is_verified"] is True
+    assert application["required_skills"] == ["Python", "Java"]
+    assert application["matched_skills"] == ["Python"]
+    assert application["skills_not_listed"] == ["Java"]
+    assert application["pipeline_stage_key"] == "registration"
 
 
 def test_applicant_screening_search_sort_and_pagination(screening_context):
