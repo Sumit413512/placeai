@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.dependencies import require_recruiter
+from app.dependencies import get_current_user, require_recruiter
 from app.models import (
     Application,
     ApplicationStatus,
@@ -21,7 +21,7 @@ from app.models import (
     User,
     UserRole,
 )
-from app.routers import jobs
+from app.routers import enterprise, jobs
 
 
 @pytest.fixture
@@ -135,8 +135,10 @@ def screening_context():
 
     app = FastAPI()
     app.include_router(jobs.router)
+    app.include_router(enterprise.router)
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: recruiter_user
+    app.dependency_overrides[get_current_user] = lambda: recruiter_user
 
     try:
         with TestClient(app) as client:
@@ -230,3 +232,51 @@ def test_applicant_screening_rejects_invalid_filters_and_hides_other_jobs(screen
     assert invalid_cgpa.status_code == 422
     assert invalid_years.status_code == 422
     assert foreign_job.status_code == 404
+
+
+
+def test_recruiter_analytics_uses_clear_job_stage_and_ai_counts(screening_context):
+    response = screening_context["client"].get("/enterprise/analytics/recruiter")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+
+    assert payload["applications"] == 3
+    assert payload["qualified_candidates"] == 1
+    assert payload["ai_below_threshold"] == 1
+    assert payload["ai_unscored_candidates"] == 1
+    assert payload["shortlisted_candidates"] == 1
+    assert payload["interviews"] == 1
+    assert payload["selected_candidates"] == 0
+    assert payload["not_selected_candidates"] == 0
+    assert payload["pipeline"]["Registration"] == 2
+    assert payload["pipeline"]["Technical Round 1"] == 1
+
+    job = payload["job_analytics"][0]
+    assert job["applications"] == 3
+    assert job["qualified_candidates"] == 1
+    assert job["ai_below_threshold_candidates"] == 1
+    assert job["ai_unscored_candidates"] == 1
+    assert job["shortlisted_candidates"] == 1
+    assert job["interviewed_candidates"] == 1
+    assert job["stage_counts"]["Technical Round 1"] == 1
+
+
+def test_recruiter_can_record_shortlist_round_and_not_selected_outcomes(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+    applicants = client.get(f"/jobs/{job_id}/screening").json()["applicants"]
+    application_id = applicants[0]["id"]
+
+    shortlisted = client.patch(f"/enterprise/applications/{application_id}/pipeline/shortlisted")
+    assert shortlisted.status_code == 200, shortlisted.text
+    assert shortlisted.json()["status"] == "shortlisted"
+    assert shortlisted.json()["stage_name"] == "Shortlisted"
+
+    round_one = client.patch(f"/enterprise/applications/{application_id}/pipeline/technical-round-1")
+    assert round_one.status_code == 200, round_one.text
+    assert round_one.json()["status"] == "interview"
+
+    not_selected = client.patch(f"/enterprise/applications/{application_id}/pipeline/not-selected")
+    assert not_selected.status_code == 200, not_selected.text
+    assert not_selected.json()["status"] == "rejected"
+    assert not_selected.json()["stage_name"] == "Not selected"
