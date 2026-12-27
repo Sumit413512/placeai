@@ -1338,27 +1338,51 @@
         window.setTimeout(loadFilteredCandidates, 0);
       });
     } else if (view === 'analytics') {
-      setPage('Analytics','Recruiter insights'); setContextAction();
-      const [a,e] = await Promise.all([api('/recruiters/analytics'),api('/enterprise/analytics/recruiter')]);
-      const skillRows = e.skill_availability || (a.top_skills || []).map(x=>({skill:x.skill,candidates:x.count,coverage:a.total_applications?Math.round(x.count/a.total_applications*100):0}));
-      const campuses = e.campus_comparison || [];
+      setPage('Hiring progress','Recruiter workspace'); setContextAction();
+      const e = await api('/enterprise/analytics/recruiter');
       const jobAnalytics = e.job_analytics || [];
-      const evaluation = e.evaluation_summary || {};
-      const ratingFields = [
-        ['Technical knowledge', evaluation.average_ratings?.technical_knowledge],
-        ['Communication', evaluation.average_ratings?.communication],
-        ['Problem solving', evaluation.average_ratings?.problem_solving],
-        ['Role fit', evaluation.average_ratings?.role_fit]
-      ];
-      const recommendations = Object.entries(evaluation.recommendations || {});
-      const displayRating = value => value === null || value === undefined ? '—' : Number(value).toFixed(1);
-      $('#app-content').innerHTML = `${pageHead('Recruiter analytics','See how many people applied, reached each round and received offers.')}
-      <div class="metric-grid">${enterpriseMetric('Applications',e.applications,'Across your jobs')}${enterpriseMetric('Strong AI matches',e.qualified_candidates,'Match score 70 or higher. Check each profile before shortlisting.')}${enterpriseMetric('Interview conversion',`${e.interview_conversion}%`,`${e.interviews} applicants · ${e.interview_rounds ?? e.interviews} interview rounds`)}${enterpriseMetric('Offer conversion',`${e.offer_conversion}%`,`${e.offers} offers recorded`)}</div>
-      ${featurePanel('Applicant capability snapshot','Ranked skill availability across candidates already inside your authorized pipeline.',skillRows.length?`<div class="skill-intelligence-grid">${skillRows.slice(0,8).map((item,i)=>{const coverage=Math.min(100,Math.round(item.coverage||0));const blocks=Math.max(1,Math.ceil(coverage/20));return `<article class="skill-intel-card"><div class="skill-intel-rank">${String(i+1).padStart(2,'0')}</div><div class="skill-intel-body"><strong>${esc(item.skill)}</strong><span>${item.candidates} candidate${item.candidates===1?'':'s'} · ${coverage}% pipeline coverage</span><div class="signal-meter" aria-label="${coverage}% pipeline coverage">${[1,2,3,4,5].map(n=>`<i class="${n<=blocks?'on':''}"></i>`).join('')}</div></div><b>${coverage}%</b></article>`}).join('')}</div>`:emptyState('SK','Not enough data','Capability intelligence will appear after candidates enter your pipeline.'))}
-      ${featurePanel('Applicants by stage','See how many people are at registration, screening and each interview round.',Object.keys(e.pipeline||{}).length?`<div class="pipeline-summary-grid">${Object.entries(e.pipeline).map(([stage,count])=>`<article><span>${esc(stage.replaceAll('-',' '))}</span><strong>${count}</strong></article>`).join('')}</div>`:emptyState('PL','No stage activity','Move candidates through a drive pipeline to populate conversion intelligence.'))}
-      ${featurePanel('Hiring progress by job','Track every applicant for each role from application to final result.',jobAnalytics.length ? '<div class="campus-comparison-grid">' + jobAnalytics.map(job => '<article><div><strong>' + esc(job.job_title) + '</strong><span>' + (job.is_active ? 'Active role' : 'Inactive role') + ' · ' + job.applications + ' applications</span></div><dl><div><dt>Strong AI matches</dt><dd>' + job.qualified_candidates + '</dd></div><div><dt>Shortlisted</dt><dd>' + (job.shortlisted_candidates || 0) + '</dd></div><div><dt>Interviewed</dt><dd>' + job.interviewed_candidates + '</dd></div><div><dt>Offered</dt><dd>' + job.offered_candidates + '</dd></div><div><dt>Selected</dt><dd>' + (job.selected_candidates || 0) + '</dd></div><div><dt>Not selected</dt><dd>' + (job.not_selected_candidates || 0) + '</dd></div><div><dt>Interview conversion</dt><dd>' + job.interview_conversion + '%</dd></div><div><dt>Offer conversion</dt><dd>' + job.offer_conversion + '%</dd></div></dl></article>').join('') + '</div>' : emptyState('HF','No role activity','Per-job funnel metrics appear when applications are received for your roles.'))}
-      ${featurePanel('Human interview evaluations','Aggregate human ratings on a 0–10 scale. Private evaluator notes and written feedback are not displayed.',Number(evaluation.evaluations || 0) ? '<div class="pipeline-summary-grid"><article><span>Evaluations</span><strong>' + evaluation.evaluations + '</strong></article>' + ratingFields.map(([label,value]) => '<article><span>' + label + '</span><strong>' + displayRating(value) + '<small>/10</small></strong></article>').join('') + '</div>' + (recommendations.length ? '<div class="secondary-skill-row"><span>Recommendations</span>' + recommendations.map(([name,count]) => '<em>' + esc(name.replaceAll('_',' ')) + '<b>' + count + '</b></em>').join('') + '</div>' : '') : emptyState('EV','No evaluations yet','Aggregate interview ratings and recommendations appear after interviewers submit evaluations.'))}
-      ${featurePanel('Campus comparison','Visible only for campuses represented in your authorized applicant pipeline.',campuses.length?`<div class="campus-comparison-grid">${campuses.map(c=>`<article><div><strong>${esc(c.campus)}</strong><span>${c.applications} applications</span></div><dl><div><dt>Interview conversion</dt><dd>${c.interview_conversion}%</dd></div><div><dt>Offer conversion</dt><dd>${c.offer_conversion}%</dd></div></dl></article>`).join('')}</div>`:emptyState('CP','Single-campus or no campus data','Cross-campus comparison appears only when your own applicant pipeline contains multiple authorized campuses.'))}`;
+      const stageRows = Object.entries(e.pipeline || {}).sort((x,y)=>y[1]-x[1]);
+      const stageMarkup = stageRows.length
+        ? '<div class="pipeline-summary-grid">' + stageRows.map(([stage,count]) =>
+            '<article><span>' + esc(stage) + '</span><strong>' + count + '</strong></article>'
+          ).join('') + '</div>'
+        : emptyState('PL','No applicants yet','Applicants and round counts will appear after students apply.');
+      const jobMarkup = jobAnalytics.length
+        ? '<div class="campus-comparison-grid">' + jobAnalytics.map(job => {
+            const rounds = Object.entries(job.stage_counts || {}).sort((x,y)=>y[1]-x[1]);
+            return '<article class="recruiter-job-progress-card">' +
+              '<div><strong>' + esc(job.job_title) + '</strong>' +
+              '<span>' + esc(job.target_college || 'All eligible applicants') + ' · ' + (job.is_active ? 'Active job' : 'Closed job') + '</span></div>' +
+              '<dl>' +
+                '<div><dt>Applicants</dt><dd>' + job.applications + '</dd></div>' +
+                '<div><dt>Good AI matches</dt><dd>' + job.qualified_candidates + '</dd></div>' +
+                '<div><dt>Shortlisted</dt><dd>' + job.shortlisted_candidates + '</dd></div>' +
+                '<div><dt>Reached interview</dt><dd>' + job.interviewed_candidates + '</dd></div>' +
+                '<div><dt>Offers</dt><dd>' + job.offered_candidates + '</dd></div>' +
+                '<div><dt>Selected</dt><dd>' + job.selected_candidates + '</dd></div>' +
+                '<div><dt>Not selected</dt><dd>' + job.not_selected_candidates + '</dd></div>' +
+              '</dl>' +
+              (rounds.length ? '<div class="applicant-stage-summary"><strong>Round-wise count</strong><div class="filter-chip-row">' +
+                rounds.map(([stage,count]) => '<span class="status-pill">' + esc(stage) + ' · ' + count + '</span>').join('') +
+              '</div></div>' : '') +
+              '<div class="row-actions"><button class="row-button primary" data-action="view-applicants" data-id="' + esc(job.job_id) + '">Review applicants</button></div>' +
+            '</article>';
+          }).join('') + '</div>'
+        : emptyState('JB','No jobs yet','Post a job to start receiving and tracking applications.');
+      $('#app-content').innerHTML = pageHead('Hiring progress','A simple view of applicants, AI matches, interview rounds and final results.') +
+        '<div class="metric-grid">' +
+          enterpriseMetric('Applicants',e.applications || 0,'Across all your jobs') +
+          enterpriseMetric('Good AI matches',e.qualified_candidates || 0,'Match score 70 or higher') +
+          enterpriseMetric('Below match score',e.ai_below_threshold || 0,'AI score below 70') +
+          enterpriseMetric('Awaiting AI score',e.ai_unscored_candidates || 0,'Not yet scored') +
+          enterpriseMetric('Shortlisted',e.shortlisted_candidates || 0,'Moved forward by your team') +
+          enterpriseMetric('Reached interview',e.interviews || 0,'Applicants who reached an interview') +
+          enterpriseMetric('Offers',e.offers || 0,'Offers recorded') +
+          enterpriseMetric('Selected',e.selected_candidates || 0,'Marked as selected or hired') +
+          enterpriseMetric('Not selected',e.not_selected_candidates || 0,'Closed without selection') +
+        '</div>' +
+        featurePanel('Applicants by stage','See the number of students at each current hiring step.',stageMarkup) +
+        featurePanel('Progress by job','Open the applicant list for a specific role to review skills and move candidates to the next round.',jobMarkup);
     } else if (view === 'profile') {
       setPage('Company profile','Recruiter account'); setContextAction();
       const [p,trust] = await Promise.all([api('/recruiters/profile'),api('/recruiters/company-trust')]);
