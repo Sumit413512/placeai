@@ -403,6 +403,14 @@ class ApplicantBulkStageUpdate(BaseModel):
     application_ids: List[str] = Field(min_length=1, max_length=100)
     stage_key: str = Field(min_length=1, max_length=120)
 
+    @field_validator("stage_key")
+    @classmethod
+    def normalize_stage_key(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("A hiring stage is required")
+        return normalized
+
 
 class ApplicantScreeningResult(BaseModel):
     """One recruiter-owned page of applicants plus aggregate job-level counts."""
