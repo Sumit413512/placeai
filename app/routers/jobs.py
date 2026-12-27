@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from app.storage import file_download_response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -487,6 +488,33 @@ def screen_applicants(
         ai_below_threshold=ai_below_threshold,
         ai_unscored_applicants=ai_unscored_applicants,
         applicants=[application_out(application) for application in rows],
+    )
+
+
+@router.get("/{job_id}/applicants/{application_id}/resume")
+def download_applicant_resume(
+    job_id: str,
+    application_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Download a resume only when the requesting recruiter owns the job."""
+    profile = _profile(current_user, db)
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+    application = db.query(Application).filter(
+        Application.id == application_id,
+        Application.job_id == job.id,
+    ).first()
+    if not application or not application.student or not application.student.resume:
+        raise HTTPException(status_code=404, detail="Applicant resume not found")
+    resume = application.student.resume
+    return file_download_response(
+        db,
+        resume.filepath,
+        filename=resume.original_filename or "candidate-resume.pdf",
+        media_type="application/pdf",
     )
 
 
