@@ -1777,8 +1777,8 @@
     const visiblePageAllSelected = pageApplicantIds.length > 0 && pageApplicantIds.every(id => selectedIds.includes(id));
     const visiblePageSomeSelected = pageApplicantIds.some(id => selectedIds.includes(id));
     const bulkToolbar = '<div class="applicant-bulk-toolbar">' +
-      '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>Select up to 100 students, then move them together.</small></div>' +
-      '<label class="applicant-select-visible-label"><input type="checkbox" id="applicant-select-visible-page"' + (visiblePageAllSelected ? ' checked' : '') + '> Select all on this page</label>' +
+      '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>This selects only the latest 100-applicant batch.</small></div>' +
+      '<label class="applicant-select-visible-label"><input type="checkbox" id="applicant-select-visible-page"' + (visiblePageAllSelected ? ' checked' : '') + '> Select this 100-applicant batch</label>' +
       '<select class="filter-select" id="applicant-bulk-stage"><option value="">Move selected to…</option>' + bulkStageOptions + '</select>' +
       '<button type="button" class="button button-secondary" data-action="bulk-move-applicants" data-id="' + esc(jobId) + '">Move selected</button>' +
       '</div>';
