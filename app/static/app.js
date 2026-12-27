@@ -1691,7 +1691,7 @@
       if (value) params.set(key, value);
     });
     params.set('offset', String(offset));
-    params.set('limit', '50');
+    params.set('limit', '100');
     const result = await api('/jobs/' + encodeURIComponent(jobId) + '/screening?' + params.toString());
     let pipelineStages = [];
     try {
@@ -1703,10 +1703,12 @@
     }
     const previous = append && state.lastApplicantScreening?.jobId === jobId
       ? state.lastApplicantScreening.applicants : [];
+    const selectedIds = append && state.lastApplicantScreening?.jobId === jobId
+      ? [...(state.lastApplicantScreening.selectedIds || [])] : [];
     const apps = append ? previous.concat(result.applicants || []) : (result.applicants || []);
     state.lastApplicantScreening = {
       jobId, filters, applicants: apps, filtered: result.filtered_applicants,
-      total: result.total_applicants, hasMore: result.has_more,
+      total: result.total_applicants, hasMore: result.has_more, selectedIds,
     };
     const job = (state.lastJobs || []).find(item => item.id === jobId);
     const statusCounts = result.status_counts || {};
@@ -1747,14 +1749,22 @@
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
       : '';
     const filterStageMap = new Map((pipelineStages || []).map(stage => [stage.stage_key, stage.name]));
+    for (const key of Object.keys(stageCounts)) {
+      if (!filterStageMap.has(key)) {
+        filterStageMap.set(key, reservedStageNames[key] || key.replaceAll('-',' ').replaceAll('_',' '));
+      }
+    }
     if (!filterStageMap.has('shortlisted')) filterStageMap.set('shortlisted', 'Shortlisted');
     if (!filterStageMap.has('not-selected')) filterStageMap.set('not-selected', 'Not selected');
-    const filterStages = pipelineStages.length
-      ? [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}))
-      : Object.keys(stageCounts).map(key => ({
-          stage_key:key,
-          name:filterStageMap.get(key) || reservedStageNames[key] || key.replaceAll('-',' ')
-        }));
+    const filterStages = [...filterStageMap.entries()].map(([stage_key,name]) => ({stage_key,name}));
+    const bulkStageOptions = filterStages.map(stage =>
+      '<option value="' + esc(stage.stage_key) + '">' + esc(stage.name) + '</option>'
+    ).join('');
+    const bulkToolbar = '<div class="applicant-bulk-toolbar">' +
+      '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>Select up to 100 students, then move them together.</small></div>' +
+      '<select class="filter-select" id="applicant-bulk-stage"><option value="">Move selected to…</option>' + bulkStageOptions + '</select>' +
+      '<button type="button" class="button button-secondary" data-action="bulk-move-applicants" data-id="' + esc(jobId) + '">Move selected</button>' +
+      '</div>';
     const stageFilterOptions = filterStages.map(stage =>
       '<option value="' + esc(stage.stage_key) + '"' + (filters.stage_filter === stage.stage_key ? ' selected' : '') + '>' + esc(stage.name) + '</option>'
     ).join('');
@@ -1781,6 +1791,7 @@
           '</div><small>Based on the profile and parsed resume, where available. This does not verify skill ability.</small></div>'
         : '<div class="skill-evidence"><small>No required skills have been added to this job listing.</small></div>';
       const currentStage = configuredStageNames[a.pipeline_stage_key] || reservedStageNames[a.pipeline_stage_key] || String(a.pipeline_stage_key || 'registration').replaceAll('-',' ');
+      const isSelected = selectedIds.includes(a.id);
       const options = ['shortlisted','interview','offered','hired','rejected'].map(value =>
         '<option value="' + value + '">' + value.replaceAll('_',' ') + '</option>'
       ).join('');
@@ -1795,6 +1806,7 @@
         : '<label>Move to next step<select class="filter-select application-status-select" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">' +
           '<option value="">Choose next step…</option>' + options + '</select></label>';
       return '<article class="candidate-pipeline-card">' +
+        '<label class="candidate-bulk-select"><input type="checkbox" class="applicant-select-checkbox" value="' + esc(a.id) + '"' + (isSelected ? ' checked' : '') + '><span>Select</span></label>' +
         '<div class="candidate-identity"><span class="candidate-avatar">' + initials(student.full_name || 'Student') + '</span>' +
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
         '<small>' + esc(skills) + '</small></div></div>' +
@@ -1838,7 +1850,7 @@
       '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
     openModal('<span class="section-kicker">Applicants · ' + esc(job?.target_organization_name || 'Campus hiring') + '</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
       '<p class="form-intro">Review applicants, compare role skills, shortlist candidates and move them through each configured round.</p>' +
-      applicantOverview + stageOverview + filterForm +
+      applicantOverview + stageOverview + bulkToolbar + filterForm +
       (cards ? '<div class="candidate-pipeline-list">' + cards + '</div>' : empty) + more + ranking);
   }
 
@@ -2177,6 +2189,20 @@
       else if(a==='toggle-student-verify'){await api(`/institutions/students/${id}/verification`,{method:'PATCH',body:JSON.stringify({is_verified:action.dataset.value==='true'})});toast('Verification updated');navigate('students');}
       else if(a==='screening-more'){const current=state.lastApplicantScreening;if(current&&current.jobId===id)await viewApplicants(id,current.filters,current.applicants.length,true);}
       else if(a==='reset-applicant-screening'){await viewApplicants(id,{},0,false);}
+      else if(a==='bulk-move-applicants'){
+        const current=state.lastApplicantScreening;
+        const selectedIds=current?.jobId===id?[...(current.selectedIds||[])]:[];
+        const stageKey=document.getElementById('applicant-bulk-stage')?.value||'';
+        if(!selectedIds.length){toast('Select applicants','Choose at least one student first.','error');return;}
+        if(selectedIds.length>100){toast('Too many selected','Move up to 100 applicants at a time.','error');return;}
+        if(!stageKey){toast('Choose a hiring stage','Select the stage for these applicants.','error');return;}
+        const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
+          method:'PATCH',
+          body:JSON.stringify({application_ids:selectedIds,stage_key:stageKey})
+        });
+        toast('Applicants moved',`${result.updated_count} students moved to ${(result.stage_names||[]).join(', ')}.`);
+        await viewApplicants(id,current.filters);
+      }
       else if(a==='rank-candidates'){
         const filters=currentApplicantScreeningFilters();
         const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
@@ -2215,6 +2241,26 @@
 
   document.addEventListener('change',async e=>{
     try{
+      if(e.target.classList.contains('applicant-select-checkbox')){
+        const current=state.lastApplicantScreening;
+        if(current){
+          const selected=new Set(current.selectedIds||[]);
+          if(e.target.checked){
+            if(selected.size>=100){
+              e.target.checked=false;
+              toast('Selection limit reached','Move up to 100 applicants at a time.','error');
+              return;
+            }
+            selected.add(e.target.value);
+          }else{
+            selected.delete(e.target.value);
+          }
+          current.selectedIds=[...selected];
+          const count=document.getElementById('applicant-bulk-selection-count');
+          if(count)count.textContent=selected.size+' selected';
+        }
+        return;
+      }
       if(e.target.id==='job-type-filter'){filterStudentJobs();return;}
       if(e.target.matches?.('[data-platform-access-status]')){
         const select=e.target,previous=select.dataset.currentStatus||select.value,next=select.value,id=select.dataset.id;
