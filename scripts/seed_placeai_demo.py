@@ -112,7 +112,7 @@ def validate_demo_environment(confirm: bool) -> None:
     raw_url = os.getenv("DATABASE_URL", "").strip()
     if not confirm:
         raise SystemExit("Refusing to seed: pass --confirm-demo-environment explicitly.")
-    if settings.environment != "test" or os.getenv("PLACEAI_DEMO_MODE", "").lower() != "true":
+    if settings.environment != "test" or os.getenv("ENVIRONMENT", "").lower() != "test" or os.getenv("PLACEAI_DEMO_MODE", "").lower() != "true":
         raise SystemExit("Refusing to seed: this must be a dedicated ENVIRONMENT=test demo service.")
     if os.getenv("DEMO_SEED_CONFIRMATION") != "PLACEAI_DEMO_ONLY":
         raise SystemExit("Refusing to seed: DEMO_SEED_CONFIRMATION is missing.")
