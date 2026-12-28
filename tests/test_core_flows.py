@@ -970,3 +970,56 @@ def test_mock_interview_server_issued_session_integrity(monkeypatch):
     dashboard = client.get("/students/dashboard", headers=auth(student))
     assert dashboard.status_code == 200
     assert dashboard.json()["interviews_completed"] == scored_before + 1
+
+
+def test_demo_recruiter_can_sign_in_with_reserved_showcase_email():
+    from unittest.mock import patch
+
+    email = "showcase-recruiter@placeai.test"
+    password = "DemoRecruiter-TestPass123!"
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).first()
+        if user is None:
+            user = User(
+                email=email,
+                username="showcase-recruiter",
+                hashed_password=get_hashed_password(password),
+                role=UserRole.recruiter,
+                is_active=True,
+                email_verified=True,
+                must_change_password=False,
+            )
+            db.add(user)
+        else:
+            user.hashed_password = get_hashed_password(password)
+            user.role = UserRole.recruiter
+            user.is_active = True
+            user.email_verified = True
+            user.must_change_password = False
+        db.commit()
+    finally:
+        db.close()
+
+    # The demo account uses a deliberately non-deliverable .test identity.
+    # It must still pass both login request models, without relaxing signup validation.
+    with patch("app.routers.access._deliver_controlled_login"):
+        role_login = client.post("/auth/login-role", json={
+            "email": email,
+            "password": password,
+            "role": "recruiter",
+        })
+    assert role_login.status_code == 200, role_login.text
+    assert role_login.json()["access_token"]
+
+    me = client.get("/auth/me", headers=auth(role_login.json()["access_token"]))
+    assert me.status_code == 200, me.text
+    assert me.json()["email"] == email
+    assert me.json()["role"] == "recruiter"
+
+    standard_login = client.post("/auth/login-json", json={
+        "email": email,
+        "password": password,
+    })
+    assert standard_login.status_code == 200, standard_login.text
+    assert standard_login.json()["access_token"]
