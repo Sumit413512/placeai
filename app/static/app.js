@@ -2149,15 +2149,16 @@
       else if(a==='open-org-form')openOrgForm();
       else if(a==='seed-demo-showcase'){
         if(!window.confirm('Create or refresh the isolated 100-candidate synthetic hiring showcase? These demo students are inactive and unverified and will be kept under a dedicated demo campus and recruiter.'))return;
-        el.disabled=true;
-        const originalLabel=el.textContent;
-        el.textContent='Preparing demo profiles…';
+        if(action.disabled)return;
+        const originalLabel=action.textContent;
+        action.disabled=true;
+        action.textContent='Preparing demo profiles…';
         try{
           const totals={new_candidates:0,already_existing:0,applications_created_or_updated:0};
           let result=null;
           let recruiterPassword=null;
           for(let batch=1;batch<=5;batch++){
-            el.textContent='Preparing '+Math.min(batch*20,100)+' / 100 candidates…';
+            action.textContent='Preparing '+Math.min(batch*20,100)+' / 100 candidates…';
             const batchResult=await api('/platform/demo-showcase/seed?batch_number='+batch,{method:'POST',body:JSON.stringify({})});
             totals.new_candidates+=Number(batchResult.new_candidates||0);
             totals.already_existing+=Number(batchResult.already_existing||0);
@@ -2173,8 +2174,10 @@
           openModal('<span class="section-kicker">Demo workspace ready</span><h2>100 synthetic candidates prepared</h2><p class="form-intro">Recruiter login: '+esc(result.recruiter_email)+'</p><div class="metric-grid"><article class="metric-card"><small>New candidates</small><strong>'+esc(String(result.new_candidates))+'</strong></article><article class="metric-card"><small>Existing demo candidates</small><strong>'+esc(String(result.already_existing))+'</strong></article><article class="metric-card"><small>Applications prepared</small><strong>'+esc(String(result.applications_created_or_updated))+'</strong></article></div>'+passwordBlock+'<p class="table-secondary">'+esc(result.notice||'Synthetic demo data only.')+'</p>');
           toast('Demo workspace ready','The synthetic recruiter dataset is available in its separate demo campus.');
         }finally{
-          el.disabled=false;
-          el.textContent=originalLabel;
+          if(action.isConnected){
+            action.disabled=false;
+            action.textContent=originalLabel;
+          }
         }
       }
       else if(a==='open-admin-form')openAdminForm(id);
