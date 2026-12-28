@@ -78,7 +78,7 @@ def test_platform_admin_can_create_demo_workspace_and_get_a_one_time_password(
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["total_candidates"] == 100
-    assert payload["new_candidates"] == 100
+    assert payload["new_candidates"] == 20
     assert payload["recruiter_email"] == "showcase-recruiter@placeai.test"
     assert len(payload["temporary_password"]) >= 24
     assert captured["organization_slug"] == "placeai-demo-campus"
