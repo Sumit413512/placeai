@@ -1585,7 +1585,7 @@
     } else if (view === 'dashboard') {
       setPage('Overview','Platform control'); setContextAction('Add institution','open-org-form');
       const o=await api('/platform/overview');
-      $('#app-content').innerHTML = `${pageHead('Platform overview','Tenant and controlled-access operating metrics.','Add institution','open-org-form')}<div class="metric-grid"><article class="metric-card"><small>Institutions</small><strong>${o.organizations}</strong><span>Active platform tenants</span></article><article class="metric-card"><small>Students</small><strong>${o.students}</strong><span>Registered student users</span></article><article class="metric-card"><small>Recruiters</small><strong>${o.recruiters}</strong><span>Controlled recruiter accounts</span></article><article class="metric-card"><small>Active jobs</small><strong>${o.active_jobs}</strong><span>${o.applications} applications recorded</span></article><article class="metric-card"><small>Access requests</small><strong>${o.access_requests}</strong><span>Privileged workspace requests awaiting review</span></article></div>`;
+      $('#app-content').innerHTML = `${pageHead('Platform overview','Tenant and controlled-access operating metrics.','Add institution','open-org-form')}<div class="applicant-bulk-toolbar"><div><strong>Recruiter showcase</strong><small>Create 100 fictional candidate profiles, watermarked PDF resumes and a separate demo-only company workspace. Uses the existing deployment and database.</small></div><button type="button" class="button button-secondary" data-action="seed-demo-showcase">Create / refresh 100 demo candidates</button></div><div class="metric-grid"><article class="metric-card"><small>Institutions</small><strong>${o.organizations}</strong><span>Active platform tenants</span></article><article class="metric-card"><small>Students</small><strong>${o.students}</strong><span>Registered student users</span></article><article class="metric-card"><small>Recruiters</small><strong>${o.recruiters}</strong><span>Controlled recruiter accounts</span></article><article class="metric-card"><small>Active jobs</small><strong>${o.active_jobs}</strong><span>${o.applications} applications recorded</span></article><article class="metric-card"><small>Access requests</small><strong>${o.access_requests}</strong><span>Privileged workspace requests awaiting review</span></article></div>`;
     } else if (view === 'content-review') {
       setPage('Learning content review','Platform control'); setContextAction();
       const data=await api('/platform/learning-content-review');
@@ -1837,7 +1837,7 @@
         '<small>' + esc(skills) + '</small>' +
         '<div class="candidate-document-actions">' +
         (student.resume_download_url ? '<button class="row-button primary" type="button" data-action="preview-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">View resume PDF</button><button class="row-button" type="button" data-action="download-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Download</button>' : '<span class="table-secondary">Resume not uploaded</span>') +
-        '<button class="row-button" type="button" data-action="download-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Insights PDF</button>' +
+        '<button class="row-button" type="button" data-action="preview-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">View insights</button><button class="row-button" type="button" data-action="download-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Insights PDF</button>' +
         (a.status === 'rejected' ? '<span class="status-badge status-rejected">Not selected</span>' : '') +
         '</div></div></div>' +
         skillEvidence +
@@ -2150,6 +2150,24 @@
       else if(a==='open-recruiter-form')openRecruiterForm();
       else if(a==='open-drive-form')openDriveForm(id);
       else if(a==='open-org-form')openOrgForm();
+      else if(a==='seed-demo-showcase'){
+        if(!window.confirm('Create or refresh the isolated 100-candidate synthetic hiring showcase? These demo students are inactive and unverified and will be kept under a dedicated demo campus and recruiter.'))return;
+        el.disabled=true;
+        const originalLabel=el.textContent;
+        el.textContent='Preparing demo profiles…';
+        try{
+          const result=await api('/platform/demo-showcase/seed',{method:'POST',body:JSON.stringify({})});
+          await navigate('dashboard');
+          const passwordBlock=result.temporary_password
+            ? '<p><strong>One-time demo recruiter password</strong></p><p><code style="overflow-wrap:anywhere">'+esc(result.temporary_password)+'</code></p><p class="table-secondary">Save this password now. It will not be shown again.</p>'
+            : '<p class="table-secondary">The demo recruiter already exists, so its password cannot be displayed again. Use the normal password reset flow if access is needed.</p>';
+          openModal('<span class="section-kicker">Demo workspace ready</span><h2>100 synthetic candidates prepared</h2><p class="form-intro">Recruiter login: '+esc(result.recruiter_email)+'</p><div class="metric-grid"><article class="metric-card"><small>New candidates</small><strong>'+esc(String(result.new_candidates??0))+'</strong></article><article class="metric-card"><small>Existing demo candidates</small><strong>'+esc(String(result.already_existing??0))+'</strong></article><article class="metric-card"><small>Applications prepared</small><strong>'+esc(String(result.applications_created_or_updated??0))+'</strong></article></div>'+passwordBlock+'<p class="table-secondary">'+esc(result.notice||'Synthetic demo data only.')+'</p>');
+          toast('Demo workspace ready','The synthetic recruiter dataset is available in its separate demo campus.');
+        }finally{
+          el.disabled=false;
+          el.textContent=originalLabel;
+        }
+      }
       else if(a==='open-admin-form')openAdminForm(id);
       else if(a==='view-platform-registration'){const d=await api(`/platform/registrations/${encodeURIComponent(id)}`);openModal(platformRegistrationDetailHtml(d));}
       else if(a==='preview-learning-content'){await previewLearningContent(action.dataset.kind,id);}
