@@ -69,6 +69,9 @@ def test_screening_exposes_resume_link_and_recruiter_can_download(resume_context
     assert response.status_code == 200
     row = response.json()["applicants"][0]
     assert row["student"]["resume_download_url"] == f"/jobs/{job_id}/applicants/{application_id}/resume"
+    # FastAPI is absent from the standalone skills list but is explicitly evidenced in a project.
+    assert "FastAPI" in row["matched_skills"]
+    assert row["skills_not_listed"] == ["Docker"]
     download = client.get(row["student"]["resume_download_url"])
     assert download.status_code == 200
     assert download.content.startswith(b"%PDF")

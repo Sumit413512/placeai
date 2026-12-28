@@ -546,10 +546,17 @@ def download_applicant_insights_pdf(
     parsed = resume.ai_parsed_data if resume else {}
     parsed = parsed if isinstance(parsed, dict) else {}
     required = [str(x) for x in (job.required_skills or []) if str(x).strip()]
-    parsed_skills = parsed.get("skills") if isinstance(parsed.get("skills"), list) else []
-    evidence = {str(x).casefold() for x in list(student.skills or []) + parsed_skills}
-    matched = [x for x in required if x.casefold() in evidence]
-    gaps = [x for x in required if x.casefold() not in evidence]
+    candidate_evidence = application_out(application)
+    matched = list(candidate_evidence.matched_skills or [])
+    gaps = list(candidate_evidence.skills_not_listed or [])
+    score_is_demo = str(application.ai_match_reasoning or "").startswith("DEMO ONLY:")
+    score_label = "Illustrative demo match score" if score_is_demo else "AI job-match score"
+    assessment_heading = "Demo score explanation (synthetic)" if score_is_demo else "AI assessment"
+    decision_heading = (
+        "Demo outcome explanation (synthetic)"
+        if str(application.recruiter_notes or "").startswith("DEMO ONLY:")
+        else "Recruiter decision rationale"
+    )
     output = BytesIO()
     doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm, topMargin=18*mm, bottomMargin=18*mm, title="Candidate evidence review")
     styles = getSampleStyleSheet()
@@ -559,15 +566,15 @@ def download_applicant_insights_pdf(
         Paragraph(escape(job.title) + " · " + escape(profile.company_name or "Recruiter"), styles["Heading2"]),
         Paragraph("Candidate: " + escape(student.full_name or "Student"), styles["Normal"]),
         Paragraph("Application status: " + escape(application.status.value if hasattr(application.status, "value") else str(application.status)), styles["Normal"]),
-        Paragraph("AI job-match score: " + (f"{application.ai_match_score:.1f}/100" if application.ai_match_score is not None else "Not scored"), styles["Normal"]),
+        Paragraph(escape(score_label) + ": " + (f"{application.ai_match_score:.1f}/100" if application.ai_match_score is not None else "Not scored"), styles["Normal"]),
         Spacer(1, 8),
         Paragraph("Role requirements evidence", styles["Subhead"]),
         Paragraph("Required skills found in profile/resume: " + escape(", ".join(matched) if matched else "None evidenced in supplied data"), styles["Normal"]),
         Paragraph("Required skills not found in supplied data: " + escape(", ".join(gaps) if gaps else "No listed gaps"), styles["Normal"]),
         Paragraph("Not found in supplied data does not prove the candidate lacks a skill.", styles["Italic"]),
-        Paragraph("AI assessment", styles["Subhead"]),
+        Paragraph(assessment_heading, styles["Subhead"]),
         Paragraph(escape(application.ai_match_reasoning or "No AI explanation is available. Review the resume and job requirements manually."), styles["BodyText"]),
-        Paragraph("Recruiter decision rationale", styles["Subhead"]),
+        Paragraph(decision_heading, styles["Subhead"]),
         Paragraph(escape(application.recruiter_notes or "No recruiter-authored decision reason has been recorded. This report does not infer the reason for rejection from the AI score."), styles["BodyText"]),
         Paragraph("Resume evidence summary", styles["Subhead"]),
         Paragraph(escape(str(parsed.get("summary") or "No parsed resume summary is available.")), styles["BodyText"]),
