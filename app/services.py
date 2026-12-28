@@ -74,14 +74,36 @@ def application_out(application: Application) -> ApplicationOut:
             value = str(skill).strip()
             if value:
                 evidence_by_key.setdefault(value.casefold(), value)
-        out.matched_skills = [
-            skill for skill in out.required_skills
-            if str(skill).strip().casefold() in evidence_by_key
-        ]
-        out.skills_not_listed = [
-            skill for skill in out.required_skills
-            if str(skill).strip().casefold() not in evidence_by_key
-        ]
+
+        # Skills can be evidenced inside project technologies, experience,
+        # achievements, certifications or education, not only in a skills list.
+        evidence_fragments = []
+        for section in ("projects", "experience", "achievements", "certifications", "education"):
+            rows = parsed_resume.get(section)
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, str):
+                    evidence_fragments.append(row)
+                elif isinstance(row, dict):
+                    for value in row.values():
+                        if isinstance(value, str):
+                            evidence_fragments.append(value)
+                        elif isinstance(value, list):
+                            evidence_fragments.extend(str(item) for item in value if isinstance(item, (str, int, float)))
+        resume_evidence_text = " ".join(evidence_fragments).casefold()
+
+        def has_resume_evidence(skill: object) -> bool:
+            value = str(skill).strip()
+            if not value:
+                return False
+            if value.casefold() in evidence_by_key:
+                return True
+            pattern = r"(?<![a-z0-9])" + re.escape(value) + r"(?![a-z0-9])"
+            return re.search(pattern, resume_evidence_text, flags=re.IGNORECASE) is not None
+
+        out.matched_skills = [skill for skill in out.required_skills if has_resume_evidence(skill)]
+        out.skills_not_listed = [skill for skill in out.required_skills if not has_resume_evidence(skill)]
         out.student = StudentBasicOut(
             id=s.id,
             full_name=s.full_name,
@@ -96,7 +118,6 @@ def application_out(application: Application) -> ApplicationOut:
             is_verified=bool(s.is_verified),
         )
     return out
-
 
 def _norm_set(values) -> set[str]:
     return {str(v).strip().lower() for v in (values or []) if str(v).strip()}
