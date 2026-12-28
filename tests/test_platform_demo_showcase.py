@@ -63,9 +63,13 @@ def test_platform_admin_can_create_demo_workspace_and_get_a_one_time_password(
         return {
             "job_id": "demo-job-id",
             "total_candidates": 100,
-            "new_candidates": 100,
+            "new_candidates": 20,
             "already_existing": 0,
-            "applications_created_or_updated": 100,
+            "applications_created_or_updated": 20,
+            "batch_start": 1,
+            "batch_end": 20,
+            "batch_size": 20,
+            "is_complete": False,
         }
 
     monkeypatch.setattr(platform, "seed_showcase", fake_seed)
@@ -81,7 +85,19 @@ def test_platform_admin_can_create_demo_workspace_and_get_a_one_time_password(
     assert captured["create_workspace"] is True
     assert captured["execute"] is True
     assert captured["recruiter_password"] == payload["temporary_password"]
+    assert captured["start_number"] == 1
+    assert captured["batch_size"] == 20
+    assert payload["batch_count"] == 5
     assert "fictional" in payload["notice"]
+
+
+def test_later_batch_requires_the_first_batch_to_create_demo_workspace(platform_admin_client, monkeypatch):
+    client, _sessions = platform_admin_client
+    called = []
+    monkeypatch.setattr(platform, "seed_showcase", lambda *args, **kwargs: called.append(True))
+    response = client.post("/platform/demo-showcase/seed?batch_number=2")
+    assert response.status_code == 409
+    assert called == []
 
 
 def test_demo_refresh_rotates_password_even_when_recruiter_already_exists(

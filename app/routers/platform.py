@@ -91,12 +91,18 @@ def _record_recruiter_setup_delivery(db: Session, outcome: str, reason: str | No
 
 @router.post("/demo-showcase/seed")
 def seed_demo_showcase(
+    batch_number: int = Query(1, ge=1, le=5),
     current_user: User = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ):
     """Create or refresh an isolated, clearly synthetic recruiter showcase."""
     recruiter_email = "showcase-recruiter@placeai.test"
-    temporary_password = secrets.token_urlsafe(24)
+    batch_size = 20
+    start_number = (batch_number - 1) * batch_size + 1
+    existing_recruiter = db.query(User).filter(User.email == recruiter_email).first()
+    if batch_number > 1 and existing_recruiter is None:
+        raise HTTPException(status_code=409, detail="Start with batch 1 to create the demo recruiter and campus.")
+    temporary_password = secrets.token_urlsafe(24) if batch_number == 1 else None
     try:
         result = seed_showcase(
             db,
@@ -105,6 +111,8 @@ def seed_demo_showcase(
             create_workspace=True,
             execute=True,
             recruiter_password=temporary_password,
+            start_number=start_number,
+            batch_size=batch_size,
         )
     except RuntimeError as exc:
         db.rollback()
@@ -128,6 +136,9 @@ def seed_demo_showcase(
             "existing_candidates": result.get("already_existing", 0),
             "applications": result.get("applications_created_or_updated", 0),
             "demo_only": True,
+            "batch_number": batch_number,
+            "batch_start": start_number,
+            "batch_end": start_number + batch_size - 1,
         },
     )
     db.commit()
@@ -135,6 +146,8 @@ def seed_demo_showcase(
         **result,
         "recruiter_email": recruiter_email,
         "temporary_password": temporary_password,
+        "batch_number": batch_number,
+        "batch_count": 5,
         "data_scope": "Dedicated demo employer and campus; synthetic records only.",
         "notice": (
             "Demo identities and resumes are fictional. Student accounts are inactive "

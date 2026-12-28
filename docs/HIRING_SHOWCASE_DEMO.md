@@ -6,16 +6,17 @@ The showcase contains **100 synthetic candidate profiles** and **100 individuall
 
 A platform administrator can open the Platform Admin overview and select **Create / refresh 100 demo candidates**.
 
-The action uses the existing PlaceAI deployment and database. It does not create a paid Supabase branch, Render service or other infrastructure. It provisions a dedicated demo employer, demo campus, demo recruiter and campus-scoped demo job. The 100 synthetic student profiles, resumes and applications belong to that demo campus.
+The action uses the existing PlaceAI deployment and database. It does not create a paid Supabase branch, Render service or other infrastructure. To stay within the existing free serverless execution limits, the browser submits five sequential batches of 20 candidates and shows progress as each batch completes. The operation can be safely retried; each batch is idempotent for demo-marked records.
+
+It provisions a dedicated demo employer, demo campus, demo recruiter and campus-scoped demo job. The 100 synthetic student profiles, resumes and applications belong to that demo campus.
 
 - Candidate names are Demo Candidate 001–100 and emails use the reserved `.test` domain.
 - Student accounts are inactive and unverified.
 - Every PDF is watermarked **SYNTHETIC DEMO - NOT A REAL PERSON** and includes a footer stating it is fictional.
-- The recruiter is a separate demo-only account. A new strong temporary password is shown to the platform administrator each time the showcase is created/refreshed.
+- The recruiter is a separate demo-only account. A strong temporary password is shown to the platform administrator when batch 1 completes.
 - The job is restricted to the demo campus. Demo records do not appear in real institutions' student rosters.
-- The seed is idempotent for clearly marked demo rows and refuses to overwrite live accounts, real resumes or non-demo applications.
-- Re-running the admin action rotates the demo recruiter's password and invalidates its previous sessions.
-- No emails or external notifications are sent.
+- Only demo-prefixed rows are updated; non-demo users, resumes and applications are protected.
+- The admin action sends no emails. Refreshing rotates the demo recruiter's password and invalidates previous sessions.
 
 The demo records share the existing PlaceAI database infrastructure but remain tenant-scoped under the dedicated demo employer and campus. They are never written into genuine student accounts.
 

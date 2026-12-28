@@ -2153,12 +2153,24 @@
         const originalLabel=el.textContent;
         el.textContent='Preparing demo profiles…';
         try{
-          const result=await api('/platform/demo-showcase/seed',{method:'POST',body:JSON.stringify({})});
+          const totals={new_candidates:0,already_existing:0,applications_created_or_updated:0};
+          let result=null;
+          let recruiterPassword=null;
+          for(let batch=1;batch<=5;batch++){
+            el.textContent='Preparing '+Math.min(batch*20,100)+' / 100 candidates…';
+            const batchResult=await api('/platform/demo-showcase/seed?batch_number='+batch,{method:'POST',body:JSON.stringify({})});
+            totals.new_candidates+=Number(batchResult.new_candidates||0);
+            totals.already_existing+=Number(batchResult.already_existing||0);
+            totals.applications_created_or_updated+=Number(batchResult.applications_created_or_updated||0);
+            if(batchResult.temporary_password)recruiterPassword=batchResult.temporary_password;
+            result=batchResult;
+          }
+          result={...result,...totals,temporary_password:recruiterPassword};
           await navigate('dashboard');
           const passwordBlock=result.temporary_password
-            ? '<p><strong>One-time demo recruiter password</strong></p><p><code style="overflow-wrap:anywhere">'+esc(result.temporary_password)+'</code></p><p class="table-secondary">Save this password now. It will not be shown again.</p>'
-            : '<p class="table-secondary">The demo recruiter already exists, so its password cannot be displayed again. Use the normal password reset flow if access is needed.</p>';
-          openModal('<span class="section-kicker">Demo workspace ready</span><h2>100 synthetic candidates prepared</h2><p class="form-intro">Recruiter login: '+esc(result.recruiter_email)+'</p><div class="metric-grid"><article class="metric-card"><small>New candidates</small><strong>'+esc(String(result.new_candidates??0))+'</strong></article><article class="metric-card"><small>Existing demo candidates</small><strong>'+esc(String(result.already_existing??0))+'</strong></article><article class="metric-card"><small>Applications prepared</small><strong>'+esc(String(result.applications_created_or_updated??0))+'</strong></article></div>'+passwordBlock+'<p class="table-secondary">'+esc(result.notice||'Synthetic demo data only.')+'</p>');
+            ? '<p><strong>Demo recruiter password</strong></p><p><code style="overflow-wrap:anywhere">'+esc(result.temporary_password)+'</code></p><p class="table-secondary">Save this strong temporary password. Refreshing the showcase rotates it and invalidates the previous demo session.</p>'
+            : '<p class="table-secondary">Use the normal password reset flow if you no longer have the demo recruiter password.</p>';
+          openModal('<span class="section-kicker">Demo workspace ready</span><h2>100 synthetic candidates prepared</h2><p class="form-intro">Recruiter login: '+esc(result.recruiter_email)+'</p><div class="metric-grid"><article class="metric-card"><small>New candidates</small><strong>'+esc(String(result.new_candidates))+'</strong></article><article class="metric-card"><small>Existing demo candidates</small><strong>'+esc(String(result.already_existing))+'</strong></article><article class="metric-card"><small>Applications prepared</small><strong>'+esc(String(result.applications_created_or_updated))+'</strong></article></div>'+passwordBlock+'<p class="table-secondary">'+esc(result.notice||'Synthetic demo data only.')+'</p>');
           toast('Demo workspace ready','The synthetic recruiter dataset is available in its separate demo campus.');
         }finally{
           el.disabled=false;

@@ -583,7 +583,14 @@ def seed_showcase(
     create_workspace: bool,
     execute: bool,
     recruiter_password: str | None = None,
+    start_number: int = 1,
+    batch_size: int = CANDIDATE_COUNT,
 ) -> dict[str, int | str]:
+    if not 1 <= start_number <= CANDIDATE_COUNT:
+        raise ValueError("Demo batch start must be between 1 and 100.")
+    if not 1 <= batch_size <= CANDIDATE_COUNT:
+        raise ValueError("Demo batch size must be between 1 and 100.")
+    end_number = min(CANDIDATE_COUNT, start_number + batch_size - 1)
     settings = get_settings()
     campus = _ensure_demo_organization(
         db,
@@ -620,7 +627,8 @@ def seed_showcase(
     if execute:
         dummy_hash = get_hashed_password(secrets.token_urlsafe(40), check_breach=False)
 
-    for rank, (candidate, score, breakdown) in enumerate(scored, start=1):
+    selected_batch = scored[start_number - 1:end_number]
+    for rank, (candidate, score, breakdown) in enumerate(selected_batch, start=start_number):
         user = db.query(User).filter(User.email == candidate["email"]).first()
         if user:
             if user.role != UserRole.student or user.is_active:
@@ -763,6 +771,10 @@ def seed_showcase(
         "already_existing": existing_count,
         "new_candidates": created_count,
         "applications_created_or_updated": updated_count,
+        "batch_start": start_number,
+        "batch_end": end_number,
+        "batch_size": len(selected_batch),
+        "is_complete": end_number >= CANDIDATE_COUNT,
     }
     if execute:
         db.commit()
