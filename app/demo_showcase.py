@@ -33,6 +33,7 @@ from reportlab.pdfgen import canvas as pdf_canvas
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.login_email import SHOWCASE_RECRUITER_EMAIL
 from app.database import SessionLocal
 from app.models import (
     Application,
@@ -785,7 +786,7 @@ def seed_showcase(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create a 100-student synthetic PlaceAI hiring showcase.")
-    parser.add_argument("--recruiter-email", default="showcase-recruiter@placeai.test")
+    parser.add_argument("--recruiter-email", default=SHOWCASE_RECRUITER_EMAIL)
     parser.add_argument("--organization-slug", default="placeai-demo-campus")
     parser.add_argument("--create-demo-workspace", action="store_true")
     parser.add_argument("--execute", action="store_true", help="Commit the demo records. Without this, run a dry preview.")

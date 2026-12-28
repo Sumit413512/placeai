@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, EmailStr, Field, HttpUrl, TypeAdapter, field_validator
 
+from app.login_email import LoginEmail
+
 
 class UserRoleEnum(str, Enum):
     student = "student"
@@ -112,7 +114,7 @@ class RefreshTokenRequest(BaseModel):
 
 
 class LoginJSON(BaseModel):
-    email: EmailStr
+    email: LoginEmail
     password: str = Field(min_length=1, max_length=128)
 
 

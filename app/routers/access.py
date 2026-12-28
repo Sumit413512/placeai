@@ -20,6 +20,7 @@ from app.email_delivery import (
     smtp_transport_configured,
     transactional_email_configured,
 )
+from app.login_email import LoginEmail
 from app.models import AuditEvent, User, UserRole
 from app.rate_limit import enforce_auth_limits, enforce_rate_limit
 from app.routers.auth import _token_response, _utcnow
@@ -44,7 +45,7 @@ PUBLIC_ACCESS_MESSAGE = "Access request received. If eligible, an authorized adm
 
 
 class RoleLoginRequest(BaseModel):
-    email: EmailStr
+    email: LoginEmail
     password: str = Field(min_length=1, max_length=128)
     role: Literal["student", "recruiter", "institution_admin", "platform_admin"]
 
