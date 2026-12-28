@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from datetime import timedelta
 from typing import List, Literal
 
@@ -11,6 +12,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, defer
 
 from app.access_models import AccessRequest
+from app.demo_showcase import seed_showcase
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_platform_admin
@@ -85,6 +87,61 @@ def _unique_recruiter_username(email: str, db: Session) -> str:
 
 def _record_recruiter_setup_delivery(db: Session, outcome: str, reason: str | None) -> None:
     db.add(EmailDeliveryEvent(purpose="recruiter_setup", outcome=outcome, reason_code=reason))
+
+
+@router.post("/demo-showcase/seed")
+def seed_demo_showcase(
+    current_user: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """Create or refresh an isolated, clearly synthetic recruiter showcase."""
+    recruiter_email = "showcase-recruiter@placeai.test"
+    existing_recruiter = db.query(User).filter(User.email == recruiter_email).first()
+    temporary_password = secrets.token_urlsafe(24) if existing_recruiter is None else None
+    try:
+        result = seed_showcase(
+            db,
+            recruiter_email=recruiter_email,
+            organization_slug="placeai-demo-campus",
+            create_workspace=True,
+            execute=True,
+            recruiter_password=temporary_password,
+        )
+    except RuntimeError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Demo showcase provisioning failed safely ({type(exc).__name__}).",
+        ) from exc
+
+    record_audit(
+        db,
+        current_user,
+        "platform.demo_showcase.seeded",
+        entity_type="demo_showcase",
+        entity_id=str(result.get("job_id") or "placeai-demo-campus"),
+        metadata={
+            "total_candidates": result.get("total_candidates", 100),
+            "new_candidates": result.get("new_candidates", 0),
+            "existing_candidates": result.get("already_existing", 0),
+            "applications": result.get("applications_created_or_updated", 0),
+            "demo_only": True,
+        },
+    )
+    db.commit()
+    return {
+        **result,
+        "recruiter_email": recruiter_email,
+        "temporary_password": temporary_password,
+        "data_scope": "Dedicated demo employer and campus; synthetic records only.",
+        "notice": (
+            "Demo identities and resumes are fictional. Student accounts are inactive "
+            "and unverified. No genuine applicants are modified and no emails are sent."
+        ),
+    }
 
 
 @router.get("/overview", response_model=PlatformOverviewOut)
