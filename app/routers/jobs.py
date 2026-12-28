@@ -353,6 +353,8 @@ def screen_applicants(
     q: Optional[str] = Query(None, max_length=120),
     status_filter: Optional[str] = Query(None, max_length=24),
     stage_filter: Optional[str] = Query(None, max_length=120),
+    match_bucket: str = Query("all", pattern="^(all|strong|below|unscored)$"),
+    match_threshold: int = Query(70, ge=0, le=100),
     skill: Optional[str] = Query(None, max_length=80),
     min_cgpa: Optional[float] = Query(None, ge=0, le=10),
     max_cgpa: Optional[float] = Query(None, ge=0, le=10),
@@ -415,10 +417,10 @@ def screen_applicants(
         for stage_key, count in grouped_stages
     }
     ai_scored_applicants = base_query.filter(Application.ai_match_score.isnot(None)).count()
-    ai_strong_matches = base_query.filter(Application.ai_match_score >= 70).count()
+    ai_strong_matches = base_query.filter(Application.ai_match_score >= match_threshold).count()
     ai_below_threshold = base_query.filter(
         Application.ai_match_score.isnot(None),
-        Application.ai_match_score < 70,
+        Application.ai_match_score < match_threshold,
     ).count()
     ai_unscored_applicants = total_applicants - ai_scored_applicants
 
@@ -429,6 +431,12 @@ def screen_applicants(
     )
     if selected_status is not None:
         query = query.filter(Application.status == selected_status)
+    if match_bucket == "strong":
+        query = query.filter(Application.ai_match_score >= match_threshold)
+    elif match_bucket == "below":
+        query = query.filter(Application.ai_match_score.isnot(None), Application.ai_match_score < match_threshold)
+    elif match_bucket == "unscored":
+        query = query.filter(Application.ai_match_score.is_(None))
     if stage_filter:
         query = query.filter(Application.pipeline_stage_key == stage_filter.strip())
     if q and q.strip():
@@ -633,6 +641,180 @@ def download_applicant_insights_pdf(
         "Content-Disposition": f'attachment; filename="candidate-insights-{application.id[:8]}.pdf"',
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })
+
+
+@router.get("/{job_id}/applicants/export.pdf")
+def export_applicant_match_report(
+    job_id: str,
+    bucket: str = Query("strong", pattern="^(strong|below|unscored)$"),
+    match_threshold: int = Query(70, ge=0, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Export a recruiter-owned high-match, lower-match or unscored applicant register."""
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+
+    profile = _profile(current_user, db)
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    query = db.query(Application).join(
+        StudentProfile, Application.student_id == StudentProfile.id
+    ).filter(Application.job_id == job.id)
+    if bucket == "strong":
+        query = query.filter(Application.ai_match_score >= match_threshold)
+        title = "High match candidates"
+        bucket_note = f"AI match score at or above {match_threshold}/100"
+    elif bucket == "below":
+        query = query.filter(
+            Application.ai_match_score.isnot(None),
+            Application.ai_match_score < match_threshold,
+        )
+        title = "Lower match candidates"
+        bucket_note = f"AI match score below {match_threshold}/100"
+    else:
+        query = query.filter(Application.ai_match_score.is_(None))
+        title = "Candidates awaiting AI screening"
+        bucket_note = "No AI match score is available yet"
+
+    candidate_count = query.count()
+    if candidate_count > 2000:
+        raise HTTPException(
+            status_code=413,
+            detail="This register contains more than 2,000 candidates. Apply filters and export a smaller group.",
+        )
+    rows = query.order_by(
+        Application.ai_match_score.desc().nullslast(),
+        Application.applied_at.desc(),
+        Application.id.asc(),
+    ).all()
+
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output, pagesize=landscape(A4),
+        rightMargin=9*mm, leftMargin=9*mm, topMargin=10*mm, bottomMargin=12*mm,
+        title=f"PlaceAI - {title}", author="PlaceAI",
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "RegisterTitle", parent=styles["Title"], fontSize=16, leading=19,
+        textColor=colors.HexColor("#17345c"), alignment=0, spaceAfter=3,
+    )
+    meta_style = ParagraphStyle(
+        "RegisterMeta", parent=styles["Normal"], fontSize=8, leading=10,
+        textColor=colors.HexColor("#536174"), spaceAfter=2,
+    )
+    header_style = ParagraphStyle(
+        "RegisterHeader", parent=styles["Normal"], fontName="Helvetica-Bold",
+        fontSize=6.5, leading=7.5, textColor=colors.white,
+    )
+    cell_style = ParagraphStyle(
+        "RegisterCell", parent=styles["Normal"], fontSize=6.2, leading=7.4,
+        textColor=colors.HexColor("#243247"), wordWrap="CJK",
+    )
+    muted_style = ParagraphStyle(
+        "RegisterMutedCell", parent=cell_style, textColor=colors.HexColor("#5b6675"),
+    )
+
+    def cell(value: object, muted: bool = False) -> Paragraph:
+        rendered = escape(str(value if value not in (None, "") else "—")).replace("\n", "<br/>")
+        return Paragraph(rendered, muted_style if muted else cell_style)
+
+    table_data = [[
+        Paragraph("Candidate", header_style),
+        Paragraph("College", header_style),
+        Paragraph("Education / branch", header_style),
+        Paragraph("Year", header_style),
+        Paragraph("CGPA", header_style),
+        Paragraph("AI match", header_style),
+        Paragraph("Required skills evidenced", header_style),
+        Paragraph("Evidence not found", header_style),
+        Paragraph("Hiring status", header_style),
+        Paragraph("Shortlisting remark", header_style),
+    ]]
+    progressed_states = {"shortlisted", "interview", "offered", "hired"}
+    for application in rows:
+        student = application.student
+        evidence = application_out(application)
+        score = application.ai_match_score
+        status_value = application.status.value if hasattr(application.status, "value") else str(application.status)
+        if status_value in progressed_states:
+            remark = "Already progressed"
+        elif score is not None and score >= match_threshold:
+            remark = "High match - shortlist review"
+        elif score is not None:
+            remark = "Below threshold - human review"
+        else:
+            remark = "Not scored - manual review"
+        education = " / ".join(
+            value for value in (
+                getattr(student, "degree", None) if student else None,
+                getattr(student, "branch", None) if student else None,
+            ) if value
+        )
+        table_data.append([
+            cell(student.full_name if student else None),
+            cell(student.college if student else None, True),
+            cell(education),
+            cell(getattr(student, "graduation_year", None) if student else None),
+            cell(getattr(student, "cgpa", None) if student else None),
+            cell(f"{float(score):.1f}/100" if score is not None else "Not scored"),
+            cell(", ".join(evidence.matched_skills or []) or "None evidenced"),
+            cell(", ".join(evidence.skills_not_listed or []) or "No listed gaps"),
+            cell(status_value.replace("_", " ")),
+            cell(remark),
+        ])
+
+    table = LongTable(
+        table_data,
+        colWidths=[27*mm, 38*mm, 34*mm, 12*mm, 13*mm, 16*mm, 38*mm, 34*mm, 22*mm, 37*mm],
+        repeatRows=1, splitByRow=1, hAlign="LEFT",
+    )
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17345c")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#d5dce6")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f4f7fb")]),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    generated_at = datetime.now(timezone.utc).strftime("%d %b %Y %H:%M UTC")
+    story = [
+        Paragraph("PlaceAI | " + escape(title), title_style),
+        Paragraph(escape(job.title) + " · " + escape(profile.company_name or "Recruiter"), meta_style),
+        Paragraph(f"{candidate_count} candidates · {escape(bucket_note)} · Generated {generated_at}", meta_style),
+        Spacer(1, 5),
+        table,
+        Spacer(1, 7),
+        Paragraph(
+            "Match buckets organize applications for recruiter efficiency. A high score prompts human shortlist review, not automatic selection. "
+            "A lower score or missing resume evidence is not proof that a candidate lacks a skill. Record final hiring decisions through authorized human review.",
+            meta_style,
+        ),
+    ]
+    doc.build(story)
+    pdf_bytes = output.getvalue()
+    if not pdf_bytes.startswith(b"%PDF-"):
+        raise HTTPException(status_code=500, detail="Could not generate the applicant register PDF")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="placeai-{bucket}-applicants.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Length": str(len(pdf_bytes)),
+        },
+    )
 
 
 @router.get("/{job_id}/applicants", response_model=List[ApplicationOut])

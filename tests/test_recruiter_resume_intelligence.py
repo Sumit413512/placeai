@@ -88,6 +88,31 @@ def test_rejected_candidate_insights_pdf_contains_evidence_review(resume_context
     assert "attachment" in response.headers["content-disposition"]
 
 
+def test_applicant_match_buckets_and_pdf_register_export(resume_context):
+    client, job_id, application_id = resume_context
+    lower = client.get(f"/jobs/{job_id}/screening?match_bucket=below&match_threshold=70")
+    assert lower.status_code == 200
+    assert lower.json()["filtered_applicants"] == 1
+    assert lower.json()["ai_below_threshold"] == 1
+    assert lower.json()["applicants"][0]["id"] == application_id
+
+    strong = client.get(f"/jobs/{job_id}/screening?match_bucket=strong&match_threshold=70")
+    assert strong.status_code == 200
+    assert strong.json()["filtered_applicants"] == 0
+
+    exported = client.get(f"/jobs/{job_id}/applicants/export.pdf?bucket=below&match_threshold=70")
+    assert exported.status_code == 200
+    assert exported.content.startswith(b"%PDF-")
+    assert exported.headers["content-type"] == "application/pdf"
+    assert "placeai-below-applicants.pdf" in exported.headers["content-disposition"]
+    assert exported.headers["cache-control"] == "private, no-store"
+
+
+def test_applicant_match_register_rejects_invalid_bucket(resume_context):
+    client, job_id, _application_id = resume_context
+    assert client.get(f"/jobs/{job_id}/applicants/export.pdf?bucket=all").status_code == 422
+
+
 def test_resume_and_insights_routes_are_scoped_to_recruiter_owned_job(resume_context):
     client, _job_id, application_id = resume_context
     assert client.get(f"/jobs/not-owned/applicants/{application_id}/resume").status_code == 404
