@@ -454,6 +454,7 @@ def _ensure_demo_recruiter(
     email: str,
     employer: Organization,
     create: bool,
+    execute: bool,
 ) -> tuple[User, RecruiterProfile]:
     email = email.strip().lower()
     if not email.endswith(".test") or not re.search(r"(demo|showcase)", email):
@@ -466,18 +467,23 @@ def _ensure_demo_recruiter(
                 f"Demo recruiter '{email}' does not exist. Re-run with --create-demo-workspace."
             )
         password = os.getenv("PLACEAI_DEMO_RECRUITER_PASSWORD", "")
-        if len(password) < 14:
+        if execute and len(password) < 14:
             raise RuntimeError(
                 "Set PLACEAI_DEMO_RECRUITER_PASSWORD to a strong password (14+ characters) "
                 "before creating the demo recruiter."
             )
+        password_hash = (
+            get_hashed_password(password, check_breach=False)
+            if execute
+            else "dry-run-password-hash-not-committed"
+        )
         username = "showcase-recruiter"
         if db.query(User).filter(User.username == username).first():
             username = "showcase-recruiter-" + uuid.uuid4().hex[:8]
         user = User(
             email=email,
             username=username,
-            hashed_password=get_hashed_password(password, check_breach=False),
+            hashed_password=password_hash,
             role=UserRole.recruiter,
             organization_id=employer.id,
             is_active=True,
@@ -576,6 +582,7 @@ def seed_showcase(
         email=recruiter_email,
         employer=employer,
         create=create_workspace,
+        execute=execute,
     )
     job = _get_or_create_job(db, recruiter)
 
