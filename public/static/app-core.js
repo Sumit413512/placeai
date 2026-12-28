@@ -1738,13 +1738,10 @@
       .reduce((sum, [, count]) => sum + Number(count || 0), 0);
     const applicantOverview = '<div class="applicant-overview-grid">' +
       '<article><span>Total applicants</span><strong>' + esc(String(result.total_applicants)) + '</strong></article>' +
-      '<article><span>Good AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>Score 70 or higher</small></article>' +
-      '<article><span>Below match score</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Score below 70</small></article>' +
-      '<article><span>Not yet scored</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI ranking to score</small></article>' +
+      '<article><span>High AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>At selected threshold</small></article>' +
+      '<article><span>Lower AI matches</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Below selected threshold</small></article>' +
+      '<article><span>Awaiting AI score</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI screening</small></article>' +
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
-      '<article><span>Reached an interview</span><strong>' + esc(String(interviewApplicants)) + '</strong></article>' +
-      '<article><span>Selected</span><strong>' + esc(String(statusCounts.hired || 0)) + '</strong></article>' +
-      '<article><span>Not selected</span><strong>' + esc(String(statusCounts.rejected || 0)) + '</strong></article>' +
       '</div>';
     const matchActions = '<div class="applicant-bulk-toolbar"><div><strong>AI match groups</strong><small>Scores organize candidates; recruiters make hiring decisions.</small></div>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
@@ -1848,7 +1845,7 @@
         '<div class="candidate-stage-action">' + stageControl + '</div></article>';
     }).join('');
     const f = key => esc(filters[key] ?? '');
-    const filterForm = '<form id="applicant-screening-filters" data-job="' + esc(jobId) + '" class="form-stack">' +
+    const filterForm = '<details class="screening-filter-details" style="margin:12px 0;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:650">Advanced filters</summary><form id="applicant-screening-filters" data-job="' + esc(jobId) + '" class="form-stack" style="margin-top:12px">' +
       '<div class="form-two"><label>Search applicants<input class="field-input" name="q" maxlength="120" value="' + f('q') + '" placeholder="Name, college, degree or branch"></label>' +
       '<label>Application status<select class="filter-select" name="status_filter"><option value="">All statuses</option>' +
       ['applied','shortlisted','interview','offered','hired','rejected','withdrawn'].map(value =>
@@ -1872,7 +1869,7 @@
       '<div class="form-three"><label>Graduation year from<input class="field-input" name="graduation_year_from" type="number" min="1970" max="2100" value="' + f('graduation_year_from') + '"></label>' +
       '<label>Graduation year to<input class="field-input" name="graduation_year_to" type="number" min="1970" max="2100" value="' + f('graduation_year_to') + '"></label>' +
       '<div class="form-footer"><button class="button button-primary" type="submit">Apply filters</button>' +
-      '<button class="button button-secondary" type="button" data-action="reset-applicant-screening" data-id="' + esc(jobId) + '">Reset</button></div></div></form>';
+      '<button class="button button-secondary" type="button" data-action="reset-applicant-screening" data-id="' + esc(jobId) + '">Reset</button></div></div></form></details>';
     const empty = result.filtered_applicants
       ? emptyState('AP','No applicants on this page','Load the next page or adjust the screening filters.')
       : emptyState('AP',result.total_applicants ? 'No matching applicants' : 'No applicants yet',

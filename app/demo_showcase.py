@@ -500,7 +500,7 @@ def _ensure_demo_recruiter(
         if len(recruiter_password) < 14:
             raise RuntimeError("The demo recruiter password must contain at least 14 characters.")
         user.hashed_password = get_hashed_password(recruiter_password, check_breach=False)
-        user.must_change_password = True
+        user.must_change_password = False
         user.auth_version = int(user.auth_version or 1) + 1
         db.query(RefreshSession).filter(
             RefreshSession.user_id == user.id,
