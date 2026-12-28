@@ -12,7 +12,7 @@ The hiring showcase dataset is synthetic and exists only to demonstrate the recr
 - Illustrative match scores using the same 30/25/20/15/10 category weighting as the recruiter AI ranking rubric.
 - A demonstration funnel: 5 hired, 8 offered, 12 interview, 15 shortlisted and 60 not selected. The not-selected reason explicitly states that missing resume evidence does not prove a candidate lacks a skill.
 
-All candidate emails use the reserved `.test` domain; student accounts are inactive, no emails or notifications are sent, and no existing real resume or application may be overwritten.
+All candidate emails use the reserved `.test` domain; student accounts are inactive and their profiles are not marked as verified students. No emails or notifications are sent, and no existing real resume or application may be overwritten.
 
 ## Run a dry preview
 

@@ -632,7 +632,7 @@ def seed_showcase(
                 graduation_year=candidate["graduation_year"],
                 cgpa=candidate["cgpa"],
                 placement_opt_in=True,
-                is_verified=True,
+                is_verified=False,
                 target_role="Graduate Software Engineer",
             )
             student.skills = candidate["skills"]
@@ -653,7 +653,7 @@ def seed_showcase(
         student.skills = candidate["skills"]
         student.certifications = candidate["certifications"]
         student.placement_opt_in = True
-        student.is_verified = True
+        student.is_verified = False
         student.target_role = "Graduate Software Engineer"
 
         resume = db.query(Resume).filter(Resume.student_id == student.id).first()
