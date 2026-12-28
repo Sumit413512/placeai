@@ -435,7 +435,7 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     page.get_by_role("button", name="Review", exact=True).click()
     page.locator(".applicant-overview-grid").wait_for()
     assert page.get_by_text("Total applicants", exact=True).is_visible()
-    assert page.get_by_text("Good AI matches", exact=True).is_visible()
+    assert page.get_by_text("High AI matches", exact=True).is_visible()
     assert page.locator(".skill-chip-match").inner_text() == "Python"
     assert page.locator(".skill-chip-gap").inner_text() == "SQL"
 
