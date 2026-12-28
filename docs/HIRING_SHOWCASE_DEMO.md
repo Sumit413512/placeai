@@ -5,7 +5,7 @@ The hiring showcase dataset is synthetic and exists only to demonstrate the recr
 ## What it creates
 
 - A dedicated demo employer and demo campus (only when explicitly requested).
-- One recruiter-owned job titled **DEMO SHOWCASE - Graduate Software Engineer**.
+- One recruiter-owned, campus-scoped job titled **DEMO SHOWCASE - Graduate Software Engineer** for the dedicated demo campus.
 - 100 synthetic student accounts named **Demo Candidate 001** through **Demo Candidate 100**.
 - 100 individually generated PDF resumes. Every PDF is watermarked **SYNTHETIC DEMO - NOT A REAL PERSON**.
 - Parsed resume evidence across skills, projects, internships, achievements, education and certifications.

@@ -517,15 +517,20 @@ def _ensure_demo_recruiter(
     return user, recruiter
 
 
-def _get_or_create_job(db: Session, recruiter: RecruiterProfile) -> Job:
+def _get_or_create_job(db: Session, recruiter: RecruiterProfile, campus: Organization) -> Job:
     job = (
         db.query(Job)
         .filter(Job.recruiter_id == recruiter.id, Job.title == JOB_TITLE)
         .first()
     )
     if job:
-        if "demo" not in job.title.casefold() or "demo only" not in job.description.casefold():
-            raise RuntimeError("The existing showcase job is not clearly marked as demo data.")
+        if (
+            "demo" not in job.title.casefold()
+            or "demo only" not in job.description.casefold()
+            or job.visibility != "campus"
+            or job.target_organization_id != campus.id
+        ):
+            raise RuntimeError("The existing showcase job is not safely scoped to the demo campus.")
         return job
 
     job = Job(
@@ -544,7 +549,8 @@ def _get_or_create_job(db: Session, recruiter: RecruiterProfile) -> Job:
         experience_required="Graduate / entry level",
         is_active=True,
         approval_status=ApprovalStatus.approved,
-        visibility="public",
+        visibility="campus",
+        target_organization_id=campus.id,
         deadline=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30),
     )
     job.required_skills = list(REQUIRED_SKILLS)
@@ -584,7 +590,7 @@ def seed_showcase(
         create=create_workspace,
         execute=execute,
     )
-    job = _get_or_create_job(db, recruiter)
+    job = _get_or_create_job(db, recruiter, campus)
 
     candidates = [build_demo_candidate(number) for number in range(1, CANDIDATE_COUNT + 1)]
     scored = [(candidate, *calculate_demo_score(candidate)) for candidate in candidates]
