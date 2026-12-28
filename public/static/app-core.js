@@ -1585,7 +1585,7 @@
     } else if (view === 'dashboard') {
       setPage('Overview','Platform control'); setContextAction('Add institution','open-org-form');
       const o=await api('/platform/overview');
-      $('#app-content').innerHTML = `${pageHead('Platform overview','Tenant and controlled-access operating metrics.','Add institution','open-org-form')}<div class="metric-grid"><article class="metric-card"><small>Institutions</small><strong>${o.organizations}</strong><span>Active platform tenants</span></article><article class="metric-card"><small>Students</small><strong>${o.students}</strong><span>Registered student users</span></article><article class="metric-card"><small>Recruiters</small><strong>${o.recruiters}</strong><span>Controlled recruiter accounts</span></article><article class="metric-card"><small>Active jobs</small><strong>${o.active_jobs}</strong><span>${o.applications} applications recorded</span></article><article class="metric-card"><small>Access requests</small><strong>${o.access_requests}</strong><span>Privileged workspace requests awaiting review</span></article></div>`;
+      $('#app-content').innerHTML = `${pageHead('Platform overview','Tenant and controlled-access operating metrics.','Add institution','open-org-form')}<div class="applicant-bulk-toolbar"><div><strong>Recruiter showcase</strong><small>Create 100 fictional candidate profiles, watermarked PDF resumes and a separate demo-only company workspace. Uses the existing deployment and database.</small></div><button type="button" class="button button-secondary" data-action="seed-demo-showcase">Create / refresh 100 demo candidates</button></div><div class="metric-grid"><article class="metric-card"><small>Institutions</small><strong>${o.organizations}</strong><span>Active platform tenants</span></article><article class="metric-card"><small>Students</small><strong>${o.students}</strong><span>Registered student users</span></article><article class="metric-card"><small>Recruiters</small><strong>${o.recruiters}</strong><span>Controlled recruiter accounts</span></article><article class="metric-card"><small>Active jobs</small><strong>${o.active_jobs}</strong><span>${o.applications} applications recorded</span></article><article class="metric-card"><small>Access requests</small><strong>${o.access_requests}</strong><span>Privileged workspace requests awaiting review</span></article></div>`;
     } else if (view === 'content-review') {
       setPage('Learning content review','Platform control'); setContextAction();
       const data=await api('/platform/learning-content-review');
@@ -1686,7 +1686,7 @@
 
   async function viewApplicants(jobId, filters = {}, offset = 0, append = false) {
     const params = new URLSearchParams();
-    ['q','status_filter','stage_filter','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
+    ['q','status_filter','stage_filter','match_bucket','match_threshold','skill','min_cgpa','max_cgpa','graduation_year_from','graduation_year_to','has_resume','sort_by'].forEach(key => {
       const value = String(filters[key] ?? '').trim();
       if (value) params.set(key, value);
     });
@@ -1738,13 +1738,16 @@
       .reduce((sum, [, count]) => sum + Number(count || 0), 0);
     const applicantOverview = '<div class="applicant-overview-grid">' +
       '<article><span>Total applicants</span><strong>' + esc(String(result.total_applicants)) + '</strong></article>' +
-      '<article><span>Good AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>Score 70 or higher</small></article>' +
-      '<article><span>Below match score</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Score below 70</small></article>' +
-      '<article><span>Not yet scored</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI ranking to score</small></article>' +
+      '<article><span>High AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>At selected threshold</small></article>' +
+      '<article><span>Lower AI matches</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Below selected threshold</small></article>' +
+      '<article><span>Awaiting AI score</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI screening</small></article>' +
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
-      '<article><span>Reached an interview</span><strong>' + esc(String(interviewApplicants)) + '</strong></article>' +
-      '<article><span>Selected</span><strong>' + esc(String(statusCounts.hired || 0)) + '</strong></article>' +
-      '<article><span>Not selected</span><strong>' + esc(String(statusCounts.rejected || 0)) + '</strong></article>' +
+      '</div>';
+    const matchActions = '<div class="applicant-bulk-toolbar"><div><strong>AI match groups</strong><small>Scores organize candidates; recruiters make hiring decisions.</small></div>' +
+      '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
+      '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="strong">Download high-match PDF</button>' +
+      '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="below">View lower matches</button>' +
+      '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="below">Download lower-match PDF</button>' +
       '</div>';
     const stageOverview = stageSummary
       ? '<section class="applicant-stage-summary"><strong>Applicants by hiring stage</strong><div class="filter-chip-row">' + stageSummary + '</div></section>'
@@ -1780,6 +1783,7 @@
       '<div><strong id="applicant-bulk-selection-count">' + selectedIds.length + ' selected</strong><small>This selects only the latest 100-applicant batch.</small></div>' +
       '<label class="applicant-select-visible-label"><input type="checkbox" id="applicant-select-visible-page"' + (visiblePageAllSelected ? ' checked' : '') + '> Select this 100-applicant batch</label>' +
       '<select class="filter-select" id="applicant-bulk-stage"><option value="">Move selected to…</option>' + bulkStageOptions + '</select>' +
+      '<button type="button" class="button button-secondary" data-action="bulk-shortlist-applicants" data-id="' + esc(jobId) + '">Shortlist selected</button>' +
       '<button type="button" class="button button-secondary" data-action="bulk-move-applicants" data-id="' + esc(jobId) + '">Move selected</button>' +
       '</div>';
     const stageFilterOptions = filterStages.map(stage =>
@@ -1829,8 +1833,8 @@
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
         '<small>' + esc(skills) + '</small>' +
         '<div class="candidate-document-actions">' +
-        (student.resume_download_url ? '<button class="row-button primary" type="button" data-action="download-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Download resume PDF</button>' : '<span class="table-secondary">Resume not uploaded</span>') +
-        '<button class="row-button" type="button" data-action="download-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Insights PDF</button>' +
+        (student.resume_download_url ? '<button class="row-button primary" type="button" data-action="preview-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">View resume PDF</button><button class="row-button" type="button" data-action="download-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Download</button>' : '<span class="table-secondary">Resume not uploaded</span>') +
+        '<button class="row-button" type="button" data-action="preview-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">View insights</button><button class="row-button" type="button" data-action="download-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Insights PDF</button>' +
         (a.status === 'rejected' ? '<span class="status-badge status-rejected">Not selected</span>' : '') +
         '</div></div></div>' +
         skillEvidence +
@@ -1841,13 +1845,17 @@
         '<div class="candidate-stage-action">' + stageControl + '</div></article>';
     }).join('');
     const f = key => esc(filters[key] ?? '');
-    const filterForm = '<form id="applicant-screening-filters" data-job="' + esc(jobId) + '" class="form-stack">' +
+    const filterForm = '<details class="screening-filter-details" style="margin:12px 0;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:650">Advanced filters</summary><form id="applicant-screening-filters" data-job="' + esc(jobId) + '" class="form-stack" style="margin-top:12px">' +
       '<div class="form-two"><label>Search applicants<input class="field-input" name="q" maxlength="120" value="' + f('q') + '" placeholder="Name, college, degree or branch"></label>' +
       '<label>Application status<select class="filter-select" name="status_filter"><option value="">All statuses</option>' +
       ['applied','shortlisted','interview','offered','hired','rejected','withdrawn'].map(value =>
         '<option value="' + value + '"' + (filters.status_filter === value ? ' selected' : '') + '>' + value.replaceAll('_',' ') + '</option>'
       ).join('') + '</select></label></div>' +
       '<div class="form-two"><label>Hiring stage<select class="filter-select" name="stage_filter"><option value="">All hiring stages</option>' + stageFilterOptions + '</select></label>' +
+      '<label>AI match group<select class="filter-select" name="match_bucket">' +
+      [['all','All applicants'],['strong','High match'],['below','Lower match'],['unscored','Not scored']].map(([value,label]) => '<option value="' + value + '"' + ((filters.match_bucket || 'all') === value ? ' selected' : '') + '>' + label + '</option>').join('') +
+      '</select></label></div>' +
+      '<div class="form-two"><label>Strong-match threshold<input class="field-input" name="match_threshold" type="number" min="0" max="100" step="1" value="' + (f('match_threshold') || '70') + '"></label>' +
       '<label>Skill<input class="field-input" name="skill" maxlength="80" value="' + f('skill') + '" placeholder="e.g. Python"></label></div>' +
       '<div class="form-two"><label>Resume<select class="filter-select" name="has_resume"><option value="">Any</option><option value="true"' +
       (filters.has_resume === 'true' || filters.has_resume === true ? ' selected' : '') + '>Resume uploaded</option><option value="false"' +
@@ -1861,7 +1869,7 @@
       '<div class="form-three"><label>Graduation year from<input class="field-input" name="graduation_year_from" type="number" min="1970" max="2100" value="' + f('graduation_year_from') + '"></label>' +
       '<label>Graduation year to<input class="field-input" name="graduation_year_to" type="number" min="1970" max="2100" value="' + f('graduation_year_to') + '"></label>' +
       '<div class="form-footer"><button class="button button-primary" type="submit">Apply filters</button>' +
-      '<button class="button button-secondary" type="button" data-action="reset-applicant-screening" data-id="' + esc(jobId) + '">Reset</button></div></div></form>';
+      '<button class="button button-secondary" type="button" data-action="reset-applicant-screening" data-id="' + esc(jobId) + '">Reset</button></div></div></form></details>';
     const empty = result.filtered_applicants
       ? emptyState('AP','No applicants on this page','Load the next page or adjust the screening filters.')
       : emptyState('AP',result.total_applicants ? 'No matching applicants' : 'No applicants yet',
@@ -1872,8 +1880,8 @@
     const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI screens every applicant in batches of 100 and highlights role-fit evidence. You decide who moves forward.</span>' +
       '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
     openModal('<span class="section-kicker">Applicants · ' + esc(job?.target_organization_name || 'Campus hiring') + '</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
-      '<p class="form-intro">Review applicants, compare role skills, shortlist candidates and move them through each configured round.</p>' +
-      applicantOverview + stageOverview + bulkToolbar + filterForm +
+      '<p class="form-intro">PlaceAI separates candidates into high-match, lower-match and not-scored groups using role-specific evidence. Review the resumes, select candidates, then shortlist or advance them.</p>' +
+      applicantOverview + matchActions + stageOverview + bulkToolbar + filterForm +
       (cards ? '<div class="candidate-pipeline-list">' + cards + '</div>' : empty) + more + ranking);
   }
 
@@ -2139,6 +2147,36 @@
       else if(a==='open-recruiter-form')openRecruiterForm();
       else if(a==='open-drive-form')openDriveForm(id);
       else if(a==='open-org-form')openOrgForm();
+      else if(a==='seed-demo-showcase'){
+        if(!window.confirm('Create or refresh the isolated 100-candidate synthetic hiring showcase? These demo students are inactive and unverified and will be kept under a dedicated demo campus and recruiter.'))return;
+        el.disabled=true;
+        const originalLabel=el.textContent;
+        el.textContent='Preparing demo profiles…';
+        try{
+          const totals={new_candidates:0,already_existing:0,applications_created_or_updated:0};
+          let result=null;
+          let recruiterPassword=null;
+          for(let batch=1;batch<=5;batch++){
+            el.textContent='Preparing '+Math.min(batch*20,100)+' / 100 candidates…';
+            const batchResult=await api('/platform/demo-showcase/seed?batch_number='+batch,{method:'POST',body:JSON.stringify({})});
+            totals.new_candidates+=Number(batchResult.new_candidates||0);
+            totals.already_existing+=Number(batchResult.already_existing||0);
+            totals.applications_created_or_updated+=Number(batchResult.applications_created_or_updated||0);
+            if(batchResult.temporary_password)recruiterPassword=batchResult.temporary_password;
+            result=batchResult;
+          }
+          result={...result,...totals,temporary_password:recruiterPassword};
+          await navigate('dashboard');
+          const passwordBlock=result.temporary_password
+            ? '<p><strong>Demo recruiter password</strong></p><p><code style="overflow-wrap:anywhere">'+esc(result.temporary_password)+'</code></p><p class="table-secondary">Save this strong temporary password. Refreshing the showcase rotates it and invalidates the previous demo session.</p>'
+            : '<p class="table-secondary">Use the normal password reset flow if you no longer have the demo recruiter password.</p>';
+          openModal('<span class="section-kicker">Demo workspace ready</span><h2>100 synthetic candidates prepared</h2><p class="form-intro">Recruiter login: '+esc(result.recruiter_email)+'</p><div class="metric-grid"><article class="metric-card"><small>New candidates</small><strong>'+esc(String(result.new_candidates))+'</strong></article><article class="metric-card"><small>Existing demo candidates</small><strong>'+esc(String(result.already_existing))+'</strong></article><article class="metric-card"><small>Applications prepared</small><strong>'+esc(String(result.applications_created_or_updated))+'</strong></article></div>'+passwordBlock+'<p class="table-secondary">'+esc(result.notice||'Synthetic demo data only.')+'</p>');
+          toast('Demo workspace ready','The synthetic recruiter dataset is available in its separate demo campus.');
+        }finally{
+          el.disabled=false;
+          el.textContent=originalLabel;
+        }
+      }
       else if(a==='open-admin-form')openAdminForm(id);
       else if(a==='view-platform-registration'){const d=await api(`/platform/registrations/${encodeURIComponent(id)}`);openModal(platformRegistrationDetailHtml(d));}
       else if(a==='preview-learning-content'){await previewLearningContent(action.dataset.kind,id);}
@@ -2212,6 +2250,30 @@
       else if(a==='toggle-student-verify'){await api(`/institutions/students/${id}/verification`,{method:'PATCH',body:JSON.stringify({is_verified:action.dataset.value==='true'})});toast('Verification updated');navigate('students');}
       else if(a==='screening-more'){const current=state.lastApplicantScreening;if(current&&current.jobId===id)await viewApplicants(id,current.filters,current.applicants.length,true);}
       else if(a==='reset-applicant-screening'){await viewApplicants(id,{},0,false);}
+      else if(a==='filter-applicant-bucket'){
+        const current=currentApplicantScreeningFilters();
+        current.match_bucket=val||'all';
+        await viewApplicants(id,current);
+      }
+      else if(a==='download-applicant-match-list'){
+        const current=currentApplicantScreeningFilters();
+        const threshold=Math.max(0,Math.min(100,Number(current.match_threshold||70)));
+        await downloadAuthorized(
+          `/jobs/${encodeURIComponent(id)}/applicants/export.pdf?bucket=${encodeURIComponent(val||'strong')}&match_threshold=${threshold}`,
+          `placeai-${val||'strong'}-applicants.pdf`
+        );
+      }
+      else if(a==='bulk-shortlist-applicants'){
+        const current=state.lastApplicantScreening;
+        const selectedIds=current?.jobId===id?[...(current.selectedIds||[])]:[];
+        if(!selectedIds.length){toast('Select applicants','Choose the candidates to shortlist first.','error');return;}
+        if(selectedIds.length>100){toast('Too many selected','Shortlist up to 100 applicants at a time.','error');return;}
+        const result=await api(`/enterprise/jobs/${encodeURIComponent(id)}/applications/bulk-stage`,{
+          method:'PATCH',body:JSON.stringify({application_ids:selectedIds,stage_key:'shortlisted'})
+        });
+        toast('Shortlist updated',`${result.updated_count} applicants moved to shortlist.`);
+        await viewApplicants(id,current.filters);
+      }
       else if(a==='bulk-move-applicants'){
         const current=state.lastApplicantScreening;
         const selectedIds=current?.jobId===id?[...(current.selectedIds||[])]:[];
@@ -2264,6 +2326,8 @@
       else if(a==='download-candidate-resume'){const r=await fetch(`/recruiters/students/${id}/resume`,{headers:{Authorization:`Bearer ${state.token}`}});if(!r.ok)throw new Error('Candidate resume is not available');const blob=await r.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);}else if(a==='download-my-resume'){await downloadAuthorized('/students/resume/download','my-resume.pdf');}
       else if(a==='download-job-applicant-resume'){await downloadAuthorized(`/jobs/${encodeURIComponent(el.dataset.job)}/applicants/${encodeURIComponent(id)}/resume`,'candidate-resume.pdf');}
       else if(a==='download-candidate-insights'){await downloadAuthorized(`/jobs/${encodeURIComponent(el.dataset.job)}/applicants/${encodeURIComponent(id)}/insights.pdf`,'candidate-insights.pdf');}
+      else if(a==='preview-job-applicant-resume'){await previewAuthorizedPdf(`/jobs/${encodeURIComponent(el.dataset.job)}/applicants/${encodeURIComponent(id)}/resume`,'Candidate resume');}
+      else if(a==='preview-candidate-insights'){await previewAuthorizedPdf(`/jobs/${encodeURIComponent(el.dataset.job)}/applicants/${encodeURIComponent(id)}/insights.pdf`,'Candidate insights');}
     }catch(err){toast('Action failed',err.message,'error');}
   });
 
@@ -2624,13 +2688,32 @@
   async function openNotificationPreferences(){const p=await api('/enterprise/notification-preferences');openModal(`<span class="section-kicker">Notifications</span><h2>Notification preferences</h2><form id="notification-preferences-form" class="form-stack"><label class="toggle-row"><span><strong>In-app notifications</strong><small>Placement events inside PlaceAI</small></span><input type="checkbox" name="in_app" ${p.in_app?'checked':''}></label><div class="note-box"><strong>External delivery</strong><p>Email and other external alerts are not available yet. In-app notifications remain active.</p></div><button class="button button-primary button-full">Save preferences</button></form>`);}
 
   async function authorizedFile(path){
-    if(!state.token)await refreshSession();
-    const request=()=>fetch(path,{headers:{Authorization:`Bearer ${state.token}`},credentials:'include'});
-    let response=await request();
-    if(response.status===401&&await refreshSession())response=await request();
-    return response;
+    // Reuse the shared bearer-token refresh, credentials and API error handling.
+    return api(path);
   }
-  async function downloadAuthorized(path,filename){const r=await authorizedFile(path);if(!r.ok){let d='Download failed';try{d=(await r.json()).detail||d}catch{}throw new Error(d)}const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'placeai-export';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+  async function downloadAuthorized(path,filename){
+    const response=await authorizedFile(path);
+    const blob=await response.blob();
+    if(!blob.size)throw new Error('The server returned an empty document.');
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement('a');
+    anchor.href=url;
+    anchor.download=filename||'placeai-export';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  async function previewAuthorizedPdf(path,title){
+    const response=await authorizedFile(path);
+    const blob=await response.blob();
+    if(!blob.size)throw new Error('The PDF is empty.');
+    const signature=await blob.slice(0,5).text();
+    if(signature!=='%PDF-')throw new Error('The server did not return a valid PDF document.');
+    const url=URL.createObjectURL(blob);
+    openModal('<span class="section-kicker">PlaceAI document preview</span><h2>'+esc(title||'PDF preview')+'</h2><div style="height:min(72vh,760px);min-height:420px;border:1px solid #d9e0eb;border-radius:12px;overflow:hidden"><iframe title="'+esc(title||'PDF preview')+'" src="'+url+'" style="width:100%;height:100%;border:0;background:#f4f6f9"></iframe></div>');
+    setTimeout(()=>URL.revokeObjectURL(url),180000);
+  }
 
   // Enterprise action handlers are intentionally separate from the legacy handler so the
   // original working flows remain untouched.
