@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_platform_admin
 from app.email_delivery import send_transactional_email
+from app.login_email import SHOWCASE_RECRUITER_EMAIL
 from app.models import (
     Application,
     ApprovalStatus,
@@ -96,7 +97,7 @@ def seed_demo_showcase(
     db: Session = Depends(get_db),
 ):
     """Create or refresh an isolated, clearly synthetic recruiter showcase."""
-    recruiter_email = "showcase-recruiter@placeai.test"
+    recruiter_email = SHOWCASE_RECRUITER_EMAIL
     batch_size = 20
     start_number = (batch_number - 1) * batch_size + 1
     existing_recruiter = db.query(User).filter(User.email == recruiter_email).first()
