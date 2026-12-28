@@ -1829,8 +1829,8 @@
         '<div><strong>' + esc(student.full_name || 'Student') + '</strong><small>' + esc(facts) + '</small>' +
         '<small>' + esc(skills) + '</small>' +
         '<div class="candidate-document-actions">' +
-        (student.resume_download_url ? '<a class="row-button primary" href="' + esc(student.resume_download_url) + '" target="_blank" rel="noopener">Download resume PDF</a>' : '<span class="table-secondary">Resume not uploaded</span>') +
-        '<a class="row-button" href="/jobs/' + encodeURIComponent(jobId) + '/applicants/' + encodeURIComponent(a.id) + '/insights.pdf">Insights PDF</a>' +
+        (student.resume_download_url ? '<button class="row-button primary" type="button" data-action="download-job-applicant-resume" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Download resume PDF</button>' : '<span class="table-secondary">Resume not uploaded</span>') +
+        '<button class="row-button" type="button" data-action="download-candidate-insights" data-job="' + esc(jobId) + '" data-id="' + esc(a.id) + '">Insights PDF</button>' +
         (a.status === 'rejected' ? '<span class="status-badge status-rejected">Not selected</span>' : '') +
         '</div></div></div>' +
         skillEvidence +
@@ -2262,6 +2262,8 @@
       else if(a==='show-ai-reason'){openModal(`<span class="section-kicker">AI match explanation</span><h2>Why this candidate matches</h2><p class="form-intro">${esc(action.dataset.reason||'No explanation is available yet.')}</p><div class="ai-box"><p>AI suggestions are only a starting point. Check the resume and role skills, then decide whether to shortlist this candidate.</p></div><button class="button button-primary button-full" data-action="close-generic-modal">Done</button>`);}
       else if(a==='export-students'){const r=await fetch('/institutions/export/students.csv',{headers:{Authorization:`Bearer ${state.token}`}});if(!r.ok)throw new Error('Could not export student records');const blob=await r.blob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='placeai-students.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}
       else if(a==='download-candidate-resume'){const r=await fetch(`/recruiters/students/${id}/resume`,{headers:{Authorization:`Bearer ${state.token}`}});if(!r.ok)throw new Error('Candidate resume is not available');const blob=await r.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);}else if(a==='download-my-resume'){await downloadAuthorized('/students/resume/download','my-resume.pdf');}
+      else if(a==='download-job-applicant-resume'){await downloadAuthorized(`/jobs/${encodeURIComponent(action.dataset.job)}/applicants/${encodeURIComponent(id)}/resume`,'candidate-resume.pdf');}
+      else if(a==='download-candidate-insights'){await downloadAuthorized(`/jobs/${encodeURIComponent(action.dataset.job)}/applicants/${encodeURIComponent(id)}/insights.pdf`,'candidate-insights.pdf');}
     }catch(err){toast('Action failed',err.message,'error');}
   });
 
