@@ -746,13 +746,15 @@ def export_applicant_match_report(
         score = application.ai_match_score
         status_value = application.status.value if hasattr(application.status, "value") else str(application.status)
         if status_value in progressed_states:
-            remark = "Already progressed"
+            remark = "Shortlisted / progressed"
+        elif status_value in {"rejected", "withdrawn"}:
+            remark = "Not shortlisted / not selected"
         elif score is not None and score >= match_threshold:
             remark = "High match - shortlist review"
         elif score is not None:
-            remark = "Below threshold - human review"
+            remark = "Not shortlisted - below threshold; human review"
         else:
-            remark = "Not scored - manual review"
+            remark = "Pending AI score - manual review"
         education = " / ".join(
             value for value in (
                 getattr(student, "degree", None) if student else None,

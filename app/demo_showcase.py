@@ -42,6 +42,7 @@ from app.models import (
     Organization,
     OrganizationType,
     RecruiterProfile,
+    RefreshSession,
     Resume,
     StudentProfile,
     User,
@@ -495,6 +496,19 @@ def _ensure_demo_recruiter(
         db.flush()
     elif user.role != UserRole.recruiter or user.organization_id != employer.id:
         raise RuntimeError("The supplied demo recruiter is not scoped to the demo employer organization.")
+    elif recruiter_password:
+        if len(recruiter_password) < 14:
+            raise RuntimeError("The demo recruiter password must contain at least 14 characters.")
+        user.hashed_password = get_hashed_password(recruiter_password, check_breach=False)
+        user.must_change_password = True
+        user.auth_version = int(user.auth_version or 1) + 1
+        db.query(RefreshSession).filter(
+            RefreshSession.user_id == user.id,
+            RefreshSession.revoked_at.is_(None),
+        ).update(
+            {RefreshSession.revoked_at: datetime.now(timezone.utc).replace(tzinfo=None)},
+            synchronize_session=False,
+        )
 
     recruiter = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == user.id).first()
     if not recruiter:

@@ -96,8 +96,7 @@ def seed_demo_showcase(
 ):
     """Create or refresh an isolated, clearly synthetic recruiter showcase."""
     recruiter_email = "showcase-recruiter@placeai.test"
-    existing_recruiter = db.query(User).filter(User.email == recruiter_email).first()
-    temporary_password = secrets.token_urlsafe(24) if existing_recruiter is None else None
+    temporary_password = secrets.token_urlsafe(24)
     try:
         result = seed_showcase(
             db,
