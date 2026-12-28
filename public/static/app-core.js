@@ -1797,6 +1797,7 @@
       ].filter(Boolean).join(' · ');
       const skills = (student.skills || []).slice(0,5).join(' · ') || 'Skills not listed';
       const score = a.ai_match_score == null ? 'Not scored' : Math.round(a.ai_match_score) + '/100';
+      const isDemoScore = String(a.ai_match_reasoning || '').startsWith('DEMO ONLY:');
       const matchedSkills = a.matched_skills || [];
       const skillsNotListed = a.skills_not_listed || [];
       const skillEvidence = (a.required_skills || []).length
@@ -1834,7 +1835,7 @@
         '</div></div></div>' +
         skillEvidence +
         '<div class="candidate-facts"><div><span>CGPA</span><strong>' + esc(student.cgpa == null ? '—' : String(student.cgpa)) + '</strong></div>' +
-        '<div><span>AI match</span><strong>' + esc(score) + '</strong>' +
+        '<div><span>' + (isDemoScore ? 'Demo match' : 'AI match') + '</span><strong>' + esc(score) + '</strong>' +
         (a.ai_match_reasoning ? '<button class="reason-link" type="button" data-action="show-ai-reason" data-reason="' + esc(a.ai_match_reasoning) + '">Why this match?</button>' : '') +
         '</div><div><span>Current stage</span><strong>' + esc(currentStage) + '</strong><small>' + statusBadge(a.status) + '</small></div></div>' +
         '<div class="candidate-stage-action">' + stageControl + '</div></article>';
