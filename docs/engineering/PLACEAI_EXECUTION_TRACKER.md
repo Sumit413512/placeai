@@ -65,7 +65,7 @@ Implementation status: the first complete pytest run found one incomplete expect
 - [x] B2-02 Add idempotent admission, globally serialized claims, expiring leases, heartbeat fencing and bounded retries.
 - [x] B2-03 Add a PostgreSQL-only worker runner, handler registry, graceful shutdown and optional Render in-process startup (disabled by default).
 - [x] B2-04 Add queue indexes, owner scoping metadata and a Supabase RLS/privilege-verifying migration.
-- [x] B2-05 Add focused queue/worker regression coverage and a Supabase pgTAP grant/RLS contract for both queue tables and both candidate-ranking tables; final CI is still pending.
+- [x] B2-05 Add focused queue/worker regression coverage and a dependency-free Supabase SQL RLS/privilege contract for both queue tables and both candidate-ranking tables; final CI is still pending.
 
 Implementation status: queue foundation and worker entry points are committed on the same feature branch; the migration is not applied to production. Worker activation is opt-in and defaults off.
 
