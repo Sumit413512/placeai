@@ -915,7 +915,8 @@ def skill_gap_analysis(
         item_status = item["status"] if resume_evidence_available else "not_reviewed"
         explanation = item["explanation"]
         if not resume_evidence_available:
-            explanation = resume_evidence_warning or "No resume evidence has been reviewed. This is not evidence that you lack the skill."
+            warning = resume_evidence_warning or "No resume evidence has been reviewed."
+            explanation = f"{warning} This is not evidence that you lack the skill."
         elif item["profile_claim"] and item["status"] == "not_found":
             explanation = "This skill is listed in your profile, but no supporting line was found in the current resume."
         evidence_items.append({
