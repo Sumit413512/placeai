@@ -27,10 +27,11 @@ except ImportError:
 from app.ai_rate_limit import authenticated_ai_guard, recruiter_ai_guard, student_ai_guard
 from app.database import get_db
 from app.config import get_settings
-from app.models import User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus
+from app.models import (User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus, CandidateRankingRun, ProcessingJob, utcnow)
+from app import processing_queue
 from app.schemas import (
     AIResumeParseResult,
-    AIRankResult, AIRankedCandidate,
+    AIRankResult, AIRankedCandidate, CandidateRankingRunOut,
     AIJobMatchResult, AIJobMatch,
     AISkillGapResult, AISummaryResult,
     InterviewQuestionsRequest, InterviewQuestionsResponse,
@@ -343,41 +344,12 @@ Resume Text:
     return AIResumeParseResult(**data)
 
 
-@router.post(
-    "/rank-candidates/{job_id}",
-    dependencies=[Depends(recruiter_ai_guard)],
-    response_model=AIRankResult,
-)
-def rank_candidates(
-    job_id: str,
-    offset: int = Query(0, ge=0, le=100000),
-    limit: int = Query(100, ge=1, le=100),
-    current_user: User = Depends(require_recruiter),
-    db: Session = Depends(get_db),
-):
-    """Rank candidates while validating all model-generated values before persistence."""
-    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
-    if not profile or not profile.is_verified:
-        raise HTTPException(status_code=403, detail="Verified recruiter access required")
-    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found or access denied")
+RANKING_PROMPT_VERSION = "candidate-ranking-v1"
+RANKING_BATCH_SIZE = 100
 
-    total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
-    if not total_applicants:
-        raise HTTPException(status_code=404, detail="No applicants for this job yet")
-    applications = (
-        db.query(Application)
-        .filter(Application.job_id == job.id)
-        .order_by(Application.applied_at.desc(), Application.id.asc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
 
-    # Give the provider short-lived aliases rather than application/student identifiers.
-    # Candidate context intentionally excludes names, emails, phone numbers, college names,
-    # cover notes, links and free-form resume summaries to reduce privacy and bias exposure.
+def _build_candidate_ranking_prompt(job: Job, applications: list[Application]):
+    """Create a privacy-reduced, evidence-based prompt and map temporary refs to rows."""
     application_by_ref = {}
     candidate_info = []
     for index, application in enumerate(applications, start=1):
@@ -408,7 +380,7 @@ def rank_candidates(
         )
 
     if not candidate_info:
-        raise HTTPException(status_code=404, detail="No applicant profiles are available for ranking")
+        return application_by_ref, None
 
     prompt = f"""
 {PROMPT_GUARDRAIL}
@@ -442,8 +414,11 @@ Experience Required: {job.experience_required or 'Not specified'}
 Candidates:
 {json.dumps(candidate_info, indent=2)}
 """
+    return application_by_ref, prompt
 
-    raw = call_gemini(get_gemini_client(), prompt)
+
+def _parse_candidate_ranking_response(raw: object, application_by_ref: dict[str, Application]):
+    """Validate every provider row and require exactly one result per candidate."""
     rankings_raw = extract_json_from_response(raw)
     if not isinstance(rankings_raw, list):
         if not isinstance(rankings_raw, dict):
@@ -466,19 +441,189 @@ Candidates:
         reasoning = _bounded_reasoning(row.get("reasoning"))
         if not reasoning:
             raise HTTPException(status_code=502, detail="AI ranking returned an empty candidate explanation.")
-        normalized.append(
-            (
-                candidate_ref,
-                _normalize_ai_score(row.get("score")),
-                reasoning,
-            )
-        )
-
-    missing_candidates = set(application_by_ref) - seen
-    if missing_candidates:
+        normalized.append((candidate_ref, _normalize_ai_score(row.get("score")), reasoning))
+    if set(application_by_ref) - seen:
         raise HTTPException(status_code=502, detail="AI ranking did not return every applicant.")
-
     normalized.sort(key=lambda item: item[1], reverse=True)
+    return normalized
+
+
+def _ranking_run_response(run: CandidateRankingRun, job_title: str, status_override: str | None = None, error_code: str | None = None):
+    return CandidateRankingRunOut(
+        id=run.id,
+        job_id=run.job_id,
+        job_title=job_title,
+        status=status_override or run.status,
+        total_applicants=run.total_applicants,
+        processed_applicants=run.processed_applicants,
+        scored_applicants=run.scored_applicants,
+        batch_size=run.batch_size,
+        error_code=error_code or run.error_code,
+        created_at=run.created_at,
+        started_at=run.started_at,
+        completed_at=run.completed_at,
+    )
+
+
+@router.post(
+    "/rank-candidates/{job_id}/runs",
+    dependencies=[Depends(recruiter_ai_guard)],
+    response_model=CandidateRankingRunOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_candidate_ranking_run(
+    job_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Persist a fixed applicant snapshot and queue its first ranking batch."""
+    if not settings.processing_queue_enabled:
+        raise HTTPException(status_code=503, detail="Asynchronous AI ranking is not enabled yet.")
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    job = (
+        db.query(Job)
+        .filter(Job.id == job_id, Job.recruiter_id == profile.id)
+        .with_for_update()
+        .first()
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    active = (
+        db.query(CandidateRankingRun)
+        .filter(
+            CandidateRankingRun.job_id == job.id,
+            CandidateRankingRun.status.in_(("queued", "running", "retrying")),
+        )
+        .order_by(CandidateRankingRun.created_at.desc())
+        .first()
+    )
+    if active:
+        active_task = (
+            db.query(ProcessingJob)
+            .filter(ProcessingJob.id == active.processing_job_id)
+            .first()
+            if active.processing_job_id else None
+        )
+        if not active_task or active_task.state != "failed":
+            return _ranking_run_response(active, job.title)
+        active.status = "failed"
+        active.error_code = active_task.error_code or "PROCESSING_RETRY_LIMIT"
+        active.completed_at = utcnow()
+        db.flush()
+
+    snapshot = [
+        row[0]
+        for row in (
+            db.query(Application.id)
+            .filter(Application.job_id == job.id)
+            .order_by(Application.applied_at.desc(), Application.id.asc())
+            .all()
+        )
+    ]
+    if not snapshot:
+        raise HTTPException(status_code=404, detail="No applicants for this job yet")
+
+    run = CandidateRankingRun(
+        job_id=job.id,
+        recruiter_id=profile.id,
+        requested_by_user_id=current_user.id,
+        applicant_snapshot_json=json.dumps(snapshot, separators=(",", ":")),
+        total_applicants=len(snapshot),
+        batch_size=RANKING_BATCH_SIZE,
+        prompt_version=RANKING_PROMPT_VERSION,
+        status="queued",
+    )
+    db.add(run)
+    db.flush()
+    task = processing_queue.enqueue(
+        db,
+        task_type="candidate_ranking_batch",
+        idempotency_key=f"{run.id}:0",
+        resource_id=run.id,
+        owner_user_id=current_user.id,
+        payload={"offset": 0, "batch_size": RANKING_BATCH_SIZE},
+    )
+    run.processing_job_id = task.id
+    db.commit()
+    db.refresh(run)
+    return _ranking_run_response(run, job.title)
+
+
+@router.get("/ranking-runs/{run_id}", response_model=CandidateRankingRunOut)
+def get_candidate_ranking_run(
+    run_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Return progress only to the verified recruiter who owns the job."""
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    record = (
+        db.query(CandidateRankingRun, Job.title)
+        .join(Job, CandidateRankingRun.job_id == Job.id)
+        .filter(CandidateRankingRun.id == run_id, Job.recruiter_id == profile.id)
+        .first()
+    )
+    if not record:
+        raise HTTPException(status_code=404, detail="Ranking run not found")
+    run, job_title = record
+    task = (
+        db.query(ProcessingJob).filter(ProcessingJob.id == run.processing_job_id).first()
+        if run.processing_job_id else None
+    )
+    status_override = None
+    error_code = None
+    if run.status not in ("completed", "failed", "cancelled") and task:
+        if task.state == "retrying":
+            status_override, error_code = "retrying", task.error_code
+        elif task.state == "failed":
+            status_override, error_code = "failed", task.error_code or "PROCESSING_RETRY_LIMIT"
+        elif task.state == "running":
+            status_override = "running"
+    return _ranking_run_response(run, job_title, status_override, error_code)
+
+
+@router.post(
+    "/rank-candidates/{job_id}",
+    dependencies=[Depends(recruiter_ai_guard)],
+    response_model=AIRankResult,
+)
+def rank_candidates(
+    job_id: str,
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(100, ge=1, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Rank candidates while validating all model-generated values before persistence."""
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
+    if not total_applicants:
+        raise HTTPException(status_code=404, detail="No applicants for this job yet")
+    applications = (
+        db.query(Application)
+        .filter(Application.job_id == job.id)
+        .order_by(Application.applied_at.desc(), Application.id.asc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    application_by_ref, prompt = _build_candidate_ranking_prompt(job, applications)
+    if not application_by_ref or not prompt:
+        raise HTTPException(status_code=404, detail="No applicant profiles are available for ranking.")
+    raw = call_gemini(get_gemini_client(), prompt)
+    normalized = _parse_candidate_ranking_response(raw, application_by_ref)
 
     ranked_candidates = []
     eligible_application_ids = {

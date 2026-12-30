@@ -457,6 +457,21 @@ class AIRankedCandidate(BaseModel):
     ai_match_reasoning: str
 
 
+class CandidateRankingRunOut(BaseModel):
+    id: str
+    job_id: str
+    job_title: str
+    status: str
+    total_applicants: int
+    processed_applicants: int
+    scored_applicants: int
+    batch_size: int
+    error_code: Optional[str] = None
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
 class AIRankResult(BaseModel):
     job_id: str
     job_title: str

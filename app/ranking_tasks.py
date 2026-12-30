@@ -1,0 +1,184 @@
+"""Durable, snapshot-based candidate ranking task handler."""
+from __future__ import annotations
+
+import json
+import logging
+
+from fastapi import HTTPException
+from sqlalchemy.orm import joinedload
+
+from app import processing_queue
+from app.ai_provider import call_ai_text, current_ai_model, current_ai_provider
+from app.models import (
+    Application,
+    CandidateRankingResult,
+    CandidateRankingRun,
+    Job,
+    ProcessingJob,
+    StudentProfile,
+    utcnow,
+)
+from app.processing_worker import ProcessingTaskError, register_handler
+from app.routers.ai import _build_candidate_ranking_prompt, _parse_candidate_ranking_response
+
+LOGGER = logging.getLogger("placeai.ranking")
+
+
+def _record_provider_failure(db, run: CandidateRankingRun, queue_job_id: str) -> None:
+    queue_job = db.query(ProcessingJob).filter(ProcessingJob.id == queue_job_id).one_or_none()
+    terminal = bool(queue_job and queue_job.attempts >= queue_job.max_attempts)
+    run.error_code = "AI_RANKING_PROVIDER_UNAVAILABLE"
+    run.updated_at = utcnow()
+    if terminal:
+        run.status = "failed"
+        run.completed_at = utcnow()
+    else:
+        run.status = "retrying"
+    processing_queue.assert_lease(db)
+    db.commit()
+
+
+def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -> None:
+    if not isinstance(resource_id, str) or not resource_id:
+        raise ProcessingTaskError("RANKING_RUN_REFERENCE_INVALID", retryable=False)
+    run = (
+        db.query(CandidateRankingRun)
+        .filter(CandidateRankingRun.id == resource_id)
+        .with_for_update()
+        .one_or_none()
+    )
+    if run is None:
+        raise ProcessingTaskError("RANKING_RUN_NOT_FOUND", retryable=False)
+    if run.status in ("completed", "failed", "cancelled"):
+        return
+
+    try:
+        offset = payload.get("offset")
+        batch_size = payload.get("batch_size")
+        if (
+            not isinstance(offset, int)
+            or isinstance(offset, bool)
+            or not isinstance(batch_size, int)
+            or isinstance(batch_size, bool)
+            or batch_size != run.batch_size
+            or offset < 0
+        ):
+            raise ProcessingTaskError("RANKING_BATCH_PAYLOAD_INVALID", retryable=False)
+        if offset < run.next_offset:
+            return
+        if offset != run.next_offset:
+            raise ProcessingTaskError("RANKING_BATCH_SEQUENCE_INVALID", retryable=False)
+
+        try:
+            snapshot = json.loads(run.applicant_snapshot_json)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ProcessingTaskError("RANKING_SNAPSHOT_INVALID", retryable=False) from exc
+        if (
+            not isinstance(snapshot, list)
+            or len(snapshot) != run.total_applicants
+            or any(not isinstance(item, str) for item in snapshot)
+        ):
+            raise ProcessingTaskError("RANKING_SNAPSHOT_INVALID", retryable=False)
+
+        end_offset = min(offset + batch_size, run.total_applicants)
+        batch_ids = snapshot[offset:end_offset]
+        rows = (
+            db.query(Application)
+            .options(joinedload(Application.student).joinedload(StudentProfile.resume))
+            .filter(Application.job_id == run.job_id, Application.id.in_(batch_ids))
+            .all()
+            if batch_ids else []
+        )
+        by_id = {row.id: row for row in rows}
+        applications = [by_id[item] for item in batch_ids if item in by_id]
+        normalized = []
+        application_by_ref = {}
+        if applications:
+            job = db.query(Job).filter(Job.id == run.job_id).one_or_none()
+            if job is None:
+                raise ProcessingTaskError("RANKING_JOB_NOT_FOUND", retryable=False)
+            application_by_ref, prompt = _build_candidate_ranking_prompt(job, applications)
+            if not application_by_ref or not prompt:
+                raise ProcessingTaskError("RANKING_CANDIDATE_EVIDENCE_UNAVAILABLE", retryable=False)
+            try:
+                raw = call_ai_text(
+                    prompt,
+                    max_output_tokens=6000,
+                    timeout_seconds=45,
+                    retry_count_per_provider=1,
+                )
+                normalized = _parse_candidate_ranking_response(raw, application_by_ref)
+            except (HTTPException, ValueError, TypeError) as exc:
+                LOGGER.warning("Candidate ranking provider response invalid error_type=%s", type(exc).__name__)
+                _record_provider_failure(db, run, db.info.get("processing_lease", ("", ""))[0])
+                raise ProcessingTaskError("AI_RANKING_PROVIDER_UNAVAILABLE", retryable=True) from exc
+            except Exception as exc:
+                LOGGER.warning("Candidate ranking provider failed error_type=%s", type(exc).__name__)
+                _record_provider_failure(db, run, db.info.get("processing_lease", ("", ""))[0])
+                raise ProcessingTaskError("AI_RANKING_PROVIDER_UNAVAILABLE", retryable=True) from exc
+
+        positions = {application_id: offset + index for index, application_id in enumerate(batch_ids)}
+        db.add_all([
+            CandidateRankingResult(
+                run_id=run.id,
+                application_id=application_by_ref[ref].id,
+                snapshot_position=positions[application_by_ref[ref].id],
+                score=score,
+                reasoning=reasoning,
+            )
+            for ref, score, reasoning in normalized
+        ])
+
+        now = utcnow()
+        run.status = "running"
+        run.started_at = run.started_at or now
+        run.processed_applicants = end_offset
+        run.scored_applicants += len(normalized)
+        run.next_offset = end_offset
+        run.provider_name = current_ai_provider() or run.provider_name
+        run.model_name = current_ai_model() or run.model_name
+        run.error_code = None
+        run.updated_at = now
+
+        if end_offset < run.total_applicants:
+            next_task = processing_queue.enqueue(
+                db,
+                task_type="candidate_ranking_batch",
+                idempotency_key=f"{run.id}:{end_offset}",
+                resource_id=run.id,
+                owner_user_id=run.requested_by_user_id,
+                payload={"offset": end_offset, "batch_size": run.batch_size},
+            )
+            run.processing_job_id = next_task.id
+        else:
+            db.query(Application).filter(Application.job_id == run.job_id).update(
+                {
+                    Application.ai_match_score: None,
+                    Application.ai_match_reasoning: None,
+                },
+                synchronize_session=False,
+            )
+            result_rows = db.query(CandidateRankingResult).filter(CandidateRankingResult.run_id == run.id).all()
+            db.bulk_update_mappings(
+                Application,
+                [
+                    {"id": row.application_id, "ai_match_score": row.score, "ai_match_reasoning": row.reasoning}
+                    for row in result_rows
+                ],
+            )
+            run.status = "completed"
+            run.completed_at = now
+            run.processing_job_id = db.info.get("processing_lease", (None, None))[0]
+
+        processing_queue.assert_lease(db)
+        db.commit()
+    except ProcessingTaskError:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
+
+
+def register_candidate_ranking_handler() -> None:
+    register_handler("candidate_ranking_batch", handle_candidate_ranking_batch)

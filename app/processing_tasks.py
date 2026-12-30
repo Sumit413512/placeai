@@ -7,5 +7,6 @@ from __future__ import annotations
 
 
 def register_builtin_handlers() -> None:
-    # Ranking, resume and report handlers are added alongside their feature batches.
-    return None
+    from app.ranking_tasks import register_candidate_ranking_handler
+
+    register_candidate_ranking_handler()
