@@ -20,6 +20,47 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+class ProcessingJob(Base):
+    """Durable, idempotent unit of background work.
+
+    Payloads must contain resource identifiers and task options only, not raw
+    resumes, candidate PII, API keys or other sensitive document content.
+    """
+    __tablename__ = "processing_jobs"
+    __table_args__ = (
+        UniqueConstraint("task_type", "idempotency_key", name="uq_processing_task_idempotency"),
+        Index("ix_processing_jobs_queue", "state", "available_at", "created_at"),
+        Index("ix_processing_jobs_lease", "state", "lease_until"),
+        Index("ix_processing_jobs_owner_created", "owner_user_id", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    task_type = Column(String(80), nullable=False)
+    idempotency_key = Column(String(200), nullable=False)
+    resource_id = Column(String(80), nullable=True)
+    owner_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    payload_json = Column(Text, nullable=False, default="{}")
+    state = Column(String(20), nullable=False, default="queued")
+    attempts = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=5)
+    available_at = Column(DateTime, nullable=False, default=utcnow)
+    lease_until = Column(DateTime, nullable=True)
+    lease_token = Column(String(36), nullable=True)
+    error_code = Column(String(80), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class ProcessingQueueControl(Base):
+    """Singleton row serializing global worker concurrency claims across processes."""
+    __tablename__ = "processing_queue_control"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
 class AssessmentJob(Base):
     __tablename__ = "assessment_jobs"
     __table_args__ = (Index("ix_assessment_jobs_state_lease", "state", "lease_until"),)

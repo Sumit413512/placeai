@@ -61,11 +61,13 @@ Implementation status: code and focused tests committed to this feature branch; 
 ## Next development batches
 
 ### Batch 2 — durable background processing foundation
-- [ ] B2-01 Define common durable job lifecycle and state transitions.
-- [ ] B2-02 Add bounded claim/lease/heartbeat/retry primitives, reusing established assessment-queue patterns.
-- [ ] B2-03 Add safe worker execution and startup/shutdown behavior for Render.
-- [ ] B2-04 Add operational visibility and idempotency conventions.
-- [ ] B2-05 Add focused queue and worker regression coverage.
+- [x] B2-01 Define a reusable, durable processing-job lifecycle with queued/running/retrying/complete/failed states.
+- [x] B2-02 Add idempotent admission, globally serialized claims, expiring leases, heartbeat fencing and bounded retries.
+- [x] B2-03 Add a PostgreSQL-only worker runner, handler registry, graceful shutdown and optional Render in-process startup (disabled by default).
+- [x] B2-04 Add queue indexes, owner scoping metadata and a Supabase RLS/privilege-verifying migration.
+- [ ] B2-05 Add focused queue/worker regression coverage and confirm CI.
+
+Implementation status: queue foundation and worker entry points are committed on the same feature branch; the migration is not applied to production. Worker activation is opt-in and defaults off.
 
 ### Batch 3 — AI ranking workflow
 - [ ] B3-01 Introduce job-level ranking-run lifecycle and versioned status.

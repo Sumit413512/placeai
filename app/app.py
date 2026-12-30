@@ -63,6 +63,7 @@ async def lifespan(_: FastAPI):
     worker_stop, worker_thread = Event(), None
     learning_thread = None
     study_recap_thread = None
+    processing_thread = None
     video_threads = []
     if runtime_readiness_errors:
         for code in runtime_readiness_errors:
@@ -83,6 +84,12 @@ async def lifespan(_: FastAPI):
         from app.assessment_worker import run
         worker_thread = Thread(target=run, args=(worker_stop,), daemon=True, name="assessment-worker")
         worker_thread.start()
+    if (not runtime_readiness_errors and settings.processing_queue_enabled and settings.processing_worker_in_process
+            and os.getenv("RENDER") and not settings.running_on_vercel):
+        from app.processing_worker import run as run_processing
+        processing_thread = Thread(target=run_processing, args=(worker_stop,), daemon=True,
+                                   name="processing-worker")
+        processing_thread.start()
     if (not runtime_readiness_errors and settings.learning_worker_in_process
             and os.getenv("RENDER") and not settings.running_on_vercel):
         from app.learning_worker import run as run_learning
@@ -106,6 +113,8 @@ async def lifespan(_: FastAPI):
             study_recap_thread.join(timeout=5)
         if worker_thread:
             worker_thread.join(timeout=5)
+        if processing_thread:
+            processing_thread.join(timeout=10)
         if learning_thread:
             learning_thread.join(timeout=5)
         for thread in video_threads:

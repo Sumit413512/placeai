@@ -1,0 +1,11 @@
+"""Explicit registry of built-in background task handlers.
+
+Task modules register trusted Python callables here. Queue records can only select
+one of these known task types; they can never import modules or execute code.
+"""
+from __future__ import annotations
+
+
+def register_builtin_handlers() -> None:
+    # Ranking, resume and report handlers are added alongside their feature batches.
+    return None
