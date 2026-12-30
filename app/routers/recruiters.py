@@ -6,14 +6,14 @@ from collections import Counter
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_recruiter
-from app.models import Application, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
-from app.placement_access import job_is_available
+from app.models import Application, ApplicationStatus, ApprovalStatus, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
+from app.placement_access import utcnow_naive
 from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterCandidateCompareRequest, RecruiterCandidatePreviewOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
 from app.services import company_trust_assessment, student_out
 from app.storage import file_download_response
@@ -57,17 +57,44 @@ def _json_list(raw: str | None, *, nested_key: str | None = None) -> list:
 
 @router.get("/dashboard")
 def dashboard(current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
+    """Return recruiter dashboard counts using bounded SQL aggregates.
+
+    Avoid loading every job and application relationship merely to display totals.
+    The database performs the counts and groups statuses for the recruiter's jobs.
+    """
     profile = _profile(current_user, db)
-    jobs = profile.jobs
-    apps = [a for j in jobs for a in j.applications]
+    now = utcnow_naive()
+    active_jobs = (
+        db.query(func.count(Job.id))
+        .filter(
+            Job.recruiter_id == profile.id,
+            Job.is_active.is_(True),
+            Job.approval_status == ApprovalStatus.approved,
+            or_(Job.deadline.is_(None), Job.deadline > now),
+        )
+        .scalar()
+        or 0
+    )
+    grouped_statuses = (
+        db.query(Application.status, func.count(Application.id))
+        .join(Job, Application.job_id == Job.id)
+        .filter(Job.recruiter_id == profile.id)
+        .group_by(Application.status)
+        .all()
+    )
+    status_counts = {status.value: 0 for status in ApplicationStatus}
+    for status, count in grouped_statuses:
+        key = status.value if hasattr(status, "value") else str(status)
+        status_counts[key] = int(count)
+
     return {
         "verified": profile.is_verified,
-        "active_jobs": sum(1 for j in jobs if job_is_available(j)),
-        "applications": len(apps),
-        "shortlisted": sum(1 for a in apps if a.status.value == "shortlisted"),
-        "interviews": sum(1 for a in apps if a.status.value == "interview"),
-        "offers": sum(1 for a in apps if a.status.value == "offered"),
-        "hired": sum(1 for a in apps if a.status.value == "hired"),
+        "active_jobs": int(active_jobs),
+        "applications": sum(status_counts.values()),
+        "shortlisted": status_counts[ApplicationStatus.shortlisted.value],
+        "interviews": status_counts[ApplicationStatus.interview.value],
+        "offers": status_counts[ApplicationStatus.offered.value],
+        "hired": status_counts[ApplicationStatus.hired.value],
     }
 
 
@@ -616,17 +643,48 @@ def download_student_resume(student_id: str, current_user: User = Depends(requir
 
 @router.get("/analytics", response_model=RecruiterAnalyticsOut)
 def analytics(current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
+    """Aggregate recruiter analytics in SQL and read only skill payloads for the top list."""
     profile = _profile(current_user, db)
-    applications = [a for j in profile.jobs for a in j.applications]
-    cgpas = [a.student.cgpa for a in applications if a.student and a.student.cgpa is not None]
+    total_jobs = (
+        db.query(func.count(Job.id))
+        .filter(Job.recruiter_id == profile.id)
+        .scalar()
+        or 0
+    )
+    total_applications, average_cgpa = (
+        db.query(func.count(Application.id), func.avg(StudentProfile.cgpa))
+        .join(Job, Application.job_id == Job.id)
+        .outerjoin(StudentProfile, Application.student_id == StudentProfile.id)
+        .filter(Job.recruiter_id == profile.id)
+        .one()
+    )
+
+    # Skills are stored as JSON text, so count them in Python while selecting only
+    # that narrow column rather than hydrating Application/Student/Resume objects.
+    skill_rows = (
+        db.query(StudentProfile.skills_json)
+        .join(Application, Application.student_id == StudentProfile.id)
+        .join(Job, Application.job_id == Job.id)
+        .filter(Job.recruiter_id == profile.id)
+        .yield_per(500)
+    )
     skills = Counter()
-    for app in applications:
-        if app.student:
-            skills.update(app.student.skills)
+    for (skills_json,) in skill_rows:
+        try:
+            candidate_skills = json.loads(skills_json or "[]")
+        except (TypeError, json.JSONDecodeError):
+            candidate_skills = []
+        if isinstance(candidate_skills, list):
+            skills.update(
+                value
+                for value in (str(skill).strip() for skill in candidate_skills)
+                if value
+            )
+
     return RecruiterAnalyticsOut(
-        total_jobs=len(profile.jobs),
-        total_applications=len(applications),
-        average_cgpa=round(sum(cgpas) / len(cgpas), 2) if cgpas else None,
+        total_jobs=int(total_jobs),
+        total_applications=int(total_applications),
+        average_cgpa=round(float(average_cgpa), 2) if average_cgpa is not None else None,
         top_skills=[SkillDistribution(skill=k, count=v) for k, v in skills.most_common(10)],
     )
 

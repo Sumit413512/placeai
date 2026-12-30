@@ -1,0 +1,116 @@
+# PlaceAI Engineering Execution Tracker
+
+Last updated: 2026-12-30
+
+## Agreed delivery scope
+
+Build and harden the student, company, job, hiring-intelligence, skill-gap, learning-resource, email, administration, security and scalability capabilities.
+
+Out of scope for this programme:
+- Employer subscriptions, packages, invoices and company billing.
+- DB Infotech referral commissions, enrolment attribution and payouts.
+
+Deferred until the final verification phase:
+- Login-enabled demo company and demo student accounts.
+- Large synthetic datasets (including 5,000 students).
+- Full browser end-to-end, security and stress/load certification.
+
+Small focused regression checks remain part of implementation PRs so each code change can be reviewed safely.
+
+## Production baseline (read-only inspection)
+
+| Component | Identified target | Baseline |
+|---|---|---|
+| Source of truth | GitHub `Sumit413512/placeai` / `main` | `0e074f7ce540197e93c80a219902b179550ff372` |
+| Canonical web project | Vercel `placeai-rxpp` | Latest production deployment is READY for the baseline commit; `www.placeai.in` is attached |
+| API / recovery service | Render `placeai-production` | Live, branch `main`, one instance, Free plan, auto-deploy on commit |
+| Recovery proxy | Render `placeai-recovery` | Separate legacy recovery branch; auto-deploy disabled; not a release target |
+| Database | Supabase project `cnpsvfpcxbrygynihlxs` | Read-only inspection reported PostgreSQL 17.6 and Alembic revision `20261225_0038`, matching the latest source migration |
+
+No production database writes, migrations, environment-variable edits, merges or deployments were made during baseline inspection.
+
+### Release-gate issue recorded
+
+On 2026-12-30, the canonical Vercel custom domain and the Vercel origin each passed all 21 security-surface checks. The combined security-surface workflow failed because the separate Render endpoint timed out. The Render convergence workflow repeatedly received HTTP 429 from `https://placeai-production.onrender.com/health` for its retry window.
+
+This is an infrastructure availability/rate-throttling blocker on the Render service, not a reason to weaken the checks. Before a release checkpoint, confirm Render health and both deployment SHAs; investigate the Render rate limiting separately if it persists.
+
+## Phase 0 — baseline and architecture map
+
+- [x] P0-01 Confirm GitHub repository, current `main` revision and deployed Vercel project.
+- [x] P0-02 Identify Render production and legacy recovery services.
+- [x] P0-03 Identify the PlaceAI Supabase project and read current Alembic revision.
+- [x] P0-04 Inspect FastAPI startup, active routers and replacement/legacy route handling.
+- [x] P0-05 Inspect DB engine, pool settings, Vercel/Render runtime differences.
+- [x] P0-06 Map current assessment/learning workers and missing general-purpose work queues.
+- [x] P0-07 Inspect storage, resume processing, AI provider and Brevo integration boundaries.
+- [x] P0-08 Inspect latest release-gate failures and record infrastructure warnings.
+
+## Batch 1 — recruiter data-access and query scalability
+
+Branch: `feature/placeai-recruiter-query-scalability`
+
+- [x] B1-01 Replace recruiter dashboard relationship loading with database-side job and application aggregates.
+- [x] B1-02 Replace recruiter analytics full-object loading with SQL counts/average and narrow skill-column iteration.
+- [x] B1-03 Bound the legacy applicant-list endpoint with validated status filtering, offset/limit and pagination headers while preserving its JSON-array response.
+- [x] B1-04 Eager-load the job/recruiter and student/resume relationships needed by recruiter applicant responses.
+- [x] B1-05 Add focused regression coverage for ordering, pagination, status validation, recruiter ownership and dashboard/analytics totals.
+
+Implementation status: code and focused tests committed to this feature branch; waiting for GitHub CI and review. Do not mark the batch release-ready until CI is green and the diff has been reviewed.
+
+## Next development batches
+
+### Batch 2 — durable background processing foundation
+- [ ] B2-01 Define common durable job lifecycle and state transitions.
+- [ ] B2-02 Add bounded claim/lease/heartbeat/retry primitives, reusing established assessment-queue patterns.
+- [ ] B2-03 Add safe worker execution and startup/shutdown behavior for Render.
+- [ ] B2-04 Add operational visibility and idempotency conventions.
+- [ ] B2-05 Add focused queue and worker regression coverage.
+
+### Batch 3 — AI ranking workflow
+- [ ] B3-01 Introduce job-level ranking-run lifecycle and versioned status.
+- [ ] B3-02 Move AI ranking off the request thread.
+- [ ] B3-03 Process applicant batches with stable candidate references and consistent prompt/model version.
+- [ ] B3-04 Persist results atomically or expose explicit partial/failed state without silently clearing valid results.
+- [ ] B3-05 Add progress, retry and rerun controls for recruiters.
+
+### Batch 4 — resume and skill-gap intelligence
+- [ ] B4-01 Strengthen structured evidence extraction and confidence handling.
+- [ ] B4-02 Normalize required/preferred skill matching and aliases.
+- [ ] B4-03 Connect role evidence, recruiter decision reasons and assessments into skill-gap reports.
+- [ ] B4-04 Build versioned, downloadable student improvement reports and resource recommendations.
+
+### Batch 5 — email automation and platform UX
+- [ ] B5-01 Build durable email outbox and worker delivery.
+- [ ] B5-02 Split transactional reports from optional marketing recommendations.
+- [ ] B5-03 Add consent, unsubscribe, bounce and suppression handling.
+- [ ] B5-04 Improve recruiter, student and institution dashboards around the core workflow.
+
+### Batch 6 — technical hardening
+- [ ] B6-01 Review file storage and move large private documents away from database rows where practical.
+- [ ] B6-02 Review remaining high-volume SQL, indexes and query plans.
+- [ ] B6-03 Strengthen tenant isolation, document permissions and audit coverage.
+- [ ] B6-04 Improve observability, backup/recovery and deployment parity.
+- [ ] B6-05 Remove only confirmed dead or duplicate code related to completed work.
+
+### Final phase — demo and complete verification
+- [ ] Create isolated demo company, institution and login-enabled synthetic accounts.
+- [ ] Generate and label 5,000 synthetic student records in staging.
+- [ ] Verify full company-to-student hiring and development journeys.
+- [ ] Run security, privacy, concurrency, queue-failure and provider-failure scenarios.
+- [ ] Run 100 / 500 / 1,000 / 5,000 student load profiles and document actual capacity.
+- [ ] Fix critical/high findings and rerun regression checks.
+- [ ] Verify production release SHAs, migrations, health and core live journeys.
+
+## Release checkpoint procedure (every 3–4 substantial batches)
+
+1. Review the complete feature-branch diff and migration impact.
+2. Run GitHub CI and applicable focused checks; block promotion on failures.
+3. Review the PR and confirm that no unrelated changes or secrets are included.
+4. Merge/promote the approved release to `main` at the agreed checkpoint.
+5. Verify the Vercel production deployment and canonical domain.
+6. Verify Render deployment and health; confirm whether its current Free-plan rate limiting has cleared.
+7. Confirm both services report the intended release SHA and database revision.
+8. Report completed tasks, CI evidence, deployment IDs/SHAs, outstanding blockers and next batch.
+
+No batch is marked live merely because a branch commit or PR exists.

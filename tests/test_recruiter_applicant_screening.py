@@ -22,7 +22,7 @@ from app.models import (
     User,
     UserRole,
 )
-from app.routers import enterprise, jobs
+from app.routers import enterprise, jobs, recruiters
 
 
 @pytest.fixture
@@ -142,6 +142,7 @@ def screening_context():
     app = FastAPI()
     app.include_router(jobs.router)
     app.include_router(enterprise.router)
+    app.include_router(recruiters.router)
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: recruiter_user
     app.dependency_overrides[get_current_user] = lambda: recruiter_user
@@ -386,3 +387,64 @@ def test_bulk_not_selected_requires_and_persists_human_reason(screening_context)
         application = db.get(Application, application_id)
         assert application.status == ApplicationStatus.rejected
         assert application.recruiter_notes == reason
+
+
+
+def test_legacy_applicant_endpoint_is_bounded_paginated_and_scoped(screening_context):
+    client = screening_context["client"]
+    job_id = screening_context["job_id"]
+
+    first = client.get(f"/jobs/{job_id}/applicants", params={"offset": 0, "limit": 1})
+    assert first.status_code == 200, first.text
+    assert len(first.json()) == 1
+    assert first.json()[0]["student"]["full_name"] == "Rohan Shah"
+    assert first.headers["x-total-count"] == "3"
+    assert first.headers["x-has-more"] == "true"
+    assert first.headers["x-page-size"] == "1"
+
+    second = client.get(f"/jobs/{job_id}/applicants", params={"offset": 1, "limit": 1})
+    assert second.status_code == 200, second.text
+    assert second.json()[0]["student"]["full_name"] == "Asha Rao"
+    assert second.headers["x-has-more"] == "true"
+
+    filtered = client.get(
+        f"/jobs/{job_id}/applicants",
+        params={"status_filter": "applied", "limit": 10},
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert len(filtered.json()) == 2
+    assert filtered.headers["x-total-count"] == "2"
+    assert filtered.headers["x-has-more"] == "false"
+
+    assert client.get(f"/jobs/{job_id}/applicants", params={"status_filter": "pending"}).status_code == 422
+    assert client.get(f"/jobs/{screening_context['other_job_id']}/applicants").status_code == 404
+
+
+def test_recruiter_dashboard_uses_job_scoped_aggregate_counts(screening_context):
+    response = screening_context["client"].get("/recruiters/dashboard")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload == {
+        "verified": True,
+        "active_jobs": 1,
+        "applications": 3,
+        "shortlisted": 1,
+        "interviews": 0,
+        "offers": 0,
+        "hired": 0,
+    }
+
+
+def test_recruiter_analytics_preserves_application_weighted_skill_counts(screening_context):
+    response = screening_context["client"].get("/recruiters/analytics")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total_jobs"] == 1
+    assert payload["total_applications"] == 3
+    assert payload["average_cgpa"] == 8.4
+    assert {row["skill"]: row["count"] for row in payload["top_skills"]} == {
+        "Python": 2,
+        "SQL": 1,
+        "Java": 1,
+        "FastAPI": 1,
+    }
