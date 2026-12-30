@@ -478,7 +478,13 @@ def start_candidate_ranking_run(
 ):
     """Persist a fixed applicant snapshot and queue its first ranking batch."""
     if not settings.processing_queue_enabled:
-        raise HTTPException(status_code=503, detail="Asynchronous AI ranking is not enabled yet.")
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "ASYNC_RANKING_DISABLED",
+                "message": "Background AI ranking is not enabled on this deployment yet.",
+            },
+        )
     profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
     if not profile or not profile.is_verified:
         raise HTTPException(status_code=403, detail="Verified recruiter access required")

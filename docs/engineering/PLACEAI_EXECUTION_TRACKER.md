@@ -75,6 +75,7 @@ Implementation status: queue foundation and worker entry points are committed on
 - [x] B3-03 Reuse privacy-reduced prompts and strict response validation; record prompt/provider/model versions.
 - [x] B3-04 Persist intermediate results privately and publish visible scores only after the full snapshot completes.
 - [x] B3-05 Add recruiter-owned progress polling and idempotent duplicate-start behavior.
+- [x] B3-06 Preserve the existing synchronous fallback while background processing is feature-flagged off; bound the UI's active polling window.
 
 Implementation status: feature branch only. The 0040 migration has not been applied and the processing worker remains disabled by default. Full CI and review are pending. Added explicit provider-failure coverage to protect previously published scores.
 

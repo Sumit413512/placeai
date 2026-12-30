@@ -542,3 +542,13 @@ def test_async_ranking_provider_failure_keeps_published_scores(ranking_context, 
     status_response = ranking_context["client"].get(f"/ai/ranking-runs/{run_id}")
     assert status_response.status_code == 200, status_response.text
     assert status_response.json()["status"] == "retrying"
+
+
+def test_async_ranking_disabled_exposes_only_a_stable_fallback_code(ranking_context, monkeypatch):
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", False)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "ASYNC_RANKING_DISABLED"
+    assert "not enabled" in response.json()["detail"]["message"].lower()
