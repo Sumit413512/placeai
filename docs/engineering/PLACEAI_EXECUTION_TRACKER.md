@@ -80,10 +80,12 @@ Implementation status: queue foundation and worker entry points are committed on
 Implementation status: feature branch only. The 0039/0040 migrations have not been applied and the processing worker remains disabled by default. First CI exposed the required app.js → public/static/app-core.js mirror and an outdated synchronous browser-test contract; both are corrected here. Security/source-contract/admission checks passed; full CI is pending.
 
 ### Batch 4 — resume and skill-gap intelligence
-- [ ] B4-01 Strengthen structured evidence extraction and confidence handling.
-- [ ] B4-02 Normalize required/preferred skill matching and aliases.
-- [ ] B4-03 Connect role evidence, recruiter decision reasons and assessments into skill-gap reports.
+- [x] B4-01 Reuse the local resume evidence engine for role-specific quoted evidence with documented, partial, not_found and not_reviewed states.
+- [x] B4-02 Apply existing skill aliases to job requirements and preserve compatibility while separating profile claims from resume evidence.
+- [x] B4-03 Add separate job-specific mock-interview context without treating overall scores as proof of individual skills.
 - [ ] B4-04 Build versioned, downloadable student improvement reports and resource recommendations.
+
+Implementation status: API/schema and focused tests committed to the feature branch. No student data is changed; resume content is not sent to the optional resource-suggestion model. Awaiting CI.
 
 ### Batch 5 — email automation and platform UX
 - [ ] B5-01 Build durable email outbox and worker delivery.

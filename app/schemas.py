@@ -506,7 +506,17 @@ class AISkillGapResult(BaseModel):
     matching_skills: List[str]
     missing_skills: List[str]
     match_percentage: float
-    learning_suggestions: List[Dict[str, str]] = []
+    learning_suggestions: List[Dict[str, str]] = Field(default_factory=list)
+    resume_evidence_available: bool = False
+    resume_evidence_percentage: Optional[float] = None
+    documented_skills: List[str] = Field(default_factory=list)
+    partial_skills: List[str] = Field(default_factory=list)
+    not_evidenced_skills: List[str] = Field(default_factory=list)
+    not_reviewed_skills: List[str] = Field(default_factory=list)
+    profile_claimed_skills: List[str] = Field(default_factory=list)
+    profile_only_skills: List[str] = Field(default_factory=list)
+    evidence_items: List[Dict[str, Any]] = Field(default_factory=list)
+    assessment_summary: Dict[str, Any] = Field(default_factory=dict)
 
 
 class AISummaryResult(BaseModel):

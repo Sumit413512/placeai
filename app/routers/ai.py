@@ -28,7 +28,7 @@ from app.ai_rate_limit import authenticated_ai_guard, recruiter_ai_guard, studen
 from app.database import get_db
 from app.config import get_settings
 from app.models import (User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus, CandidateRankingRun, ProcessingJob, utcnow)
-from app import processing_queue
+from app import processing_queue, resume_evidence
 from app.schemas import (
     AIResumeParseResult,
     AIRankResult, AIRankedCandidate, CandidateRankingRunOut,
@@ -874,49 +874,149 @@ def skill_gap_analysis(
     current_user: User = Depends(require_student),
     db: Session = Depends(get_db),
 ):
-    """
-    Compares the student's current skills against a job's requirements.
-    Returns matching skills, missing skills, a match percentage, and
-    AI-suggested learning resources for the skill gaps.
-    """
+    """Compare job skills against profile claims and quoted, local resume evidence."""
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Student profile not found")
 
     job = _student_job_or_404(profile, job_id, db)
+    student_skills = [value for value in profile.skills if isinstance(value, str) and value.strip()]
+    required_skills = [
+        value.strip() for value in job.required_skills
+        if isinstance(value, str) and value.strip()
+    ]
 
-    student_skills = [s.lower() for s in profile.skills]
-    required_skills = job.required_skills
+    resume_lines = []
+    resume_evidence_available = False
+    resume_evidence_warning = None
+    if profile.resume:
+        try:
+            resume_bytes = read_file_bytes(db, profile.resume.filepath)
+            if resume_bytes:
+                resume_lines, _page_count = resume_evidence.extract_lines(resume_bytes)
+                resume_evidence_available = bool(resume_lines)
+            else:
+                resume_evidence_warning = "The current resume file could not be read. Upload it again to review documentary evidence."
+        except HTTPException:
+            resume_evidence_warning = "The current resume does not contain readable text for this review. A text-based PDF is required."
+        except Exception as exc:
+            logger.warning("Skill-gap resume evidence unavailable error_type=%s", type(exc).__name__)
+            resume_evidence_warning = "Resume evidence could not be read for this review."
 
-    # Basic matching
-    matching = [s for s in required_skills if s.lower() in student_skills]
-    missing = [s for s in required_skills if s.lower() not in student_skills]
+    evidence_items = []
+    for skill in required_skills:
+        item = resume_evidence.requirement_result(
+            {"label": skill, "priority": "required"},
+            resume_lines,
+            student_skills,
+        )
+        item_status = item["status"] if resume_evidence_available else "not_reviewed"
+        explanation = item["explanation"]
+        if not resume_evidence_available:
+            explanation = resume_evidence_warning or "No resume evidence has been reviewed. This is not evidence that you lack the skill."
+        elif item["profile_claim"] and item["status"] == "not_found":
+            explanation = "This skill is listed in your profile, but no supporting line was found in the current resume."
+        evidence_items.append({
+            "skill": skill,
+            "priority": "required",
+            "status": item_status,
+            "profile_claim": bool(item["profile_claim"]),
+            "evidence": item["evidence"] if resume_evidence_available else [],
+            "explanation": explanation,
+            "practice_question": item["practice_question"],
+        })
+
+    documented = [item["skill"] for item in evidence_items if item["status"] == "documented"]
+    partial = [item["skill"] for item in evidence_items if item["status"] == "partial"]
+    not_evidenced = [
+        item["skill"] for item in evidence_items
+        if item["status"] == "not_found" and not item["profile_claim"]
+    ]
+    not_reviewed = [item["skill"] for item in evidence_items if item["status"] == "not_reviewed"]
+    profile_claimed = [item["skill"] for item in evidence_items if item["profile_claim"]]
+    profile_only = [
+        item["skill"] for item in evidence_items
+        if resume_evidence_available and item["profile_claim"] and item["status"] == "not_found"
+    ]
+    evidence_supported = set(documented + partial)
+    matching = [
+        item["skill"] for item in evidence_items
+        if item["profile_claim"] or item["skill"] in evidence_supported
+    ]
+    missing = [
+        item["skill"] for item in evidence_items
+        if not item["profile_claim"] and item["skill"] not in evidence_supported
+    ]
     match_pct = (len(matching) / len(required_skills) * 100) if required_skills else 0.0
+
+    evidence_percentage = None
+    if resume_evidence_available and evidence_items:
+        evidence_weight = {"documented": 1.0, "partial": 0.5, "not_found": 0.0}
+        earned = sum(evidence_weight.get(item["status"], 0.0) for item in evidence_items)
+        evidence_percentage = round(earned / len(evidence_items) * 100, 1)
+
+    # Scores from job-specific mock interviews are context, not proof of individual skills.
+    assessments = (
+        db.query(MockInterview)
+        .filter(
+            MockInterview.student_id == profile.id,
+            MockInterview.job_id == job.id,
+            MockInterview.overall_score.is_not(None),
+        )
+        .order_by(MockInterview.created_at.desc())
+        .limit(10)
+        .all()
+    )
+    assessment_scores = [int(row.overall_score) for row in assessments if row.overall_score is not None]
+    assessment_summary = {
+        "completed_attempts": len(assessment_scores),
+        "latest_score": assessment_scores[0] if assessment_scores else None,
+        "average_score": round(sum(assessment_scores) / len(assessment_scores), 1) if assessment_scores else None,
+        "note": "Role-specific mock interview scores are separate preparation evidence and do not verify individual skills.",
+    }
 
     learning_suggestions = []
     if missing:
-        client = get_gemini_client()
         prompt = f"""
 {PROMPT_GUARDRAIL}
 
-You are a career coach. For each missing skill below, suggest a specific, actionable learning resource.
+You are a career coach. Suggest a practical learning resource for each listed skill.
 Return ONLY a valid JSON array, no other text:
 [
   {{
-    "skill": "...",
-    "resource": "...",
+    "skill": "exact skill from the supplied list",
+    "resource": "short resource title",
     "url": "https://..."
   }}
 ]
-
-Missing skills: {json.dumps(missing)}
-Job role context: {job.title}
+Do not claim the student lacks a skill; describe a way to build or demonstrate evidence.
+Do not invent credentials, course completion or guaranteed outcomes.
+Missing evidence / profile skill names: {json.dumps(missing)}
+Job role context: {json.dumps(job.title)}
 """
         try:
-            raw = call_gemini(client, prompt)
-            learning_suggestions = extract_json_from_response(raw)
-            if not isinstance(learning_suggestions, list):
-                learning_suggestions = []
+            suggested = extract_json_from_response(call_gemini(get_gemini_client(), prompt))
+            if isinstance(suggested, dict):
+                suggested = suggested.get("suggestions", suggested.get("resources", []))
+            allowed = {value.casefold(): value for value in missing}
+            if isinstance(suggested, list):
+                for row in suggested[:10]:
+                    if not isinstance(row, dict):
+                        continue
+                    skill_value = str(row.get("skill") or "").strip()
+                    resource = str(row.get("resource") or "").strip()
+                    url = str(row.get("url") or "").strip()
+                    if (
+                        skill_value.casefold() in allowed
+                        and 1 <= len(resource) <= 180
+                        and url.startswith("https://")
+                        and len(url) <= 500
+                    ):
+                        learning_suggestions.append({
+                            "skill": allowed[skill_value.casefold()],
+                            "resource": resource,
+                            "url": url,
+                        })
         except Exception:
             learning_suggestions = []
 
@@ -924,12 +1024,22 @@ Job role context: {job.title}
         student_id=profile.id,
         job_id=job.id,
         job_title=job.title,
-        student_skills=profile.skills,
+        student_skills=student_skills,
         required_skills=required_skills,
         matching_skills=matching,
         missing_skills=missing,
         match_percentage=round(match_pct, 1),
         learning_suggestions=learning_suggestions,
+        resume_evidence_available=resume_evidence_available,
+        resume_evidence_percentage=evidence_percentage,
+        documented_skills=documented,
+        partial_skills=partial,
+        not_evidenced_skills=not_evidenced,
+        not_reviewed_skills=not_reviewed,
+        profile_claimed_skills=profile_claimed,
+        profile_only_skills=profile_only,
+        evidence_items=evidence_items,
+        assessment_summary=assessment_summary,
     )
 
 
