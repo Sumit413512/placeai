@@ -77,7 +77,7 @@ Implementation status: queue foundation and worker entry points are committed on
 - [x] B3-05 Add recruiter-owned progress polling and idempotent duplicate-start behavior.
 - [x] B3-06 Preserve the existing synchronous fallback while background processing is feature-flagged off; bound the UI's active polling window.
 
-Implementation status: feature branch only. The 0040 migration has not been applied and the processing worker remains disabled by default. Full CI and review are pending. Added explicit provider-failure coverage to protect previously published scores.
+Implementation status: feature branch only. The 0039/0040 migrations have not been applied and the processing worker remains disabled by default. First CI exposed the required app.js → public/static/app-core.js mirror and an outdated synchronous browser-test contract; both are corrected here. Security/source-contract/admission checks passed; full CI is pending.
 
 ### Batch 4 — resume and skill-gap intelligence
 - [ ] B4-01 Strengthen structured evidence extraction and confidence handling.
