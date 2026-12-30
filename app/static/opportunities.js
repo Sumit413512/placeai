@@ -91,7 +91,35 @@
     ${data.profile_only_skills?.length ? `<p class="table-secondary"><strong>Profile-only claims:</strong> ${data.profile_only_skills.map(e).join(', ')}. Add a truthful project or experience example to your resume where appropriate.</p>` : ''}
     ${data.not_reviewed_skills?.length ? `<p class="table-secondary"><strong>Not reviewed:</strong> ${data.not_reviewed_skills.map(e).join(', ')}. These are not treated as missing skills.</p>` : ''}
     ${assessmentText}
-    ${suggestions ? `<section class="opportunity-section"><h3>Suggested practice resources</h3><ul>${suggestions}</ul><p class="table-secondary">Review each resource before using it. Suggestions are not endorsements or certification.</p></section>` : ''}`;
+    ${suggestions ? `<section class="opportunity-section"><h3>Suggested practice resources</h3><ul>${suggestions}</ul><p class="table-secondary">Review each resource before using it. Suggestions are not endorsements or certification.</p></section>` : ''}
+    <div class="row-actions"><button class="button button-secondary" type="button" data-skill-gap-download>Download PDF evidence report</button></div>`;
+  }
+  async function downloadSkillGap(ctx, job, button, panel) {
+    const status = panel.querySelector('[data-skill-gap-status]');
+    button.disabled = true;
+    if (status) status.textContent = 'Preparing your evidence report…';
+    try {
+      const response = await ctx.api(`/ai/skill-gap/${encodeURIComponent(job.id)}/report.pdf`);
+      const file = await response.blob();
+      if (!button.isConnected) return;
+      if (file.type !== 'application/pdf' || !file.size) {
+        throw new Error('The skill evidence report could not be downloaded.');
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      const role = String(job.title || 'role').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 65);
+      link.href = url;
+      link.download = `PlaceAI-${role || 'role'}-skill-evidence.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (status) status.textContent = 'Your evidence report is ready.';
+    } catch (error) {
+      if (status) status.textContent = error.message || 'The report could not be downloaded. Try again.';
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
   }
   async function loadSkillGap(ctx, job, panel, button) {
     const status = panel.querySelector('[data-skill-gap-status]');
@@ -105,6 +133,10 @@
       if (!panel.isConnected) return;
       results.innerHTML = renderSkillGap(data, ctx);
       results.hidden = false;
+      const downloadButton = results.querySelector('[data-skill-gap-download]');
+      if (downloadButton) {
+        downloadButton.addEventListener('click', () => downloadSkillGap(ctx, job, downloadButton, panel));
+      }
       status.textContent = 'Review complete. Use the evidence to decide what to improve next.';
     } catch (error) {
       if (panel.isConnected) status.textContent = error.message || 'The skill review is unavailable right now.';

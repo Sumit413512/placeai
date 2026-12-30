@@ -165,3 +165,6 @@ def test_opportunity_detail_exposes_on_demand_evidence_aware_skill_review():
     assert "Not found in resume" in source
     assert "Not reviewed" in source
     assert "do not verify individual skills" in source
+    assert "data-skill-gap-download" in source
+    assert "/report.pdf" in source
+    assert "Download PDF evidence report" in source

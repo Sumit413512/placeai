@@ -84,10 +84,10 @@ Implementation status: feature branch only. The 0039/0040 migrations have not be
 - [x] B4-02 Apply existing skill aliases to job requirements and preserve compatibility while separating profile claims from resume evidence.
 - [x] B4-03 Add separate job-specific mock-interview context without treating overall scores as proof of individual skills.
 - [x] B4-04 Surface an on-demand skill-evidence review inside the student opportunity details view, with evidence excerpts and separate assessment context.
-- [x] B4-05 Add a private, no-cache downloadable PDF generated from the same student-owned evidence report.
+- [x] B4-05 Add a private, no-cache PDF generated from the same student-owned evidence report and expose the download action in the student opportunity view.
 - [ ] B4-06 Add versioned report history and prioritised, curated resource recommendations.
 
-Implementation status: evidence-aware JSON API, student opportunity detail UI and private PDF export are committed to the feature branch with focused coverage. No student data is changed; raw resume content is not sent to the optional resource-suggestion model. Awaiting full CI.
+Implementation status: evidence-aware JSON API, on-demand student opportunity UI and authenticated PDF download are committed to the feature branch with focused coverage. No student data is changed; raw resume content is not sent to the optional resource-suggestion model. Awaiting full CI.
 
 ### Batch 5 — email automation and platform UX
 - [ ] B5-01 Build durable email outbox and worker delivery.
