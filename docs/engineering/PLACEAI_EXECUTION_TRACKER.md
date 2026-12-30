@@ -76,7 +76,7 @@ Implementation status: queue foundation and worker entry points are committed on
 - [x] B3-04 Persist intermediate results privately and publish visible scores only after the full snapshot completes.
 - [x] B3-05 Add recruiter-owned progress polling and idempotent duplicate-start behavior.
 
-Implementation status: feature branch only. The 0040 migration has not been applied and the processing worker remains disabled by default. Full CI and review are pending.
+Implementation status: feature branch only. The 0040 migration has not been applied and the processing worker remains disabled by default. Full CI and review are pending. Added explicit provider-failure coverage to protect previously published scores.
 
 ### Batch 4 — resume and skill-gap intelligence
 - [ ] B4-01 Strengthen structured evidence extraction and confidence handling.

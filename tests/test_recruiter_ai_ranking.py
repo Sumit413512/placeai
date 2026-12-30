@@ -494,3 +494,51 @@ def test_async_ranking_keeps_old_scores_until_every_snapshot_batch_completes(ran
         saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
         assert [row.ai_match_score for row in saved] == [75.0, 75.0]
         assert all("previous score" not in (row.ai_match_reasoning or "") for row in saved)
+
+
+def test_async_ranking_provider_failure_keeps_published_scores(ranking_context, monkeypatch):
+    from app import processing_queue, ranking_tasks
+    from app.models import Application, CandidateRankingRun
+    from app.processing_worker import ProcessingTaskError
+    from app.ranking_tasks import handle_candidate_ranking_batch
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
+
+    def unavailable_provider(*_args, **_kwargs):
+        raise HTTPException(status_code=503, detail="AI provider unavailable")
+
+    monkeypatch.setattr(ranking_tasks, "call_ai_text", unavailable_provider)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert response.status_code == 202, response.text
+    run_id = response.json()["id"]
+
+    with ranking_context["sessions"]() as db:
+        claim = processing_queue.claim(db, max_concurrency=1)
+        assert claim
+        db.info["processing_lease"] = (claim[0], claim[4])
+        with pytest.raises(ProcessingTaskError) as failure:
+            handle_candidate_ranking_batch(db, run_id, {"offset": 0, "batch_size": 100})
+        assert failure.value.code == "AI_RANKING_PROVIDER_UNAVAILABLE"
+        assert processing_queue.finish(
+            db,
+            claim[0],
+            claim[4],
+            complete=False,
+            error_code=failure.value.code,
+            retryable=failure.value.retryable,
+        )
+        db.info.pop("processing_lease", None)
+
+        run = db.get(CandidateRankingRun, run_id)
+        assert run.status == "retrying"
+        assert run.error_code == "AI_RANKING_PROVIDER_UNAVAILABLE"
+        saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
+        assert [row.ai_match_score for row in saved] == [0, 0]
+        assert all(row.ai_match_reasoning == "previous score" for row in saved)
+
+    status_response = ranking_context["client"].get(f"/ai/ranking-runs/{run_id}")
+    assert status_response.status_code == 200, status_response.text
+    assert status_response.json()["status"] == "retrying"
