@@ -70,7 +70,7 @@
     const assessmentText = assessment.completed_attempts
       ? `<section class="ai-box"><div class="ai-box-head"><span>MOCK INTERVIEW CONTEXT</span></div>
           <p>${e(assessment.completed_attempts)} completed attempt(s) · latest ${e(assessment.latest_score)}/100 · average ${e(assessment.average_score)}/100</p>
-          <p>${e(assessment.note)}</p></section>`
+          <p>${e(assessment.note || 'Mock interview scores are preparation context only; they do not verify individual skills.')}</p></section>`
       : '';
     const suggestions = (data.learning_suggestions || []).map(item => {
       const url = website(item.url);
