@@ -35,6 +35,15 @@ On 2026-12-30, the canonical Vercel custom domain and the Vercel origin each pas
 
 This is an infrastructure availability/rate-throttling blocker on the Render service, not a reason to weaken the checks. Before a release checkpoint, confirm Render health and both deployment SHAs; investigate the Render rate limiting separately if it persists.
 
+## Database provisioning checkpoint (2026-12-30)
+
+- Supabase owner migrations applied in order: `20261230183519` (processing queue / control) and `20261230183528` (candidate ranking runs / results).
+- All four tables exist; the queue-control singleton row exists.
+- The dependency-free SQL access contract passed for RLS, runtime and service-role grants, anon/authenticated denials, PUBLIC grants and exact runtime policies across all four tables.
+- Supabase security, performance and health advisor reported no issues after provisioning.
+- The Alembic version marker remains `20261225_0038` until Render deploys this source revision; revisions `20261230_0039` and `20261230_0040` will validate the pre-provisioned schema under the restricted runtime role.
+- Worker feature flags have not been enabled. No queue jobs were submitted and no student/application rows were changed by the migration.
+
 ## Phase 0 — baseline and architecture map
 
 - [x] P0-01 Confirm GitHub repository, current `main` revision and deployed Vercel project.
@@ -56,7 +65,7 @@ Branch: `feature/placeai-recruiter-query-scalability`
 - [x] B1-04 Eager-load the job/recruiter and student/resume relationships needed by recruiter applicant responses.
 - [x] B1-05 Add focused regression coverage for ordering, pagination, status validation, recruiter ownership and dashboard/analytics totals.
 
-Implementation status: the first complete pytest run found one incomplete expected-skill assertion (the existing fixture also contains Spring); corrected in the latest branch commit. Awaiting the next complete CI run and source review; not release-ready yet.
+Implementation status: recruiter-scoped SQL aggregates, bounded applicant pagination and eager-load fixes are committed. The full CI suite and source-contract, security, release-integrity and capacity checks passed on `1bf94e68c951fda23c29ae92c76583181bc1f689`.
 
 ## Next development batches
 
@@ -65,9 +74,9 @@ Implementation status: the first complete pytest run found one incomplete expect
 - [x] B2-02 Add idempotent admission, globally serialized claims, expiring leases, heartbeat fencing and bounded retries.
 - [x] B2-03 Add a PostgreSQL-only worker runner, handler registry, graceful shutdown and optional Render in-process startup (disabled by default).
 - [x] B2-04 Add queue indexes, owner scoping metadata and a Supabase RLS/privilege-verifying migration.
-- [x] B2-05 Add focused queue/worker regression coverage and a dependency-free Supabase SQL RLS/privilege contract for both queue tables and both candidate-ranking tables; final CI is still pending.
+- [x] B2-05 Add focused queue/worker regression coverage and execute a dependency-free Supabase SQL RLS/privilege contract for both queue tables and both candidate-ranking tables.
 
-Implementation status: queue foundation and worker entry points are committed on the same feature branch; the migration is not applied to production. Worker activation is opt-in and defaults off.
+Implementation status: queue foundation and worker entry points are committed. Owner-level Supabase migrations `20261230183519` and `20261230183528` have been applied and verified; the Render runtime still needs to pass the Alembic schema check after the application release. Worker activation remains off.
 
 ### Batch 3 — AI ranking workflow
 - [x] B3-01 Add job-level ranking-run lifecycle, immutable applicant snapshots and a one-active-run-per-job database guard.
@@ -77,7 +86,7 @@ Implementation status: queue foundation and worker entry points are committed on
 - [x] B3-05 Add recruiter-owned progress polling and idempotent duplicate-start behavior.
 - [x] B3-06 Preserve the existing synchronous fallback while background processing is feature-flagged off; bound the UI's active polling window.
 
-Implementation status: feature branch only. The 0039/0040 migrations have not been applied and the processing worker remains disabled by default. First CI exposed the required app.js → public/static/app-core.js mirror and an outdated synchronous browser-test contract; both are corrected here. Security/source-contract/admission checks passed; full CI is pending.
+Implementation status: code and tests are committed; full CI and all companion release checks passed on `1bf94e68c951fda23c29ae92c76583181bc1f689`. Supabase tables/indexes/RLS are provisioned; the branch includes the ordered Alembic migrations. Async ranking remains feature-flagged off until the post-deploy worker validation checkpoint.
 
 ### Batch 4 — resume and skill-gap intelligence
 - [x] B4-01 Reuse the local resume evidence engine for role-specific quoted evidence with documented, partial, not_found and not_reviewed states.
@@ -87,7 +96,7 @@ Implementation status: feature branch only. The 0039/0040 migrations have not be
 - [x] B4-05 Add a private, no-cache PDF generated from the same student-owned evidence report and expose the download action in the student opportunity view.
 - [ ] B4-06 Add versioned report history and prioritised, curated resource recommendations.
 
-Implementation status: evidence-aware JSON API, on-demand student opportunity UI and authenticated PDF download are committed to the feature branch with focused coverage. No student data is changed; raw resume content is not sent to the optional resource-suggestion model. Awaiting full CI.
+Implementation status: evidence-aware JSON API, on-demand student opportunity UI and authenticated PDF download are committed with focused coverage. Full CI passed. No student data is changed; raw resume content is not sent to the optional resource-suggestion model.
 
 ### Batch 5 — email automation and platform UX
 - [ ] B5-01 Build durable email outbox and worker delivery.
