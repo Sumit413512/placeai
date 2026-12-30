@@ -475,6 +475,40 @@ def test_async_ranking_keeps_old_scores_until_every_snapshot_batch_completes(ran
         run = db.get(CandidateRankingRun, run_id)
         assert run.status == "running"
         assert run.processed_applicants == 1
+
+        # An applicant added after the immutable ranking snapshot must not be
+        # invalidated when this run publishes its results.
+        late_user = User(
+            email="late-applicant@example.test",
+            username="late-applicant",
+            hashed_password="test-only",
+            role=UserRole.student,
+            is_active=True,
+        )
+        db.add(late_user)
+        db.flush()
+        late_student = StudentProfile(
+            user_id=late_user.id,
+            full_name="Late Applicant",
+            college="New College",
+            degree="B.Tech",
+            branch="Computer Science",
+            graduation_year=2027,
+            cgpa=8.8,
+        )
+        late_student.skills = ["Python"]
+        db.add(late_student)
+        db.flush()
+        late_application = Application(
+            student_id=late_student.id,
+            job_id=ranking_context["job_id"],
+            ai_match_score=88.0,
+            ai_match_reasoning="outside the active snapshot",
+        )
+        db.add(late_application)
+        db.commit()
+        late_application_id = late_application.id
+
         saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
         assert [row.ai_match_score for row in saved] == [0, 0]
         assert all(row.ai_match_reasoning == "previous score" for row in saved)
@@ -494,6 +528,48 @@ def test_async_ranking_keeps_old_scores_until_every_snapshot_batch_completes(ran
         saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
         assert [row.ai_match_score for row in saved] == [75.0, 75.0]
         assert all("previous score" not in (row.ai_match_reasoning or "") for row in saved)
+        late_application = db.get(Application, late_application_id)
+        assert late_application.ai_match_score == 88.0
+        assert late_application.ai_match_reasoning == "outside the active snapshot"
+
+
+def test_async_ranking_invalid_batch_marks_run_failed(ranking_context, monkeypatch):
+    from app import processing_queue
+    from app.models import CandidateRankingRun
+    from app.processing_worker import ProcessingTaskError
+    from app.ranking_tasks import handle_candidate_ranking_batch
+
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert response.status_code == 202, response.text
+    run_id = response.json()["id"]
+
+    with ranking_context["sessions"]() as db:
+        claim = processing_queue.claim(db, max_concurrency=1)
+        assert claim
+        db.info["processing_lease"] = (claim[0], claim[4])
+        with pytest.raises(ProcessingTaskError, match="RANKING_BATCH_PAYLOAD_INVALID"):
+            handle_candidate_ranking_batch(db, run_id, {"offset": 0, "batch_size": 1})
+        db.info.pop("processing_lease", None)
+
+        run = db.get(CandidateRankingRun, run_id)
+        assert run.status == "failed"
+        assert run.error_code == "RANKING_BATCH_PAYLOAD_INVALID"
+        assert run.completed_at is not None
+        assert processing_queue.finish(
+            db,
+            claim[0],
+            claim[4],
+            complete=False,
+            error_code="RANKING_BATCH_PAYLOAD_INVALID",
+            retryable=False,
+        )
+
+    status_response = ranking_context["client"].get(f"/ai/ranking-runs/{run_id}")
+    assert status_response.status_code == 200, status_response.text
+    assert status_response.json()["status"] == "failed"
 
 
 def test_async_ranking_provider_failure_keeps_published_scores(ranking_context, monkeypatch):

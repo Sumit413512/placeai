@@ -24,18 +24,42 @@ from app.routers.ai import _build_candidate_ranking_prompt, _parse_candidate_ran
 LOGGER = logging.getLogger("placeai.ranking")
 
 
-def _record_provider_failure(db, run: CandidateRankingRun, queue_job_id: str) -> None:
-    queue_job = db.query(ProcessingJob).filter(ProcessingJob.id == queue_job_id).one_or_none()
-    terminal = bool(queue_job and queue_job.attempts >= queue_job.max_attempts)
-    run.error_code = "AI_RANKING_PROVIDER_UNAVAILABLE"
-    run.updated_at = utcnow()
-    if terminal:
-        run.status = "failed"
-        run.completed_at = utcnow()
-    else:
-        run.status = "retrying"
-    processing_queue.assert_lease(db)
-    db.commit()
+def _record_run_failure(db, run_id: str, error: ProcessingTaskError) -> None:
+    """Keep recruiter-visible run state aligned with the durable task's retry state."""
+    lease = db.info.get("processing_lease")
+    if not lease:
+        return
+    try:
+        db.rollback()
+        run = (
+            db.query(CandidateRankingRun)
+            .filter(CandidateRankingRun.id == run_id)
+            .with_for_update()
+            .one_or_none()
+        )
+        queue_job = (
+            db.query(ProcessingJob)
+            .filter(ProcessingJob.id == lease[0])
+            .one_or_none()
+        )
+        if run is None or queue_job is None or run.status in ("completed", "failed", "cancelled"):
+            return
+
+        # Refuse to update run state from an expired or superseded worker.
+        processing_queue.assert_lease(db)
+        now = utcnow()
+        terminal = not error.retryable or queue_job.attempts >= queue_job.max_attempts
+        run.status = "failed" if terminal else "retrying"
+        run.error_code = error.code
+        run.completed_at = now if terminal else None
+        run.updated_at = now
+        db.commit()
+    except Exception as persistence_error:
+        db.rollback()
+        LOGGER.warning(
+            "Candidate ranking failure state unavailable error_type=%s",
+            type(persistence_error).__name__,
+        )
 
 
 def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -> None:
@@ -110,11 +134,9 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
                 normalized = _parse_candidate_ranking_response(raw, application_by_ref)
             except (HTTPException, ValueError, TypeError) as exc:
                 LOGGER.warning("Candidate ranking provider response invalid error_type=%s", type(exc).__name__)
-                _record_provider_failure(db, run, db.info.get("processing_lease", ("", ""))[0])
                 raise ProcessingTaskError("AI_RANKING_PROVIDER_UNAVAILABLE", retryable=True) from exc
             except Exception as exc:
                 LOGGER.warning("Candidate ranking provider failed error_type=%s", type(exc).__name__)
-                _record_provider_failure(db, run, db.info.get("processing_lease", ("", ""))[0])
                 raise ProcessingTaskError("AI_RANKING_PROVIDER_UNAVAILABLE", retryable=True) from exc
 
         positions = {application_id: offset + index for index, application_id in enumerate(batch_ids)}
@@ -151,13 +173,19 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
             )
             run.processing_job_id = next_task.id
         else:
-            db.query(Application).filter(Application.job_id == run.job_id).update(
-                {
-                    Application.ai_match_score: None,
-                    Application.ai_match_reasoning: None,
-                },
-                synchronize_session=False,
-            )
+            # Only invalidate previous scores for applicants in this run's immutable
+            # snapshot. Applicants who joined after the snapshot must keep their state.
+            if snapshot:
+                db.query(Application).filter(
+                    Application.job_id == run.job_id,
+                    Application.id.in_(snapshot),
+                ).update(
+                    {
+                        Application.ai_match_score: None,
+                        Application.ai_match_reasoning: None,
+                    },
+                    synchronize_session=False,
+                )
             result_rows = db.query(CandidateRankingResult).filter(CandidateRankingResult.run_id == run.id).all()
             db.bulk_update_mappings(
                 Application,
@@ -172,11 +200,15 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
 
         processing_queue.assert_lease(db)
         db.commit()
-    except ProcessingTaskError:
-        db.rollback()
+    except ProcessingTaskError as error:
+        _record_run_failure(db, run.id, error)
         raise
     except Exception:
-        db.rollback()
+        _record_run_failure(
+            db,
+            run.id,
+            ProcessingTaskError("RANKING_WORKER_ERROR", retryable=True),
+        )
         raise
 
 
