@@ -83,7 +83,8 @@ Implementation status: feature branch only. The 0039/0040 migrations have not be
 - [x] B4-01 Reuse the local resume evidence engine for role-specific quoted evidence with documented, partial, not_found and not_reviewed states.
 - [x] B4-02 Apply existing skill aliases to job requirements and preserve compatibility while separating profile claims from resume evidence.
 - [x] B4-03 Add separate job-specific mock-interview context without treating overall scores as proof of individual skills.
-- [ ] B4-04 Build versioned, downloadable student improvement reports and resource recommendations.
+- [x] B4-04 Surface an on-demand skill-evidence review inside the student opportunity details view, with evidence excerpts and separate assessment context.
+- [ ] B4-05 Build versioned, downloadable student improvement reports, report history and prioritised resource recommendations.
 
 Implementation status: API/schema and focused tests committed to the feature branch. No student data is changed; resume content is not sent to the optional resource-suggestion model. Awaiting CI.
 

@@ -150,3 +150,18 @@ def test_demo_insights_pdf_works_without_external_services(opportunities, monkey
     response = opportunities.client.get("/students/opportunity-demo/insights.pdf")
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
+
+
+
+def test_opportunity_detail_exposes_on_demand_evidence_aware_skill_review():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "app/static/opportunities.js").read_text(encoding="utf-8")
+    public = (root / "public/static/opportunities.js").read_text(encoding="utf-8")
+    assert source == public
+    assert "data-skill-gap-review" in source
+    assert "/ai/skill-gap/" in source
+    assert "Not found in resume" in source
+    assert "Not reviewed" in source
+    assert "do not verify individual skills" in source
