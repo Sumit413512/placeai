@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=['assessments', 'learning'], required=True)
+    parser.add_argument('--kind', choices=['assessments', 'learning', 'processing'], required=True)
     args = parser.parse_args()
     stop = Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
@@ -20,10 +20,13 @@ def main():
     if args.kind == 'assessments':
         from app.assessment_worker import run
         targets = [run]
-    else:
+    elif args.kind == 'learning':
         from app.learning_worker import run as notes
         from app.learning_video_worker import run as videos
         targets = [notes, videos]
+    else:
+        from app.processing_worker import run
+        targets = [run]
     threads = [Thread(target=target, args=(stop,), daemon=True, name=target.__module__)
                for target in targets]
     for thread in threads:

@@ -2299,25 +2299,53 @@
       else if(a==='rank-candidates'){
         const filters=currentApplicantScreeningFilters();
         const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
-        if(estimatedTotal>100&&!window.confirm(`AI will review all ${estimatedTotal} applicants in batches of 100. This makes multiple AI requests. Continue?`))return;
-        let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+        if(estimatedTotal>100&&!window.confirm(`Queue AI ranking for all ${estimatedTotal} applicants? PlaceAI will process resumable batches in the background.`))return;
+        let run;
         try{
-          do{
-            const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
-            totalApplicants=Number(result.total_applicants||totalApplicants);
-            ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
-            const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
-            if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
-            offset=nextOffset;
-            batches+=1;
-            if(offset<totalApplicants)toast('AI screening progress',`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
-          }while(offset<totalApplicants);
-          toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+          run=await api(`/ai/rank-candidates/${id}/runs`,{method:'POST'});
         }catch(err){
-          const detail=ranked
-            ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${err.message}`
-            : err.message;
-          toast('AI screening incomplete',detail,'error');
+          if(err?.code!=='ASYNC_RANKING_DISABLED')throw err;
+          toast('Using current AI screening', 'Background processing is not enabled on this deployment. Screening will run in the current request flow.');
+          let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+          try{
+            do{
+              const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
+              totalApplicants=Number(result.total_applicants||totalApplicants);
+              ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
+              const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
+              if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
+              offset=nextOffset;
+              batches+=1;
+              if(offset<totalApplicants)toast('AI screening progress',`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
+            }while(offset<totalApplicants);
+            toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+          }catch(legacyError){
+            const detail=ranked
+              ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${legacyError.message}`
+              : legacyError.message;
+            toast('AI screening incomplete',detail,'error');
+          }
+          await viewApplicants(id,filters);
+          return;
+        }
+
+        toast('AI screening queued',`Ranking run ${run.id.slice(0,8)} queued for ${run.total_applicants} applicants.`);
+        let latest=run;
+        for(let poll=0;poll<40&&!['completed','failed','cancelled'].includes(latest.status);poll++){
+          await new Promise(resolve=>setTimeout(resolve,2500));
+          latest=await api(`/ai/ranking-runs/${encodeURIComponent(run.id)}`);
+          if(poll%4===3){
+            const pct=latest.total_applicants
+              ? Math.round((latest.processed_applicants/latest.total_applicants)*100) : 0;
+            toast('AI screening progress',`${latest.processed_applicants} of ${latest.total_applicants} applicants processed (${pct}%).`);
+          }
+        }
+        if(latest.status==='completed'){
+          toast('AI screening complete',`${latest.scored_applicants} candidates scored. Review the role evidence before shortlisting.`);
+        }else if(['failed','cancelled'].includes(latest.status)){
+          toast('AI screening needs attention',`Run status: ${latest.status}. Error: ${latest.error_code||'No further detail available'}.`,'error');
+        }else{
+          toast('AI screening still running',`Run ${run.id.slice(0,8)} continues in the background. Reopen AI screening to check its latest status.`);
         }
         await viewApplicants(id,filters);
       }

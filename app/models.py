@@ -5,7 +5,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, false
+from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, false, text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -18,6 +18,102 @@ def generate_uuid() -> str:
 def utcnow() -> datetime:
     """Return naive UTC for database DateTime columns without deprecated utcnow()."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class ProcessingJob(Base):
+    """Durable, idempotent unit of background work.
+
+    Payloads must contain resource identifiers and task options only, not raw
+    resumes, candidate PII, API keys or other sensitive document content.
+    """
+    __tablename__ = "processing_jobs"
+    __table_args__ = (
+        UniqueConstraint("task_type", "idempotency_key", name="uq_processing_task_idempotency"),
+        Index("ix_processing_jobs_queue", "state", "available_at", "created_at"),
+        Index("ix_processing_jobs_lease", "state", "lease_until"),
+        Index("ix_processing_jobs_owner_created", "owner_user_id", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    task_type = Column(String(80), nullable=False)
+    idempotency_key = Column(String(200), nullable=False)
+    resource_id = Column(String(80), nullable=True)
+    owner_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    payload_json = Column(Text, nullable=False, default="{}")
+    state = Column(String(20), nullable=False, default="queued")
+    attempts = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=5)
+    available_at = Column(DateTime, nullable=False, default=utcnow)
+    lease_until = Column(DateTime, nullable=True)
+    lease_token = Column(String(36), nullable=True)
+    error_code = Column(String(80), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class ProcessingQueueControl(Base):
+    """Singleton row serializing global worker concurrency claims across processes."""
+    __tablename__ = "processing_queue_control"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class CandidateRankingRun(Base):
+    """Immutable applicant snapshot and state for one recruiter AI ranking run."""
+    __tablename__ = "candidate_ranking_runs"
+    __table_args__ = (
+        Index(
+            "uq_candidate_ranking_active_job",
+            "job_id",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running', 'retrying')"),
+            sqlite_where=text("status IN ('queued', 'running', 'retrying')"),
+        ),
+        Index("ix_candidate_ranking_recruiter_created", "recruiter_id", "created_at"),
+        Index("ix_candidate_ranking_processing_job", "processing_job_id"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    job_id = Column(String, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
+    recruiter_id = Column(String, ForeignKey("recruiter_profiles.id", ondelete="CASCADE"), nullable=False)
+    requested_by_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    processing_job_id = Column(String, ForeignKey("processing_jobs.id", ondelete="SET NULL"), nullable=True)
+    applicant_snapshot_json = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="queued")
+    total_applicants = Column(Integer, nullable=False, default=0)
+    processed_applicants = Column(Integer, nullable=False, default=0)
+    scored_applicants = Column(Integer, nullable=False, default=0)
+    next_offset = Column(Integer, nullable=False, default=0)
+    batch_size = Column(Integer, nullable=False, default=100)
+    prompt_version = Column(String(40), nullable=False, default="candidate-ranking-v1")
+    provider_name = Column(String(40), nullable=True)
+    model_name = Column(String(120), nullable=True)
+    error_code = Column(String(80), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class CandidateRankingResult(Base):
+    """Validated, unpublished scores belonging to one complete ranking run."""
+    __tablename__ = "candidate_ranking_results"
+    __table_args__ = (
+        UniqueConstraint("run_id", "application_id", name="uq_candidate_ranking_result_application"),
+        UniqueConstraint("run_id", "snapshot_position", name="uq_candidate_ranking_result_position"),
+        Index("ix_candidate_ranking_results_run", "run_id", "snapshot_position"),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    run_id = Column(String, ForeignKey("candidate_ranking_runs.id", ondelete="CASCADE"), nullable=False)
+    application_id = Column(String, ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
+    snapshot_position = Column(Integer, nullable=False)
+    score = Column(Float, nullable=False)
+    reasoning = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
 
 
 class AssessmentJob(Base):

@@ -457,6 +457,21 @@ class AIRankedCandidate(BaseModel):
     ai_match_reasoning: str
 
 
+class CandidateRankingRunOut(BaseModel):
+    id: str
+    job_id: str
+    job_title: str
+    status: str
+    total_applicants: int
+    processed_applicants: int
+    scored_applicants: int
+    batch_size: int
+    error_code: Optional[str] = None
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
 class AIRankResult(BaseModel):
     job_id: str
     job_title: str
@@ -491,7 +506,17 @@ class AISkillGapResult(BaseModel):
     matching_skills: List[str]
     missing_skills: List[str]
     match_percentage: float
-    learning_suggestions: List[Dict[str, str]] = []
+    learning_suggestions: List[Dict[str, str]] = Field(default_factory=list)
+    resume_evidence_available: bool = False
+    resume_evidence_percentage: Optional[float] = None
+    documented_skills: List[str] = Field(default_factory=list)
+    partial_skills: List[str] = Field(default_factory=list)
+    not_evidenced_skills: List[str] = Field(default_factory=list)
+    not_reviewed_skills: List[str] = Field(default_factory=list)
+    profile_claimed_skills: List[str] = Field(default_factory=list)
+    profile_only_skills: List[str] = Field(default_factory=list)
+    evidence_items: List[Dict[str, Any]] = Field(default_factory=list)
+    assessment_summary: Dict[str, Any] = Field(default_factory=dict)
 
 
 class AISummaryResult(BaseModel):

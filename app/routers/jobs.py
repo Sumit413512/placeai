@@ -7,7 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.storage import file_download_response
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_recruiter
@@ -426,6 +426,10 @@ def screen_applicants(
 
     query = (
         db.query(Application)
+        .options(
+            joinedload(Application.job).joinedload(Job.recruiter),
+            joinedload(Application.student).joinedload(StudentProfile.resume),
+        )
         .join(StudentProfile, Application.student_id == StudentProfile.id)
         .filter(Application.job_id == job.id)
     )
@@ -820,16 +824,55 @@ def export_applicant_match_report(
 
 
 @router.get("/{job_id}/applicants", response_model=List[ApplicationOut])
-def list_applicants(job_id: str, status_filter: Optional[str] = Query(None), current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
+def list_applicants(
+    job_id: str,
+    response: Response,
+    status_filter: Optional[str] = Query(None, max_length=24),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(100, ge=1, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Return a bounded, recruiter-owned page of applications.
+
+    The list response remains an array for existing callers. Pagination metadata is
+    exposed through headers so clients can fetch subsequent pages without loading an
+    entire job's applicant relationship into application memory.
+    """
     profile = _profile(current_user, db)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
-    apps = list(job.applications)
+
+    selected_status = None
     if status_filter:
-        apps = [a for a in apps if a.status.value == status_filter]
-    apps.sort(key=lambda a: (a.ai_match_score or 0, a.applied_at), reverse=True)
-    return [application_out(a) for a in apps]
+        try:
+            selected_status = ApplicationStatus(status_filter)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid application status filter") from exc
+
+    query = db.query(Application).filter(Application.job_id == job.id)
+    if selected_status is not None:
+        query = query.filter(Application.status == selected_status)
+    total = query.count()
+    rows = (
+        query.options(
+            joinedload(Application.job).joinedload(Job.recruiter),
+            joinedload(Application.student).joinedload(StudentProfile.resume),
+        )
+        .order_by(
+            func.coalesce(Application.ai_match_score, 0.0).desc(),
+            Application.applied_at.desc(),
+            Application.id.asc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Has-More"] = str(offset + len(rows) < total).lower()
+    response.headers["X-Page-Size"] = str(limit)
+    return [application_out(application) for application in rows]
 
 
 @router.patch("/{job_id}/applicants/{application_id}/status", response_model=ApplicationOut)

@@ -9,8 +9,10 @@ import os
 import json
 import math
 import re
+from datetime import datetime, timezone
 from typing import Any, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 try:
@@ -27,10 +29,11 @@ except ImportError:
 from app.ai_rate_limit import authenticated_ai_guard, recruiter_ai_guard, student_ai_guard
 from app.database import get_db
 from app.config import get_settings
-from app.models import User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus
+from app.models import (User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus, CandidateRankingRun, ProcessingJob, utcnow)
+from app import processing_queue, resume_evidence
 from app.schemas import (
     AIResumeParseResult,
-    AIRankResult, AIRankedCandidate,
+    AIRankResult, AIRankedCandidate, CandidateRankingRunOut,
     AIJobMatchResult, AIJobMatch,
     AISkillGapResult, AISummaryResult,
     InterviewQuestionsRequest, InterviewQuestionsResponse,
@@ -343,41 +346,12 @@ Resume Text:
     return AIResumeParseResult(**data)
 
 
-@router.post(
-    "/rank-candidates/{job_id}",
-    dependencies=[Depends(recruiter_ai_guard)],
-    response_model=AIRankResult,
-)
-def rank_candidates(
-    job_id: str,
-    offset: int = Query(0, ge=0, le=100000),
-    limit: int = Query(100, ge=1, le=100),
-    current_user: User = Depends(require_recruiter),
-    db: Session = Depends(get_db),
-):
-    """Rank candidates while validating all model-generated values before persistence."""
-    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
-    if not profile or not profile.is_verified:
-        raise HTTPException(status_code=403, detail="Verified recruiter access required")
-    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found or access denied")
+RANKING_PROMPT_VERSION = "candidate-ranking-v1"
+RANKING_BATCH_SIZE = 100
 
-    total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
-    if not total_applicants:
-        raise HTTPException(status_code=404, detail="No applicants for this job yet")
-    applications = (
-        db.query(Application)
-        .filter(Application.job_id == job.id)
-        .order_by(Application.applied_at.desc(), Application.id.asc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
 
-    # Give the provider short-lived aliases rather than application/student identifiers.
-    # Candidate context intentionally excludes names, emails, phone numbers, college names,
-    # cover notes, links and free-form resume summaries to reduce privacy and bias exposure.
+def _build_candidate_ranking_prompt(job: Job, applications: list[Application]):
+    """Create a privacy-reduced, evidence-based prompt and map temporary refs to rows."""
     application_by_ref = {}
     candidate_info = []
     for index, application in enumerate(applications, start=1):
@@ -408,7 +382,7 @@ def rank_candidates(
         )
 
     if not candidate_info:
-        raise HTTPException(status_code=404, detail="No applicant profiles are available for ranking")
+        return application_by_ref, None
 
     prompt = f"""
 {PROMPT_GUARDRAIL}
@@ -442,8 +416,11 @@ Experience Required: {job.experience_required or 'Not specified'}
 Candidates:
 {json.dumps(candidate_info, indent=2)}
 """
+    return application_by_ref, prompt
 
-    raw = call_gemini(get_gemini_client(), prompt)
+
+def _parse_candidate_ranking_response(raw: object, application_by_ref: dict[str, Application]):
+    """Validate every provider row and require exactly one result per candidate."""
     rankings_raw = extract_json_from_response(raw)
     if not isinstance(rankings_raw, list):
         if not isinstance(rankings_raw, dict):
@@ -466,19 +443,195 @@ Candidates:
         reasoning = _bounded_reasoning(row.get("reasoning"))
         if not reasoning:
             raise HTTPException(status_code=502, detail="AI ranking returned an empty candidate explanation.")
-        normalized.append(
-            (
-                candidate_ref,
-                _normalize_ai_score(row.get("score")),
-                reasoning,
-            )
-        )
-
-    missing_candidates = set(application_by_ref) - seen
-    if missing_candidates:
+        normalized.append((candidate_ref, _normalize_ai_score(row.get("score")), reasoning))
+    if set(application_by_ref) - seen:
         raise HTTPException(status_code=502, detail="AI ranking did not return every applicant.")
-
     normalized.sort(key=lambda item: item[1], reverse=True)
+    return normalized
+
+
+def _ranking_run_response(run: CandidateRankingRun, job_title: str, status_override: str | None = None, error_code: str | None = None):
+    return CandidateRankingRunOut(
+        id=run.id,
+        job_id=run.job_id,
+        job_title=job_title,
+        status=status_override or run.status,
+        total_applicants=run.total_applicants,
+        processed_applicants=run.processed_applicants,
+        scored_applicants=run.scored_applicants,
+        batch_size=run.batch_size,
+        error_code=error_code or run.error_code,
+        created_at=run.created_at,
+        started_at=run.started_at,
+        completed_at=run.completed_at,
+    )
+
+
+@router.post(
+    "/rank-candidates/{job_id}/runs",
+    dependencies=[Depends(recruiter_ai_guard)],
+    response_model=CandidateRankingRunOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_candidate_ranking_run(
+    job_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Persist a fixed applicant snapshot and queue its first ranking batch."""
+    if not settings.processing_queue_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "ASYNC_RANKING_DISABLED",
+                "message": "Background AI ranking is not enabled on this deployment yet.",
+            },
+        )
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    job = (
+        db.query(Job)
+        .filter(Job.id == job_id, Job.recruiter_id == profile.id)
+        .with_for_update()
+        .first()
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    active = (
+        db.query(CandidateRankingRun)
+        .filter(
+            CandidateRankingRun.job_id == job.id,
+            CandidateRankingRun.status.in_(("queued", "running", "retrying")),
+        )
+        .order_by(CandidateRankingRun.created_at.desc())
+        .first()
+    )
+    if active:
+        active_task = (
+            db.query(ProcessingJob)
+            .filter(ProcessingJob.id == active.processing_job_id)
+            .first()
+            if active.processing_job_id else None
+        )
+        if not active_task or active_task.state != "failed":
+            return _ranking_run_response(active, job.title)
+        active.status = "failed"
+        active.error_code = active_task.error_code or "PROCESSING_RETRY_LIMIT"
+        active.completed_at = utcnow()
+        db.flush()
+
+    snapshot = [
+        row[0]
+        for row in (
+            db.query(Application.id)
+            .filter(Application.job_id == job.id)
+            .order_by(Application.applied_at.desc(), Application.id.asc())
+            .all()
+        )
+    ]
+    if not snapshot:
+        raise HTTPException(status_code=404, detail="No applicants for this job yet")
+
+    run = CandidateRankingRun(
+        job_id=job.id,
+        recruiter_id=profile.id,
+        requested_by_user_id=current_user.id,
+        applicant_snapshot_json=json.dumps(snapshot, separators=(",", ":")),
+        total_applicants=len(snapshot),
+        batch_size=RANKING_BATCH_SIZE,
+        prompt_version=RANKING_PROMPT_VERSION,
+        status="queued",
+    )
+    db.add(run)
+    db.flush()
+    task = processing_queue.enqueue(
+        db,
+        task_type="candidate_ranking_batch",
+        idempotency_key=f"{run.id}:0",
+        resource_id=run.id,
+        owner_user_id=current_user.id,
+        payload={"offset": 0, "batch_size": RANKING_BATCH_SIZE},
+    )
+    run.processing_job_id = task.id
+    db.commit()
+    db.refresh(run)
+    return _ranking_run_response(run, job.title)
+
+
+@router.get("/ranking-runs/{run_id}", response_model=CandidateRankingRunOut)
+def get_candidate_ranking_run(
+    run_id: str,
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Return progress only to the verified recruiter who owns the job."""
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    record = (
+        db.query(CandidateRankingRun, Job.title)
+        .join(Job, CandidateRankingRun.job_id == Job.id)
+        .filter(CandidateRankingRun.id == run_id, Job.recruiter_id == profile.id)
+        .first()
+    )
+    if not record:
+        raise HTTPException(status_code=404, detail="Ranking run not found")
+    run, job_title = record
+    task = (
+        db.query(ProcessingJob).filter(ProcessingJob.id == run.processing_job_id).first()
+        if run.processing_job_id else None
+    )
+    status_override = None
+    error_code = None
+    if run.status not in ("completed", "failed", "cancelled") and task:
+        if task.state == "retrying":
+            status_override, error_code = "retrying", task.error_code
+        elif task.state == "failed":
+            status_override, error_code = "failed", task.error_code or "PROCESSING_RETRY_LIMIT"
+        elif task.state == "running":
+            status_override = "running"
+    return _ranking_run_response(run, job_title, status_override, error_code)
+
+
+@router.post(
+    "/rank-candidates/{job_id}",
+    dependencies=[Depends(recruiter_ai_guard)],
+    response_model=AIRankResult,
+)
+def rank_candidates(
+    job_id: str,
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(100, ge=1, le=100),
+    current_user: User = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+):
+    """Rank candidates while validating all model-generated values before persistence."""
+    profile = db.query(RecruiterProfile).filter(RecruiterProfile.user_id == current_user.id).first()
+    if not profile or not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or access denied")
+
+    total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
+    if not total_applicants:
+        raise HTTPException(status_code=404, detail="No applicants for this job yet")
+    applications = (
+        db.query(Application)
+        .filter(Application.job_id == job.id)
+        .order_by(Application.applied_at.desc(), Application.id.asc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    application_by_ref, prompt = _build_candidate_ranking_prompt(job, applications)
+    if not application_by_ref or not prompt:
+        raise HTTPException(status_code=404, detail="No applicant profiles are available for ranking.")
+    raw = call_gemini(get_gemini_client(), prompt)
+    normalized = _parse_candidate_ranking_response(raw, application_by_ref)
 
     ranked_candidates = []
     eligible_application_ids = {
@@ -723,49 +876,150 @@ def skill_gap_analysis(
     current_user: User = Depends(require_student),
     db: Session = Depends(get_db),
 ):
-    """
-    Compares the student's current skills against a job's requirements.
-    Returns matching skills, missing skills, a match percentage, and
-    AI-suggested learning resources for the skill gaps.
-    """
+    """Compare job skills against profile claims and quoted, local resume evidence."""
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Student profile not found")
 
     job = _student_job_or_404(profile, job_id, db)
+    student_skills = [value for value in profile.skills if isinstance(value, str) and value.strip()]
+    required_skills = [
+        value.strip() for value in job.required_skills
+        if isinstance(value, str) and value.strip()
+    ]
 
-    student_skills = [s.lower() for s in profile.skills]
-    required_skills = job.required_skills
+    resume_lines = []
+    resume_evidence_available = False
+    resume_evidence_warning = None
+    if profile.resume:
+        try:
+            resume_bytes = read_file_bytes(db, profile.resume.filepath)
+            if resume_bytes:
+                resume_lines, _page_count = resume_evidence.extract_lines(resume_bytes)
+                resume_evidence_available = bool(resume_lines)
+            else:
+                resume_evidence_warning = "The current resume file could not be read. Upload it again to review documentary evidence."
+        except HTTPException:
+            resume_evidence_warning = "The current resume does not contain readable text for this review. A text-based PDF is required."
+        except Exception as exc:
+            logger.warning("Skill-gap resume evidence unavailable error_type=%s", type(exc).__name__)
+            resume_evidence_warning = "Resume evidence could not be read for this review."
 
-    # Basic matching
-    matching = [s for s in required_skills if s.lower() in student_skills]
-    missing = [s for s in required_skills if s.lower() not in student_skills]
+    evidence_items = []
+    for skill in required_skills:
+        item = resume_evidence.requirement_result(
+            {"label": skill, "priority": "required"},
+            resume_lines,
+            student_skills,
+        )
+        item_status = item["status"] if resume_evidence_available else "not_reviewed"
+        explanation = item["explanation"]
+        if not resume_evidence_available:
+            warning = resume_evidence_warning or "No resume evidence has been reviewed."
+            explanation = f"{warning} This is not evidence that you lack the skill."
+        elif item["profile_claim"] and item["status"] == "not_found":
+            explanation = "This skill is listed in your profile, but no supporting line was found in the current resume."
+        evidence_items.append({
+            "skill": skill,
+            "priority": "required",
+            "status": item_status,
+            "profile_claim": bool(item["profile_claim"]),
+            "evidence": item["evidence"] if resume_evidence_available else [],
+            "explanation": explanation,
+            "practice_question": item["practice_question"],
+        })
+
+    documented = [item["skill"] for item in evidence_items if item["status"] == "documented"]
+    partial = [item["skill"] for item in evidence_items if item["status"] == "partial"]
+    not_evidenced = [
+        item["skill"] for item in evidence_items
+        if item["status"] == "not_found" and not item["profile_claim"]
+    ]
+    not_reviewed = [item["skill"] for item in evidence_items if item["status"] == "not_reviewed"]
+    profile_claimed = [item["skill"] for item in evidence_items if item["profile_claim"]]
+    profile_only = [
+        item["skill"] for item in evidence_items
+        if resume_evidence_available and item["profile_claim"] and item["status"] == "not_found"
+    ]
+    evidence_supported = set(documented + partial)
+    matching = [
+        item["skill"] for item in evidence_items
+        if item["profile_claim"] or item["skill"] in evidence_supported
+    ]
+    missing = [
+        item["skill"] for item in evidence_items
+        if not item["profile_claim"] and item["skill"] not in evidence_supported
+    ]
     match_pct = (len(matching) / len(required_skills) * 100) if required_skills else 0.0
+
+    evidence_percentage = None
+    if resume_evidence_available and evidence_items:
+        evidence_weight = {"documented": 1.0, "partial": 0.5, "not_found": 0.0}
+        earned = sum(evidence_weight.get(item["status"], 0.0) for item in evidence_items)
+        evidence_percentage = round(earned / len(evidence_items) * 100, 1)
+
+    # Scores from job-specific mock interviews are context, not proof of individual skills.
+    assessments = (
+        db.query(MockInterview)
+        .filter(
+            MockInterview.student_id == profile.id,
+            MockInterview.job_id == job.id,
+            MockInterview.overall_score.is_not(None),
+        )
+        .order_by(MockInterview.created_at.desc())
+        .limit(10)
+        .all()
+    )
+    assessment_scores = [int(row.overall_score) for row in assessments if row.overall_score is not None]
+    assessment_summary = {
+        "completed_attempts": len(assessment_scores),
+        "latest_score": assessment_scores[0] if assessment_scores else None,
+        "average_score": round(sum(assessment_scores) / len(assessment_scores), 1) if assessment_scores else None,
+        "note": "Role-specific mock interview scores are separate preparation evidence and do not verify individual skills.",
+    }
 
     learning_suggestions = []
     if missing:
-        client = get_gemini_client()
         prompt = f"""
 {PROMPT_GUARDRAIL}
 
-You are a career coach. For each missing skill below, suggest a specific, actionable learning resource.
+You are a career coach. Suggest a practical learning resource for each listed skill.
 Return ONLY a valid JSON array, no other text:
 [
   {{
-    "skill": "...",
-    "resource": "...",
+    "skill": "exact skill from the supplied list",
+    "resource": "short resource title",
     "url": "https://..."
   }}
 ]
-
-Missing skills: {json.dumps(missing)}
-Job role context: {job.title}
+Do not claim the student lacks a skill; describe a way to build or demonstrate evidence.
+Do not invent credentials, course completion or guaranteed outcomes.
+Missing evidence / profile skill names: {json.dumps(missing)}
+Job role context: {json.dumps(job.title)}
 """
         try:
-            raw = call_gemini(client, prompt)
-            learning_suggestions = extract_json_from_response(raw)
-            if not isinstance(learning_suggestions, list):
-                learning_suggestions = []
+            suggested = extract_json_from_response(call_gemini(get_gemini_client(), prompt))
+            if isinstance(suggested, dict):
+                suggested = suggested.get("suggestions", suggested.get("resources", []))
+            allowed = {value.casefold(): value for value in missing}
+            if isinstance(suggested, list):
+                for row in suggested[:10]:
+                    if not isinstance(row, dict):
+                        continue
+                    skill_value = str(row.get("skill") or "").strip()
+                    resource = str(row.get("resource") or "").strip()
+                    url = str(row.get("url") or "").strip()
+                    if (
+                        skill_value.casefold() in allowed
+                        and 1 <= len(resource) <= 180
+                        and url.startswith("https://")
+                        and len(url) <= 500
+                    ):
+                        learning_suggestions.append({
+                            "skill": allowed[skill_value.casefold()],
+                            "resource": resource,
+                            "url": url,
+                        })
         except Exception:
             learning_suggestions = []
 
@@ -773,12 +1027,154 @@ Job role context: {job.title}
         student_id=profile.id,
         job_id=job.id,
         job_title=job.title,
-        student_skills=profile.skills,
+        student_skills=student_skills,
         required_skills=required_skills,
         matching_skills=matching,
         missing_skills=missing,
         match_percentage=round(match_pct, 1),
         learning_suggestions=learning_suggestions,
+        resume_evidence_available=resume_evidence_available,
+        resume_evidence_percentage=evidence_percentage,
+        documented_skills=documented,
+        partial_skills=partial,
+        not_evidenced_skills=not_evidenced,
+        not_reviewed_skills=not_reviewed,
+        profile_claimed_skills=profile_claimed,
+        profile_only_skills=profile_only,
+        evidence_items=evidence_items,
+        assessment_summary=assessment_summary,
+    )
+
+
+@router.get(
+    "/skill-gap/{job_id}/report.pdf",
+    dependencies=[Depends(student_ai_guard)],
+)
+def download_skill_gap_report(
+    job_id: str,
+    current_user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """Download the same student-owned skill-gap evidence returned by the JSON API."""
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+
+    report = skill_gap_analysis(job_id, current_user, db)
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title="PlaceAI Job-Specific Skill Evidence Report",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="SkillSubhead", parent=styles["Heading2"], spaceBefore=10, spaceAfter=5))
+    story = [
+        Paragraph("PlaceAI | Job-Specific Skill Evidence Report", styles["Title"]),
+        Paragraph(escape(report.job_title), styles["Heading2"]),
+        Paragraph("Profile and resume match: " + escape(f"{report.match_percentage:.1f}%"), styles["Normal"]),
+        Paragraph(
+            "Resume evidence coverage: " + (
+                escape(f"{report.resume_evidence_percentage:.1f}%")
+                if report.resume_evidence_percentage is not None else "Not reviewed"
+            ),
+            styles["Normal"],
+        ),
+        Spacer(1, 8),
+        Paragraph("How to interpret this report", styles["SkillSubhead"]),
+        Paragraph(
+            "A documented status means a resume line describes using the skill. Partial means the skill is mentioned but applied experience is unclear. Not found means no supporting line was found in the current resume, not that the student lacks the skill. Not reviewed means there was no readable resume available.",
+            styles["BodyText"],
+        ),
+        Paragraph("Required skill evidence", styles["SkillSubhead"]),
+    ]
+
+    labels = {
+        "documented": "Documented in resume",
+        "partial": "Mentioned; more detail needed",
+        "not_found": "Not found in resume",
+        "not_reviewed": "Resume not reviewed",
+    }
+    for item in report.evidence_items:
+        story.append(Paragraph(
+            escape(item["skill"]) + " — " + escape(labels.get(item["status"], item["status"])),
+            styles["Heading3"],
+        ))
+        story.append(Paragraph(escape(item["explanation"]), styles["BodyText"]))
+        for row in item.get("evidence", []):
+            quote = escape(str(row.get("quote") or ""))
+            story.append(Paragraph("“" + quote + "”", styles["BodyText"]))
+            story.append(Paragraph(
+                escape(f"Page {row.get('page')} · line {row.get('line')}"),
+                styles["Italic"],
+            ))
+        story.append(Paragraph("Practice prompt: " + escape(item["practice_question"]), styles["BodyText"]))
+
+    if report.profile_only_skills:
+        story.extend([
+            Paragraph("Profile-only claims", styles["SkillSubhead"]),
+            Paragraph(
+                escape(", ".join(report.profile_only_skills))
+                + ". These skills are listed on the profile but were not evidenced in the current resume.",
+                styles["BodyText"],
+            ),
+        ])
+    if report.not_reviewed_skills:
+        story.extend([
+            Paragraph("Not reviewed", styles["SkillSubhead"]),
+            Paragraph(
+                escape(", ".join(report.not_reviewed_skills))
+                + ". No absence-of-skill conclusion is drawn.",
+                styles["BodyText"],
+            ),
+        ])
+
+    assessment = report.assessment_summary or {}
+    story.extend([
+        Paragraph("Mock interview context", styles["SkillSubhead"]),
+        Paragraph(
+            escape(
+                f"{assessment.get('completed_attempts', 0)} completed role-specific attempt(s); "
+                f"latest score {assessment.get('latest_score') if assessment.get('latest_score') is not None else 'not available'}; "
+                f"average score {assessment.get('average_score') if assessment.get('average_score') is not None else 'not available'}."
+            ),
+            styles["BodyText"],
+        ),
+        Paragraph(escape(assessment.get("note") or ""), styles["Italic"]),
+        Spacer(1, 10),
+        Paragraph(
+            "This report is preparation guidance and documentary evidence only. It is not a certification, universal ATS score, employment prediction, eligibility decision or hiring decision. Verify original documents and assess candidates consistently against published role criteria.",
+            styles["BodyText"],
+        ),
+        Paragraph(
+            "Generated by PlaceAI · " + datetime.now(timezone.utc).strftime("%d %b %Y %H:%M UTC"),
+            styles["Italic"],
+        ),
+    ])
+
+    def add_page_number(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"PlaceAI · Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    safe_id = re.sub(r"[^A-Za-z0-9_-]", "", report.job_id)[:12] or "role"
+    return Response(
+        content=output.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="placeai-skill-gap-{safe_id}.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

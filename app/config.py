@@ -146,6 +146,9 @@ class Settings:
         self.openai_api_key = os.getenv("OPENAI_API_KEY", "")
         self.openai_backup_api_key = os.getenv("OPENAI_BACKUP_API_KEY", "")
         self.openai_model = os.getenv("OPENAI_MODEL", "gpt-5.6-terra").strip() or "gpt-5.6-terra"
+        self.processing_queue_enabled = os.getenv("ENABLE_PROCESSING_QUEUE", "false").lower() == "true"
+        self.processing_worker_in_process = os.getenv("PROCESSING_WORKER_IN_PROCESS", "false").lower() == "true"
+        self.processing_worker_concurrency = _bounded_env_int("PROCESSING_WORKER_CONCURRENCY", 1, 1, 8)
         self.assessment_queue_enabled = os.getenv("ENABLE_ASSESSMENT_QUEUE", "false").lower() == "true"
         self.question_recordings_enabled = os.getenv("ENABLE_QUESTION_RECORDINGS", "false").lower() == "true"
         self.assessment_worker_in_process = os.getenv("ASSESSMENT_WORKER_IN_PROCESS", "false").lower() == "true"

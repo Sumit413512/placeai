@@ -452,9 +452,10 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     }]
     page.close()
 
-def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, local_server):
+def test_recruiter_ai_screening_uses_durable_run_and_tracks_all_applicants(browser, local_server):
     page = browser.new_page(viewport={"width": 1440, "height": 960})
-    ranking_offsets = []
+    ranking_start_requests = []
+    ranking_status_polls = []
 
     def api_response(route):
         url = route.request.url
@@ -462,6 +463,7 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
         if path.startswith("/static/"):
             route.continue_()
             return
+        status = 200
         if path == "/ai/status":
             data = {"configured": True, "sdk_available": True}
         elif path == "/auth/me":
@@ -490,8 +492,9 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
                 "status_counts": {"applied": 205, "shortlisted": 0, "interview": 0,
                                   "offered": 0, "hired": 0, "rejected": 0, "withdrawn": 0},
                 "stage_counts": {"registration": 205},
-                "ai_scored_applicants": 0, "ai_strong_matches": 0,
-                "ai_below_threshold": 0, "ai_unscored_applicants": 205,
+                "ai_scored_applicants": 205 if len(ranking_status_polls) >= 3 else 0,
+                "ai_strong_matches": 0, "ai_below_threshold": 0,
+                "ai_unscored_applicants": 0 if len(ranking_status_polls) >= 3 else 205,
                 "applicants": [{
                     "id": "ui-application", "student_id": "ui-student", "job_id": "ui-job",
                     "status": "applied", "ai_match_score": None, "ai_match_reasoning": None,
@@ -504,24 +507,30 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
                                 "cgpa": 8.5, "skills": [], "has_resume": True, "is_verified": True},
                 }],
             }
-        elif path == "/ai/rank-candidates/ui-job":
-            query = {}
-            if "?" in url:
-                query = dict(part.split("=", 1) for part in url.split("?", 1)[1].split("&"))
-            offset = int(query.get("offset", "0"))
-            limit = int(query.get("limit", "100"))
-            ranking_offsets.append(offset)
-            next_offset = min(offset + limit, 205)
+        elif path == "/ai/rank-candidates/ui-job/runs":
+            ranking_start_requests.append(route.request.method)
+            status = 202
             data = {
-                "job_id": "ui-job", "job_title": "Backend Engineer",
-                "total_applicants": 205,
-                "ranked_applicants": next_offset - offset,
-                "offset": offset, "next_offset": next_offset,
-                "truncated": next_offset < 205, "ranked_candidates": [],
+                "id": "ui-ranking-run", "job_id": "ui-job", "job_title": "Backend Engineer",
+                "status": "queued", "total_applicants": 205, "processed_applicants": 0,
+                "scored_applicants": 0, "batch_size": 100, "error_code": None,
+                "created_at": "2026-12-30T00:00:00", "started_at": None, "completed_at": None,
+            }
+        elif path == "/ai/ranking-runs/ui-ranking-run":
+            ranking_status_polls.append(len(ranking_status_polls) + 1)
+            processed = min(len(ranking_status_polls) * 100, 205)
+            complete = processed >= 205
+            data = {
+                "id": "ui-ranking-run", "job_id": "ui-job", "job_title": "Backend Engineer",
+                "status": "completed" if complete else "running",
+                "total_applicants": 205, "processed_applicants": processed,
+                "scored_applicants": processed, "batch_size": 100, "error_code": None,
+                "created_at": "2026-12-30T00:00:00", "started_at": "2026-12-30T00:00:01",
+                "completed_at": "2026-12-30T00:00:02" if complete else None,
             }
         else:
             data = {}
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+        route.fulfill(status=status, content_type="application/json", body=json.dumps(data))
 
     for pattern in (
         "**/auth/**", "**/enterprise/**", "**/students/**", "**/recruiters/**",
@@ -538,9 +547,9 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
     page.locator(".applicant-overview-grid").wait_for()
 
     with page.expect_response(
-        lambda response: "/ai/rank-candidates/ui-job" in response.url
-        and "offset=200" in response.url
-        and response.status == 200
+        lambda response: "/ai/rank-candidates/ui-job/runs" in response.url
+        and response.request.method == "POST"
+        and response.status == 202
     ), page.expect_response(
         lambda response: "/jobs/ui-job/screening" in response.url
         and response.request.method == "GET"
@@ -549,6 +558,7 @@ def test_recruiter_ai_screening_processes_every_applicant_in_order(browser, loca
         page.get_by_role("button", name="Run AI screening", exact=True).click()
 
     page.get_by_text("AI screening complete", exact=True).wait_for()
-    assert ranking_offsets == [0, 100, 200]
+    assert ranking_start_requests == ["POST"]
+    assert ranking_status_polls == [1, 2, 3]
     page.close()
 
