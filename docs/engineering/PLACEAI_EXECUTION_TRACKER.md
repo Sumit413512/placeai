@@ -65,7 +65,7 @@ Implementation status: the first complete pytest run found one incomplete expect
 - [x] B2-02 Add idempotent admission, globally serialized claims, expiring leases, heartbeat fencing and bounded retries.
 - [x] B2-03 Add a PostgreSQL-only worker runner, handler registry, graceful shutdown and optional Render in-process startup (disabled by default).
 - [x] B2-04 Add queue indexes, owner scoping metadata and a Supabase RLS/privilege-verifying migration.
-- [ ] B2-05 Add focused queue/worker regression coverage and confirm CI.
+- [x] B2-05 Add focused queue/worker regression coverage and a Supabase pgTAP grant/RLS contract for both private queue tables; final CI is still pending.
 
 Implementation status: queue foundation and worker entry points are committed on the same feature branch; the migration is not applied to production. Worker activation is opt-in and defaults off.
 
@@ -116,7 +116,7 @@ Implementation status: evidence-aware JSON API, student opportunity detail UI an
 - [x] Confirm `app/static/opportunities.js` and `public/static/opportunities.js` are byte-identical.
 - [x] Align ORM and migration names for the candidate-ranking processing-job index.
 - [ ] Complete full CI at the final branch SHA and review any remaining failures.
-- [ ] Provision 0039/0040 with the Supabase owner connection, then allow Render's restricted `alembic upgrade head` to verify both revisions.
+- [ ] Add the owner-provisioning SQL to the tracked Supabase migrations and apply it before the Render release; allow Render's restricted `alembic upgrade head` to verify revisions 0039/0040.
 
 ## Release checkpoint procedure (every 3–4 substantial batches)
 
