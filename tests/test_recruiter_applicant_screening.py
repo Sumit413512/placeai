@@ -447,4 +447,5 @@ def test_recruiter_analytics_preserves_application_weighted_skill_counts(screeni
         "SQL": 1,
         "Java": 1,
         "FastAPI": 1,
+        "Spring": 1,
     }

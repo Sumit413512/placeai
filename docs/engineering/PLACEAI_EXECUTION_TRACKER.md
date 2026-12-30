@@ -56,7 +56,7 @@ Branch: `feature/placeai-recruiter-query-scalability`
 - [x] B1-04 Eager-load the job/recruiter and student/resume relationships needed by recruiter applicant responses.
 - [x] B1-05 Add focused regression coverage for ordering, pagination, status validation, recruiter ownership and dashboard/analytics totals.
 
-Implementation status: code and focused tests committed to this feature branch; waiting for GitHub CI and review. Do not mark the batch release-ready until CI is green and the diff has been reviewed.
+Implementation status: the first complete pytest run found one incomplete expected-skill assertion (the existing fixture also contains Spring); corrected in the latest branch commit. Awaiting the next complete CI run and source review; not release-ready yet.
 
 ## Next development batches
 

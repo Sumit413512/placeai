@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.models import ProcessingJob, ProcessingQueueControl, utcnow
 
 DEFAULT_MAX_ATTEMPTS = 5
-MAX_PAYLOAD_CHARS = 32_768
+MAX_PAYLOAD_BYTES = 32_768
 DEFAULT_LEASE_SECONDS = 180
 MAX_BACKOFF_SECONDS = 900
 _TASK_TYPE = re.compile(r"^[a-z][a-z0-9_]{1,79}$")
@@ -52,8 +52,17 @@ def enqueue(
         payload = {}
     if not isinstance(payload, dict):
         raise ValueError("Processing payload must be a JSON object")
-    payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    if len(payload_json) > MAX_PAYLOAD_CHARS:
+    try:
+        payload_json = json.dumps(
+            payload,
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Processing payload must contain finite JSON values") from exc
+    if len(payload_json.encode("utf-8")) > MAX_PAYLOAD_BYTES:
         raise ValueError("Processing payload is too large; store resource references instead")
 
     existing = db.query(ProcessingJob).filter(
@@ -125,7 +134,7 @@ def claim(
         raise ValueError("lease_seconds must be between 30 and 1800")
 
     now = utcnow()
-    _control_for_update(db, now)
+    _control_for_update(db)
     active = (
         db.query(ProcessingJob)
         .filter(
@@ -185,6 +194,8 @@ def heartbeat(
     *,
     lease_seconds: int = DEFAULT_LEASE_SECONDS,
 ) -> bool:
+    if not 30 <= lease_seconds <= 1800:
+        raise ValueError("lease_seconds must be between 30 and 1800")
     now = utcnow()
     updated = (
         db.query(ProcessingJob)
