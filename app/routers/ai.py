@@ -9,10 +9,10 @@ import os
 import json
 import math
 import re
+from datetime import datetime, timezone
 from typing import Any, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
-from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 try:
@@ -1164,7 +1164,7 @@ def download_skill_gap_report(
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"PlaceAI · Page {document.page}")
         canvas.restoreState()
 
-    doc.build(output and story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
     safe_id = re.sub(r"[^A-Za-z0-9_-]", "", report.job_id)[:12] or "role"
     return Response(
         content=output.getvalue(),
