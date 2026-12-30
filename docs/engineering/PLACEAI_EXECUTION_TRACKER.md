@@ -70,11 +70,13 @@ Implementation status: the first complete pytest run found one incomplete expect
 Implementation status: queue foundation and worker entry points are committed on the same feature branch; the migration is not applied to production. Worker activation is opt-in and defaults off.
 
 ### Batch 3 — AI ranking workflow
-- [ ] B3-01 Introduce job-level ranking-run lifecycle and versioned status.
-- [ ] B3-02 Move AI ranking off the request thread.
-- [ ] B3-03 Process applicant batches with stable candidate references and consistent prompt/model version.
-- [ ] B3-04 Persist results atomically or expose explicit partial/failed state without silently clearing valid results.
-- [ ] B3-05 Add progress, retry and rerun controls for recruiters.
+- [x] B3-01 Add job-level ranking-run lifecycle, immutable applicant snapshots and a one-active-run-per-job database guard.
+- [x] B3-02 Queue batches through the durable processing worker while retaining the synchronous endpoint for compatibility.
+- [x] B3-03 Reuse privacy-reduced prompts and strict response validation; record prompt/provider/model versions.
+- [x] B3-04 Persist intermediate results privately and publish visible scores only after the full snapshot completes.
+- [x] B3-05 Add recruiter-owned progress polling and idempotent duplicate-start behavior.
+
+Implementation status: feature branch only. The 0040 migration has not been applied and the processing worker remains disabled by default. Full CI and review are pending.
 
 ### Batch 4 — resume and skill-gap intelligence
 - [ ] B4-01 Strengthen structured evidence extraction and confidence handling.

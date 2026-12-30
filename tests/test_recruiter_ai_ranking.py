@@ -396,3 +396,101 @@ def test_ai_ranking_commit_failure_rolls_back_and_does_not_log_sql_parameters(
         rows = [db.get(Application, application_id) for application_id in ranking_context["application_ids"]]
         assert [row.ai_match_score for row in rows] == [0, 0]
         assert all(row.ai_match_reasoning == "previous score" for row in rows)
+
+
+def test_async_ranking_run_is_idempotent_and_stores_only_references(ranking_context, monkeypatch):
+    from app.models import CandidateRankingRun, ProcessingJob
+
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
+    first = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert first.status_code == 202, first.text
+    payload = first.json()
+    assert payload["status"] == "queued"
+    assert payload["total_applicants"] == 2
+    assert payload["processed_applicants"] == 0
+
+    second = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert second.status_code == 202, second.text
+    assert second.json()["id"] == payload["id"]
+
+    with ranking_context["sessions"]() as db:
+        run = db.get(CandidateRankingRun, payload["id"])
+        queue_job = db.get(ProcessingJob, run.processing_job_id)
+        assert run.status == "queued"
+        assert run.next_offset == 0
+        assert queue_job.task_type == "candidate_ranking_batch"
+        assert json.loads(queue_job.payload_json) == {"batch_size": 100, "offset": 0}
+        assert "asha.personal@example.test" not in queue_job.payload_json
+        assert db.query(ProcessingJob).count() == 1
+
+    status_response = ranking_context["client"].get(f"/ai/ranking-runs/{payload['id']}")
+    assert status_response.status_code == 200, status_response.text
+    assert status_response.json()["status"] == "queued"
+
+
+def test_async_ranking_keeps_old_scores_until_every_snapshot_batch_completes(ranking_context, monkeypatch):
+    from app import processing_queue, ranking_tasks
+    from app.models import Application, CandidateRankingRun, ProcessingJob
+    from app.ranking_tasks import handle_candidate_ranking_batch
+
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
+
+    def fake_call_ai_text(prompt, **_kwargs):
+        candidate_rows = json.loads(prompt.split("Candidates:\\n", 1)[1])
+        return json.dumps([
+            {
+                "candidate_ref": row["candidate_ref"],
+                "score": 75,
+                "reasoning": "Relevant role evidence is present; confirm the details during human review.",
+            }
+            for row in candidate_rows
+        ])
+
+    monkeypatch.setattr(ranking_tasks, "call_ai_text", fake_call_ai_text)
+    response = ranking_context["client"].post(
+        f"/ai/rank-candidates/{ranking_context['job_id']}/runs"
+    )
+    assert response.status_code == 202, response.text
+    run_id = response.json()["id"]
+
+    with ranking_context["sessions"]() as db:
+        run = db.get(CandidateRankingRun, run_id)
+        run.batch_size = 1
+        first_job = db.get(ProcessingJob, run.processing_job_id)
+        first_job.payload_json = json.dumps({"offset": 0, "batch_size": 1})
+        db.commit()
+
+        first_claim = processing_queue.claim(db, max_concurrency=1)
+        assert first_claim
+        db.info["processing_lease"] = (first_claim[0], first_claim[4])
+        handle_candidate_ranking_batch(db, run_id, {"offset": 0, "batch_size": 1})
+        assert processing_queue.finish(db, first_claim[0], first_claim[4], complete=True)
+        db.info.pop("processing_lease", None)
+
+        db.expire_all()
+        run = db.get(CandidateRankingRun, run_id)
+        assert run.status == "running"
+        assert run.processed_applicants == 1
+        saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
+        assert [row.ai_match_score for row in saved] == [0, 0]
+        assert all(row.ai_match_reasoning == "previous score" for row in saved)
+
+        second_claim = processing_queue.claim(db, max_concurrency=1)
+        assert second_claim
+        db.info["processing_lease"] = (second_claim[0], second_claim[4])
+        handle_candidate_ranking_batch(db, run_id, {"offset": 1, "batch_size": 1})
+        assert processing_queue.finish(db, second_claim[0], second_claim[4], complete=True)
+        db.info.pop("processing_lease", None)
+
+        db.expire_all()
+        run = db.get(CandidateRankingRun, run_id)
+        assert run.status == "completed"
+        assert run.processed_applicants == 2
+        assert run.scored_applicants == 2
+        saved = [db.get(Application, item) for item in ranking_context["application_ids"]]
+        assert [row.ai_match_score for row in saved] == [75.0, 75.0]
+        assert all("previous score" not in (row.ai_match_reasoning or "") for row in saved)
