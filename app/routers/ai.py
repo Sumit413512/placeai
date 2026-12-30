@@ -11,6 +11,8 @@ import math
 import re
 from typing import Any, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
+from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 try:
@@ -1040,6 +1042,138 @@ Job role context: {json.dumps(job.title)}
         profile_only_skills=profile_only,
         evidence_items=evidence_items,
         assessment_summary=assessment_summary,
+    )
+
+
+@router.get(
+    "/skill-gap/{job_id}/report.pdf",
+    dependencies=[Depends(student_ai_guard)],
+)
+def download_skill_gap_report(
+    job_id: str,
+    current_user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """Download the same student-owned skill-gap evidence returned by the JSON API."""
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+
+    report = skill_gap_analysis(job_id, current_user, db)
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title="PlaceAI Job-Specific Skill Evidence Report",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="SkillSubhead", parent=styles["Heading2"], spaceBefore=10, spaceAfter=5))
+    story = [
+        Paragraph("PlaceAI | Job-Specific Skill Evidence Report", styles["Title"]),
+        Paragraph(escape(report.job_title), styles["Heading2"]),
+        Paragraph("Profile and resume match: " + escape(f"{report.match_percentage:.1f}%"), styles["Normal"]),
+        Paragraph(
+            "Resume evidence coverage: " + (
+                escape(f"{report.resume_evidence_percentage:.1f}%")
+                if report.resume_evidence_percentage is not None else "Not reviewed"
+            ),
+            styles["Normal"],
+        ),
+        Spacer(1, 8),
+        Paragraph("How to interpret this report", styles["SkillSubhead"]),
+        Paragraph(
+            "A documented status means a resume line describes using the skill. Partial means the skill is mentioned but applied experience is unclear. Not found means no supporting line was found in the current resume, not that the student lacks the skill. Not reviewed means there was no readable resume available.",
+            styles["BodyText"],
+        ),
+        Paragraph("Required skill evidence", styles["SkillSubhead"]),
+    ]
+
+    labels = {
+        "documented": "Documented in resume",
+        "partial": "Mentioned; more detail needed",
+        "not_found": "Not found in resume",
+        "not_reviewed": "Resume not reviewed",
+    }
+    for item in report.evidence_items:
+        story.append(Paragraph(
+            escape(item["skill"]) + " — " + escape(labels.get(item["status"], item["status"])),
+            styles["Heading3"],
+        ))
+        story.append(Paragraph(escape(item["explanation"]), styles["BodyText"]))
+        for row in item.get("evidence", []):
+            quote = escape(str(row.get("quote") or ""))
+            story.append(Paragraph("“" + quote + "”", styles["BodyText"]))
+            story.append(Paragraph(
+                escape(f"Page {row.get('page')} · line {row.get('line')}"),
+                styles["Italic"],
+            ))
+        story.append(Paragraph("Practice prompt: " + escape(item["practice_question"]), styles["BodyText"]))
+
+    if report.profile_only_skills:
+        story.extend([
+            Paragraph("Profile-only claims", styles["SkillSubhead"]),
+            Paragraph(
+                escape(", ".join(report.profile_only_skills))
+                + ". These skills are listed on the profile but were not evidenced in the current resume.",
+                styles["BodyText"],
+            ),
+        ])
+    if report.not_reviewed_skills:
+        story.extend([
+            Paragraph("Not reviewed", styles["SkillSubhead"]),
+            Paragraph(
+                escape(", ".join(report.not_reviewed_skills))
+                + ". No absence-of-skill conclusion is drawn.",
+                styles["BodyText"],
+            ),
+        ])
+
+    assessment = report.assessment_summary or {}
+    story.extend([
+        Paragraph("Mock interview context", styles["SkillSubhead"]),
+        Paragraph(
+            escape(
+                f"{assessment.get('completed_attempts', 0)} completed role-specific attempt(s); "
+                f"latest score {assessment.get('latest_score') if assessment.get('latest_score') is not None else 'not available'}; "
+                f"average score {assessment.get('average_score') if assessment.get('average_score') is not None else 'not available'}."
+            ),
+            styles["BodyText"],
+        ),
+        Paragraph(escape(assessment.get("note") or ""), styles["Italic"]),
+        Spacer(1, 10),
+        Paragraph(
+            "This report is preparation guidance and documentary evidence only. It is not a certification, universal ATS score, employment prediction, eligibility decision or hiring decision. Verify original documents and assess candidates consistently against published role criteria.",
+            styles["BodyText"],
+        ),
+        Paragraph(
+            "Generated by PlaceAI · " + datetime.now(timezone.utc).strftime("%d %b %Y %H:%M UTC"),
+            styles["Italic"],
+        ),
+    ])
+
+    def add_page_number(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"PlaceAI · Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(output and story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    safe_id = re.sub(r"[^A-Za-z0-9_-]", "", report.job_id)[:12] or "role"
+    return Response(
+        content=output.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="placeai-skill-gap-{safe_id}.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

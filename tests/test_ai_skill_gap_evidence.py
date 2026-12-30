@@ -174,3 +174,21 @@ def test_skill_gap_rejects_jobs_outside_student_visibility(skill_gap_context):
         db.commit()
     response = client.get(f"/ai/skill-gap/{job_id}")
     assert response.status_code == 404
+
+
+def test_skill_gap_pdf_is_student_scoped_and_private(skill_gap_context):
+    from io import BytesIO
+    from pypdf import PdfReader
+
+    client, job_id, _profile_id, _sessions = skill_gap_context
+    response = client.get(f"/ai/skill-gap/{job_id}/report.pdf")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert "attachment" in response.headers["content-disposition"]
+    text = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
+    assert "Job-Specific Skill Evidence Report" in text
+    assert "Python" in text and "FastAPI" in text and "Docker" in text
+    assert "Built Python APIs" in text
+    assert "Page 1" in text
+    assert "not a certification" in text
