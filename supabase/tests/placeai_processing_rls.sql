@@ -1,7 +1,7 @@
--- Verify both durable processing tables remain private to the server runtime.
--- Run with: supabase test db
+-- Verify queue and candidate-ranking tables remain private to the server runtime.
+-- Requires pgTAP in the target database; run in SQL Editor or psql. The transaction rolls back.
 BEGIN;
-SELECT plan(28);
+SELECT plan(56);
 
 -- processing_jobs: RLS and the service runtime grant/policy.
 SELECT ok(
@@ -63,6 +63,68 @@ SELECT ok(
       AND COALESCE(with_check, '') = 'true'
   ),
   'processing_queue_control has the restricted runtime policy'
+);
+
+-- candidate_ranking_runs: recruiter ranking snapshots remain server-private.
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.candidate_ranking_runs'::regclass),
+  'candidate_ranking_runs has row-level security enabled'
+);
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_runs', 'SELECT'), 'runtime can select candidate_ranking_runs');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_runs', 'INSERT'), 'runtime can insert candidate_ranking_runs');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_runs', 'UPDATE'), 'runtime can update candidate_ranking_runs');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_runs', 'DELETE'), 'runtime can delete candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_runs', 'SELECT'), 'anon cannot select candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_runs', 'INSERT'), 'anon cannot insert candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_runs', 'UPDATE'), 'anon cannot update candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_runs', 'DELETE'), 'anon cannot delete candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_runs', 'SELECT'), 'authenticated cannot select candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_runs', 'INSERT'), 'authenticated cannot insert candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_runs', 'UPDATE'), 'authenticated cannot update candidate_ranking_runs');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_runs', 'DELETE'), 'authenticated cannot delete candidate_ranking_runs');
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'candidate_ranking_runs'
+      AND policyname = 'placeai_candidate_ranking_runs_runtime'
+      AND cmd = 'ALL'
+      AND 'placeai_render_runtime' = ANY(roles)
+      AND COALESCE(qual, '') = 'true'
+      AND COALESCE(with_check, '') = 'true'
+  ),
+  'candidate_ranking_runs has the restricted runtime policy'
+);
+
+-- candidate_ranking_results: scored applicant details remain server-private.
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.candidate_ranking_results'::regclass),
+  'candidate_ranking_results has row-level security enabled'
+);
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_results', 'SELECT'), 'runtime can select candidate_ranking_results');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_results', 'INSERT'), 'runtime can insert candidate_ranking_results');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_results', 'UPDATE'), 'runtime can update candidate_ranking_results');
+SELECT ok(has_table_privilege('placeai_render_runtime', 'public.candidate_ranking_results', 'DELETE'), 'runtime can delete candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_results', 'SELECT'), 'anon cannot select candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_results', 'INSERT'), 'anon cannot insert candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_results', 'UPDATE'), 'anon cannot update candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('anon', 'public.candidate_ranking_results', 'DELETE'), 'anon cannot delete candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_results', 'SELECT'), 'authenticated cannot select candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_results', 'INSERT'), 'authenticated cannot insert candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_results', 'UPDATE'), 'authenticated cannot update candidate_ranking_results');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.candidate_ranking_results', 'DELETE'), 'authenticated cannot delete candidate_ranking_results');
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'candidate_ranking_results'
+      AND policyname = 'placeai_candidate_ranking_results_runtime'
+      AND cmd = 'ALL'
+      AND 'placeai_render_runtime' = ANY(roles)
+      AND COALESCE(qual, '') = 'true'
+      AND COALESCE(with_check, '') = 'true'
+  ),
+  'candidate_ranking_results has the restricted runtime policy'
 );
 
 SELECT * FROM finish();
