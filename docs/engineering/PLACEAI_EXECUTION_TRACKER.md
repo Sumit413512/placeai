@@ -111,6 +111,13 @@ Implementation status: evidence-aware JSON API, student opportunity detail UI an
 - [ ] Fix critical/high findings and rerun regression checks.
 - [ ] Verify production release SHAs, migrations, health and core live journeys.
 
+### Checkpoint source review
+- [x] Confirm `app/static/app.js` and `public/static/app-core.js` are byte-identical.
+- [x] Confirm `app/static/opportunities.js` and `public/static/opportunities.js` are byte-identical.
+- [x] Align ORM and migration names for the candidate-ranking processing-job index.
+- [ ] Complete full CI at the final branch SHA and review any remaining failures.
+- [ ] Provision 0039/0040 with the Supabase owner connection, then allow Render's restricted `alembic upgrade head` to verify both revisions.
+
 ## Release checkpoint procedure (every 3–4 substantial batches)
 
 1. Review the complete feature-branch diff and migration impact.

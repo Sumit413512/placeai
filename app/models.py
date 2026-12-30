@@ -73,13 +73,14 @@ class CandidateRankingRun(Base):
             sqlite_where=text("status IN ('queued', 'running', 'retrying')"),
         ),
         Index("ix_candidate_ranking_recruiter_created", "recruiter_id", "created_at"),
+        Index("ix_candidate_ranking_processing_job", "processing_job_id"),
     )
 
     id = Column(String, primary_key=True, default=generate_uuid)
     job_id = Column(String, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
     recruiter_id = Column(String, ForeignKey("recruiter_profiles.id", ondelete="CASCADE"), nullable=False)
     requested_by_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    processing_job_id = Column(String, ForeignKey("processing_jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    processing_job_id = Column(String, ForeignKey("processing_jobs.id", ondelete="SET NULL"), nullable=True)
     applicant_snapshot_json = Column(Text, nullable=False)
     status = Column(String(20), nullable=False, default="queued")
     total_applicants = Column(Integer, nullable=False, default=0)
