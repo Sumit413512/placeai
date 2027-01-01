@@ -148,7 +148,7 @@ def test_continuous_hr_video_auto_submits_and_withholds_partial_results(browser)
         const stream=canvas.captureStream(10);stream.addTrack(output.stream.getAudioTracks()[0]);
         const s=hrTest.state;s.mediaStream=stream;s.session={interview_id:'synthetic'};
         s.questions=[1,2,3,4].map(id=>({question_id:id,question:'Describe example '+id,section:'behavioral',answer_type:'video'}));
-        s.answers=new Array(4);s.assessmentActive=true;s.examDeadline=Date.now()+600000;
+        s.answers=new Array(4);s.assessmentActive=true;s.examDeadline=performance.now()+600000;
         document.querySelector('#consent-check').checked=true;
         document.querySelector('#interview-panel').classList.remove('hidden');
         hrTest.renderQuestion();hrTest.startTimer();

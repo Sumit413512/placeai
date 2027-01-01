@@ -2046,6 +2046,15 @@ def run_mock_interview_code_v2(
     if not item or item.get("answer_type") != "code":
         raise HTTPException(status_code=404, detail="Coding question not found")
 
+    window = db.query(HRRecording.exam_started_at, HRRecording.submission_json.is_not(None)).filter(
+        HRRecording.interview_id == interview.id,
+    ).first()
+    if interview.overall_score is not None or (window and window[1]):
+        raise HTTPException(status_code=409, detail="This assessment has already been submitted")
+    deadline = hr_video.exam_deadline(window[0]) if window else None
+    if deadline is not None and utcnow() >= deadline:
+        raise HTTPException(status_code=409, detail="The assessment time has ended. Submit your saved answers.")
+
     try:
         execution = _run_code_tests(
             item=item,

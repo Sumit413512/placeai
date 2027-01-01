@@ -693,15 +693,21 @@
     } finally {hr.starting=false;}
   }
 
+  function assessmentDeadline(serverTime, deadline, observedAt) {
+    const remaining=Date.parse(deadline)-Date.parse(serverTime);
+    if(!Number.isFinite(remaining))throw new Error('The assessment timer could not synchronize. Retry to continue.');
+    return observedAt+Math.max(0,remaining);
+  }
+
+  function secondsUntil(deadline, now=performance.now()) {
+    return Math.max(0,Math.ceil((deadline-now)/1000));
+  }
+
   function setHRQuestionDeadline(response) {
-    const now=Date.now();
-    const serverTime=Date.parse(response.server_time);
-    const questionTime=Date.parse(response.question_deadline_at);
-    const sectionTime=Date.parse(response.deadline_at);
-    if(!Number.isFinite(serverTime) || !Number.isFinite(questionTime) || !Number.isFinite(sectionTime))throw new Error('The answer timer could not synchronize. Retry to continue.');
-    state.hr.questionDeadline=now+Math.max(0,questionTime-serverTime);
-    state.sectionDeadline=now+Math.max(0,sectionTime-serverTime);
-    state.sectionRemaining=Math.max(0,Math.ceil((state.sectionDeadline-now)/1000));
+    const now=performance.now();
+    state.hr.questionDeadline=assessmentDeadline(response.server_time,response.question_deadline_at,now);
+    state.sectionDeadline=assessmentDeadline(response.server_time,response.deadline_at,now);
+    state.sectionRemaining=secondsUntil(state.sectionDeadline,now);
   }
 
   function cancelQuestionReading() {
@@ -842,7 +848,7 @@
       const server=await api(`/mock-interview/${state.session.interview_id}/answers/${q.question_id}/start`,{method:'POST',signal:AbortSignal.timeout(20000),body:JSON.stringify({mime_type:mime.split(';')[0],consent:$('#consent-check').checked})});
       if(server.status!=='recording')throw new Error('This answer has already been submitted.');
       const clip={questionId:q.question_id,interviewId:state.session.interview_id,recorder,chunks:[],uploaded:0,bytes:0,submitted:false,
-        deadline:Date.now()+Math.max(0,Date.parse(server.question_deadline_at)-Date.parse(server.server_time))};
+        deadline:assessmentDeadline(server.server_time,server.question_deadline_at,performance.now())};
       recorder.ondataavailable=event=>{
         if(!event.data.size)return;
         clip.bytes+=event.data.size;
@@ -963,7 +969,7 @@
     const recording=Boolean(clip?.recorder?.state==='recording' || legacyVideo?.state==='recording');
     const deadline=clip?.deadline || (legacyVideo?state.hr.questionDeadline:0);
     const configured=Math.max(45,Math.min(150,Number(q?.answer_time_seconds)||150));
-    const left=recording&&deadline?Math.max(0,Math.ceil((deadline-Date.now())/1000)):configured;
+    const left=recording&&deadline?secondsUntil(deadline):configured;
     indicator.classList.toggle('listening',recording);
     const reading=state.readingQuestionId===q?.question_id;
     indicator.classList.toggle('reading',!recording && reading);
@@ -1152,8 +1158,9 @@
     $('#next-question').textContent=q.response_mode || q.answer_type==='video'?'Finish answer & Next':state.current===state.questions.length-1?'Save & Submit':'Save & Next';
     const sectionFirst=state.questions.findIndex(x=>x.section===q.section);
     if(state.current===sectionFirst || state.sectionRemaining<=0){
-      state.sectionRemaining=info.minutes*60;
-      state.sectionDeadline=Date.now()+state.sectionRemaining*1000;
+      const now=performance.now();
+      state.sectionDeadline=Math.min(state.examDeadline,now+info.minutes*60000);
+      state.sectionRemaining=secondsUntil(state.sectionDeadline,now);
     }
     updateTimers();
   }
@@ -1234,8 +1241,9 @@
     clearInterval(state.timerId);
     state.timerId=setInterval(()=>{
       if(!state.assessmentActive || state.finishing || state.autoSubmittedIntegrity) return;
-      state.totalRemaining=Math.max(0,Math.ceil((state.examDeadline-Date.now())/1000));
-      state.sectionRemaining=Math.max(0,Math.ceil((state.sectionDeadline-Date.now())/1000));
+      const now=performance.now();
+      state.totalRemaining=secondsUntil(state.examDeadline,now);
+      state.sectionRemaining=secondsUntil(state.sectionDeadline,now);
       updateTimers();
       updateSpokenIndicator();
       // The whole-exam deadline takes priority over advancing an HR answer.
@@ -1243,14 +1251,14 @@
         finishAssessment(true);
         return;
       }
-      if(state.answerClip && !state.answerClip.submitted && Date.now()>=state.answerClip.deadline && !state.advancing){submitAndContinue().catch(error=>toast(error.message,'error'));return;}
+      if(state.answerClip && !state.answerClip.submitted && now>=state.answerClip.deadline && !state.advancing){submitAndContinue().catch(error=>toast(error.message,'error'));return;}
       if(state.sectionRemaining<=0 && !state.hr?.transitioning){
         logIntegrity('section_time_expired','Section time expired; remaining unanswered items in this section were closed automatically.');
         expireCurrentSection();
         return;
       }
       if(state.questions[state.current]?.answer_type==='video' && state.hr?.questionDeadline){
-        const left=Math.max(0,Math.ceil((state.hr.questionDeadline-Date.now())/1000));
+        const left=secondsUntil(state.hr.questionDeadline,now);
         const status=$('#hr-recording-status');
         const muted=state.mediaStream?.getTracks().some(track=>track.muted || !track.enabled);
         if(status)status.textContent=state.hr.error || state.hr.uploadError || (muted?'Camera or microphone signal interrupted. Check your device; the answer timer continues.':`Recording · ${formatTime(left)} for this answer · ${state.hr.uploaded} parts saved privately`);
@@ -1930,13 +1938,12 @@
     startButton.textContent='Starting assessment…';
     try {
       await $('#interview-panel').requestFullscreen();
-      let remaining=TOTAL_SECONDS*1000;
-      if(!previewMode){
+      if(previewMode){
+        state.examDeadline=performance.now()+TOTAL_SECONDS*1000;
+      }else{
         const clock=await api(`/mock-interview/${state.session.interview_id}/hr/exam-start`,{method:'POST',body:JSON.stringify({processor:state.recordingPolicy?.processor || 'google',consent:$('#consent-check').checked})});
-        remaining=Math.max(0,Date.parse(clock.exam_deadline_at)-Date.parse(clock.server_time));
-        if(!Number.isFinite(remaining))throw new Error('The assessment timer could not synchronize. Try again.');
+        state.examDeadline=assessmentDeadline(clock.server_time,clock.exam_deadline_at,performance.now());
       }
-      state.examDeadline=Date.now()+remaining;
     } catch(error) {
       if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
       startButton.disabled=false;
@@ -1946,7 +1953,7 @@
       toast(error.message || 'Full-screen permission is required to start the assessment.','error');
       return;
     }
-    state.assessmentActive=true;window.PlaceAILiveInterview?.disableForAssessment();state.finishing=false;state.current=0;state.totalRemaining=TOTAL_SECONDS;state.sectionRemaining=0;state.integrityEvents=[];state.integrityWarnings=0;state.lastWarningAt=0;state.autoSubmittedIntegrity=false;state.integrityTerminationReason='';state.proctorVisionBusy=false;state.proctorModelBusy=false;state.faceMissStreak=0;state.multipleFaceStreak=0;state.phoneDetectionStreak=0;state.signalStreaks={candidate:0,multiple:0,phone:0};state.signalLastWarning={candidate:0,multiple:0,phone:0,monitor:0};
+    state.assessmentActive=true;window.PlaceAILiveInterview?.disableForAssessment();state.finishing=false;state.current=0;state.totalRemaining=secondsUntil(state.examDeadline);state.sectionRemaining=0;state.integrityEvents=[];state.integrityWarnings=0;state.lastWarningAt=0;state.autoSubmittedIntegrity=false;state.integrityTerminationReason='';state.proctorVisionBusy=false;state.proctorModelBusy=false;state.faceMissStreak=0;state.multipleFaceStreak=0;state.phoneDetectionStreak=0;state.signalStreaks={candidate:0,multiple:0,phone:0};state.signalLastWarning={candidate:0,multiple:0,phone:0,monitor:0};
     document.body.classList.remove('integrity-critical');
     updateIntegrityWarningUI();
     document.body.classList.add('secure-assessment');
@@ -2094,8 +2101,11 @@
 
   async function submitAndContinue() {
     if(state.advancing || state.finishing || !state.assessmentActive)return;
-    state.advancing=true;
     try {
+    const now=performance.now();
+    if(now>=state.examDeadline){await finishAssessment(true);return;}
+    if(now>=state.sectionDeadline){await expireCurrentSection();return;}
+    state.advancing=true;
     if(!answerCurrentQuestion()) return;
     if(state.questions[state.current].response_mode)await finishQuestionAnswer();
     else if(state.questions[state.current].answer_type==='video' && !await advanceHRQuestion())return;
