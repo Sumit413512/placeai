@@ -8,7 +8,7 @@
 | Confirm criteria | PlaceAI admin | Versioned rubric, approved terms and aliases, and a target shortlist size |
 | Run screening | PlaceAI admin | Background screening of the application cohort with a private evidence report for each application |
 | Review the draft | PlaceAI admin | Review ties, incomplete evidence and exceptions before recording individual outcomes |
-| Release the shortlist | PlaceAI admin | Planned approval step that makes only the approved shortlist available to the verified company |
+| Release the shortlist | PlaceAI admin | A private shortlist of explicitly approved candidates becomes available to the verified company |
 | Share development feedback | PlaceAI admin | Planned release of a private report to each student with evidence to add, practice suggestions and an approved optional training link |
 
 The company interviews the shortlist and makes the final hiring decision. A shortlist notice says the student has been shortlisted for the next stage. Use a selection notice when the company confirms a final selection. Student report delivery uses the verified account address and a sign-in link to the downloadable PDF. A company contact export contains the approved candidate names, email addresses, phone numbers and college names under the company’s access controls. Training enrollment remains voluntary and has no effect on the score or outcome.
@@ -25,7 +25,7 @@ The company interviews the shortlist and makes the final hiring decision. A shor
 
 Skills and project criteria are required. Optional categories can be omitted when the job does not call for them. Weights are normalized over the enabled categories. Every criterion receives full credit for an affirmative applied evidence line, half credit for a mention, or zero when no support is found. An unreadable resume or one with no recognized evidence sections goes to manual review without a score. Examples are claims in submitted resumes and need human verification.
 
-The draft uses local PDF text extraction, approved phrases and aliases, a fixed application cohort and persistent batch progress. It records resume page and line references. Candidate names, contacts, college information and raw resume text are absent from scores and draft reports. Positive scores at the review boundary are grouped together. No decision is published by a screening run.
+The draft uses local PDF text extraction, approved phrases and aliases, a fixed application cohort and persistent batch progress. It records resume page and line references. Candidate names, contacts, college information and raw resume text are absent from scores and draft reports. Positive scores at the review boundary are grouped together. No decision is published by a screening run. A separate approval records the final shortlist, the approving admin and the source run. The role can have one approved shortlist. Students who were not chosen at this stage retain their existing application status. Shortlisted students see their status in PlaceAI, and the verified recruiter can download contact details for the approved candidates.
 
 ## Model evaluation and release
 

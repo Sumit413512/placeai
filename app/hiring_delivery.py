@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.email_delivery import send_transactional_email, transactional_email_configured
 from app.models import Application, ApplicationStatus, ApprovalStatus, Job, ProcessingJob, RecruiterProfile, StudentProfile, User, UserRole
 from app.partnership_hiring import agreement_recorded
+from app.partnership_shortlist import shortlist_members
 from app.processing_worker import ProcessingTaskError, register_handler
 from app.trial_demo_access import is_trial_demo_job
 
@@ -66,10 +67,12 @@ def approved_training_resource(job_id: str) -> dict[str, str] | None:
         return None
 
 
-def _shortlist_snapshot(db: Session, job_id: str) -> list[str]:
+def _shortlist_snapshot(db: Session, job: Job) -> list[str]:
+    if job.partnership_hiring:
+        return [row.application_id for row in shortlist_members(db, job.id).with_entities(Application.id.label("application_id"))]
     return list(db.scalars(
         select(Application.id)
-        .where(Application.job_id == job_id, Application.status == ApplicationStatus.shortlisted)
+        .where(Application.job_id == job.id, Application.status == ApplicationStatus.shortlisted)
         .order_by(Application.id)
     ))
 
@@ -78,7 +81,7 @@ def queue_shortlist_email(db: Session, job: Job, recruiter: User) -> dict:
     _require_delivery(job)
     if not _eligible(recruiter, UserRole.recruiter):
         raise HTTPException(403, "Verify your account email before requesting a shortlist email.")
-    ids = _shortlist_snapshot(db, job.id)
+    ids = _shortlist_snapshot(db, job)
     if not ids:
         raise HTTPException(409, "Shortlist at least one applicant before requesting an email.")
     fingerprint = sha256("\n".join(ids).encode()).hexdigest()
@@ -131,7 +134,7 @@ def _delivery_details(db: Session, resource_id: str | None, payload: dict) -> tu
             select(Job).join(RecruiterProfile, Job.recruiter_id == RecruiterProfile.id)
             .where(Job.id == resource_id, RecruiterProfile.user_id == user.id, RecruiterProfile.is_verified.is_(True))
         )
-        if job and _shortlist_snapshot(db, job.id):
+        if job and _shortlist_snapshot(db, job):
             return user, job, "hiring_shortlist"
     elif payload.get("kind") == "skill_evidence" and _eligible(user, UserRole.student):
         job = db.scalar(

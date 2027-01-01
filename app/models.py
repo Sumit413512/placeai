@@ -62,7 +62,7 @@ class ProcessingQueueControl(Base):
 
 
 class CandidateRankingRun(Base):
-    """Immutable applicant snapshot and state for one recruiter AI ranking run."""
+    """Applicant cohort, processing state and optional shortlist approval."""
     __tablename__ = "candidate_ranking_runs"
     __table_args__ = (
         Index(
@@ -74,6 +74,11 @@ class CandidateRankingRun(Base):
         ),
         Index("ix_candidate_ranking_recruiter_created", "recruiter_id", "created_at"),
         Index("ix_candidate_ranking_processing_job", "processing_job_id"),
+        Index(
+            "uq_candidate_ranking_approved_shortlist_job", "job_id", unique=True,
+            postgresql_where=text("shortlist_approved_at IS NOT NULL"),
+            sqlite_where=text("shortlist_approved_at IS NOT NULL"),
+        ),
     )
 
     id = Column(String, primary_key=True, default=generate_uuid)
@@ -95,15 +100,18 @@ class CandidateRankingRun(Base):
     created_at = Column(DateTime, nullable=False, default=utcnow)
     started_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+    shortlist_approved_at = Column(DateTime, nullable=True)
+    shortlist_approved_by_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
 
 class CandidateRankingResult(Base):
-    """Validated, unpublished scores belonging to one complete ranking run."""
+    """Screening evidence and optional membership in the approved shortlist."""
     __tablename__ = "candidate_ranking_results"
     __table_args__ = (
         UniqueConstraint("run_id", "application_id", name="uq_candidate_ranking_result_application"),
         UniqueConstraint("run_id", "snapshot_position", name="uq_candidate_ranking_result_position"),
+        Index("uq_candidate_ranking_shortlist_position", "run_id", "shortlist_position", unique=True),
         Index("ix_candidate_ranking_results_run", "run_id", "snapshot_position"),
     )
 
@@ -111,6 +119,7 @@ class CandidateRankingResult(Base):
     run_id = Column(String, ForeignKey("candidate_ranking_runs.id", ondelete="CASCADE"), nullable=False)
     application_id = Column(String, ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
     snapshot_position = Column(Integer, nullable=False)
+    shortlist_position = Column(Integer, nullable=True)
     score = Column(Float, nullable=False)
     reasoning = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False, default=utcnow)

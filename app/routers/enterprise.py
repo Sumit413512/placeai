@@ -18,6 +18,7 @@ from app import document_vault, study_targets
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_institution_admin, require_recruiter, require_student
+from app.partnership_shortlist import approved_shortlist_member, require_shortlist_membership
 from app.models import (
     Announcement,
     Application,
@@ -228,7 +229,10 @@ def _application_access(user: User, application: Application, db: Session) -> bo
         return application.student_id == s.id
     if user.role == UserRole.recruiter:
         r = _recruiter(user, db)
-        return bool(application.job and application.job.recruiter_id == r.id)
+        job = application.job
+        if not job or job.recruiter_id != r.id:
+            return False
+        return not job.partnership_hiring or db.query(Application.id).filter(Application.id == application.id, approved_shortlist_member()).first() is not None
     if user.role == UserRole.institution_admin:
         return bool(application.student and application.student.organization_id == user.organization_id)
     return user.role == UserRole.platform_admin
@@ -522,6 +526,7 @@ def bulk_move_applications(
     ).all()
     if len(applications) != len(requested_ids):
         raise HTTPException(status_code=404, detail="One or more selected applicants were not found for this job")
+    require_shortlist_membership(db, job, requested_ids)
 
     stage_key = data.stage_key.strip()
     normalized_stage = stage_key.lower().replace("_", "-")
@@ -623,6 +628,8 @@ def move_pipeline_stage(
     app = db.query(Application).filter(Application.id == application_id).first()
     if not app or not _application_access(current_user, app, db) or current_user.role == UserRole.student:
         raise HTTPException(status_code=404, detail="Application not found")
+    if current_user.role == UserRole.institution_admin:
+        require_shortlist_membership(db, app.job, [app.id])
     stage = None
     if app.drive_id:
         stage = db.query(DriveStage).filter(
