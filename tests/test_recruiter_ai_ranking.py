@@ -440,6 +440,7 @@ def test_async_ranking_keeps_old_scores_until_every_snapshot_batch_completes(ran
     monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
 
     def fake_call_ai_text(prompt, **_kwargs):
+        assert not db.in_transaction(), "Ranking must release its DB transaction before calling AI"
         candidate_rows = json.loads(prompt.split("Candidates:\n", 1)[1])
         return json.dumps([
             {
