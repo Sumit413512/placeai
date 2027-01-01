@@ -397,6 +397,7 @@ class ApplicationOut(BaseModel):
     company_name: Optional[str] = None
     job_type: Optional[str] = None
     student: Optional[StudentBasicOut] = None
+    screening_feedback_available: bool = False
 
     model_config = {"from_attributes": True}
 
