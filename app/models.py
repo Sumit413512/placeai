@@ -5,7 +5,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, false, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, false, text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -409,6 +409,8 @@ class RecruiterProfile(Base):
     suspicious_domain = Column(Boolean, default=False)
     company_verification_status = Column(String(40), default="manual_review")
     company_verification_confidence = Column(Integer, default=0)
+    agreement_reference = Column(String(120), nullable=True)
+    agreement_signed_on = Column(Date, nullable=True)
     is_verified = Column(Boolean, default=False)
     provisioned_by_organization_id = Column(String, ForeignKey("organizations.id"), nullable=True, index=True)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
@@ -444,6 +446,7 @@ class Job(Base):
     preferred_roles_json = Column(Text, default="[]")
     is_active = Column(Boolean, default=True)
     approval_status = Column(Enum(ApprovalStatus), default=ApprovalStatus.approved, index=True)
+    partnership_hiring = Column(Boolean, nullable=False, default=False, server_default=false())
     visibility = Column(String(30), default="public")  # public | campus
     target_organization_id = Column(String, ForeignKey("organizations.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=utcnow)

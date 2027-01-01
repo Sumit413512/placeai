@@ -25,6 +25,7 @@ def demo_opportunity():
 
 def opportunity_detail(job, profile, db):
     from app.models import Application, DriveStage
+    from app.partnership_hiring import application_readiness
     from app.placement_access import available_drive_for_job
     from app.services import job_out, evaluate_drive_eligibility, evaluate_placement_policies
     from app.trial_demo_access import is_trial_demo_job
@@ -59,5 +60,10 @@ def opportunity_detail(job, profile, db):
         result["registration_notes"] = "This is a fictional demonstration assessment, not a real employer vacancy. Existing assessment access rules still apply."
     result["already_applied"] = db.query(Application.id).filter_by(student_id=profile.id, job_id=job.id).first() is not None
     result["policy"] = evaluate_placement_policies(profile, job, db)
-    result["can_apply"] = not result["already_applied"] and result["policy"]["allowed"] and (not result["eligibility"] or result["eligibility"]["eligible"])
+    result["application_readiness"] = application_readiness(job, profile)
+    result["can_apply"] = (
+        not result["already_applied"] and result["policy"]["allowed"]
+        and (not result["eligibility"] or result["eligibility"]["eligible"])
+        and result["application_readiness"]["ready"]
+    )
     return result

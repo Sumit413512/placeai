@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.partnership_hiring import application_readiness
 from app.dependencies import require_student
 from app.models import Application, ApprovalStatus, DriveStatus, Job, PlacementDrive, ProfileChangeRequest, Resume, StudentProfile, User, UserRole
 from app.placement_access import (
@@ -513,6 +514,12 @@ def apply_to_job(job_id: str, data: ApplicationCreate, current_user: User = Depe
     existing = db.query(Application).filter(Application.student_id == profile.id, Application.job_id == job_id).first()
     if existing:
         raise HTTPException(status_code=400, detail="You have already applied to this job")
+    readiness = application_readiness(job, profile)
+    if not readiness["agreement_ready"]:
+        raise HTTPException(409, "This partnership role is temporarily unavailable.")
+    if readiness["missing"]:
+        missing = ", ".join(readiness["missing"])
+        raise HTTPException(422, f"Complete these items before applying: {missing}.")
     application = Application(student_id=profile.id, job_id=job_id, drive_id=drive.id if drive else None, pipeline_stage_key="registration", cover_note=data.cover_note)
     db.add(application)
     create_notification(db, current_user.id, "Application submitted", f"Your application for {job.title} was submitted successfully.", organization_id=profile.organization_id, category="application", link="applications")
