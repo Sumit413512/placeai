@@ -642,7 +642,13 @@
     mountWorkspaceTools();
     const shortlistJob = state.me.role === 'recruiter' && workspaceLink.get('hiring_shortlist');
     const skillEvidenceJob = state.me.role === 'student' && workspaceLink.get('hiring_skill_evidence');
-    await navigate(shortlistJob ? 'jobs' : skillEvidenceJob ? 'opportunities' : opensVideoCourse ? 'learning-hub' : 'dashboard');
+    const screeningApplication = state.me.role === 'student' && workspaceLink.get('hiring_screening_report');
+    await navigate(shortlistJob ? 'jobs' : skillEvidenceJob ? 'opportunities' : screeningApplication ? 'applications' : opensVideoCourse ? 'learning-hub' : 'dashboard');
+    if (screeningApplication) {
+      const button = [...document.querySelectorAll('[data-action="download-student-screening"]')].find(el => el.dataset.id === screeningApplication);
+      if (button) button.focus();
+      else toast('Report unavailable', 'Check the signed-in account and the application.', 'error');
+    }
     if (shortlistJob || skillEvidenceJob) {
       try {
         if (shortlistJob) await viewApplicants(shortlistJob, {status_filter:'shortlisted'});
@@ -651,7 +657,7 @@
         toast('Report unavailable', error.message, 'error');
       }
     }
-    if (!opensVideoCourse && !skillEvidenceJob && state.me.role === 'student' && state.me.workspace_guide_pending) {
+    if (!opensVideoCourse && !skillEvidenceJob && !screeningApplication && state.me.role === 'student' && state.me.workspace_guide_pending) {
       if (workspaceTourSeen()) api('/auth/workspace-guide', {method:'PUT'}).catch(() => {});
       else startWorkspaceTour();
     }
@@ -1183,7 +1189,7 @@
     } else if (view === 'applications') {
       setPage('Applications','Student workspace');
       const apps = await api('/students/applications');
-      $('#app-content').innerHTML = `${pageHead('Application pipeline','Track every application from submission through final outcome.')}${apps.length ? `<div class="data-panel"><div class="data-toolbar"><div><span class="table-primary">Resume access</span><span class="table-secondary">Your latest profile resume is shared with recruiters on your applications.</span></div><button class="row-button primary" data-view="resume">Upload / manage resume</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Company</th><th>Applied</th><th>Resume</th><th>AI match</th><th>Status</th></tr></thead><tbody>${apps.map(a => `<tr><td><span class="table-primary">${esc(a.job_title)}</span><span class="table-secondary">${esc(a.job_type || '')}</span></td><td>${esc(a.company_name || '—')}</td><td>${fmtDate(a.applied_at)}</td><td>${a.student?.has_resume ? '<button class="row-button" data-action="download-my-resume">Download PDF</button>' : '<button class="row-button" data-view="resume">Upload resume</button>'}</td><td>${a.ai_match_score != null ? `${Math.round(a.ai_match_score)} / 100` : 'Not scored'}</td><td>${statusBadge(a.status)}</td></tr>`).join('')}</tbody></table></div></div>` : emptyState('AP','No applications yet','Applications you submit will appear here with recruiter status updates.',`<button class="button button-primary" data-view="opportunities">Browse jobs</button>`)}`;
+      $('#app-content').innerHTML = `${pageHead('Application pipeline','Track every application from submission through final outcome.')}${apps.length ? `<div class="data-panel"><div class="data-toolbar"><div><span class="table-primary">Resume access</span><span class="table-secondary">Your current profile resume is used for application review.</span></div><button class="row-button primary" data-view="resume">Upload / manage resume</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Company</th><th>Applied</th><th>Resume</th><th>Screening</th><th>Status</th></tr></thead><tbody>${apps.map(a => `<tr><td><span class="table-primary">${esc(a.job_title)}</span><span class="table-secondary">${esc(a.job_type || '')}</span></td><td>${esc(a.company_name || '—')}</td><td>${fmtDate(a.applied_at)}</td><td>${a.student?.has_resume ? '<button class="row-button" data-action="download-my-resume">Download PDF</button>' : '<button class="row-button" data-view="resume">Upload resume</button>'}</td><td>${a.screening_feedback_available ? `<button class="row-button" data-action="download-student-screening" data-id="${esc(a.id)}">Download screening report</button>` : a.ai_match_score != null ? `${Math.round(a.ai_match_score)} / 100` : 'Pending'}</td><td>${statusBadge(a.status)}</td></tr>`).join('')}</tbody></table></div></div>` : emptyState('AP','No applications yet','Applications you submit will appear here with recruiter status updates.',`<button class="button button-primary" data-view="opportunities">Browse jobs</button>`)}`;
     } else if (view === 'drives') {
       setPage('Placement drives','Campus placements');
       const drives = await api('/students/drives');
@@ -1588,7 +1594,7 @@
       ${job ? `<section class="data-panel"><div class="panel-head"><div><h2>${esc(job.title)}</h2><p>Review the role and confirm the criteria before running screening.</p></div></div>
         <details><summary>Job description</summary><p style="white-space:pre-wrap">${esc(job.description)}</p></details></section>
       ${run ? `<section class="data-panel"><div class="data-toolbar"><div><strong>Latest run · ${esc(run.status)}</strong><p role="status">${run.processed_applicants} of ${run.total_applicants} processed · ${run.scored_applicants} scored · ${run.target_count} requested</p></div><button type="button" class="button button-secondary" data-action="reload-view">Refresh</button></div>
-        ${approved ? `<p class="note-box">Shortlist approved for ${esc(job.title)}. The verified company can download it from this role.</p>` : ''}
+        ${approved ? `<p class="note-box">Shortlist approved for ${esc(job.title)}. The verified company can download it from this role.</p><div class="data-toolbar"><button type="button" class="button button-secondary" data-action="queue-screening-feedback" data-job="${esc(job.id)}" data-run="${esc(run.id)}">Queue student report links</button></div>` : ''}
         ${results?.items.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>${approved ? 'Shortlist' : 'Choose'}</th><th>Candidate</th><th>Score</th><th>Screening evidence</th><th>Details</th><th>Report</th></tr></thead><tbody>${results.items.map(rowHtml).join('')}</tbody></table></div>` : ''}
         ${results?.items.length && !approved ? `<div class="data-toolbar" id="screening-shortlist-controls"><span role="status"></span><button type="button" class="button button-primary" data-action="approve-platform-shortlist" disabled>Approve shortlist</button></div>` : ''}
         ${results ? pagination('platform-screening-results', resultOffset, 25, results.has_more) : ''}</section>` : ''}
@@ -1860,8 +1866,8 @@
       '<p>Emails contain signed-in links. Candidate records stay in PlaceAI.</p>' +
       '<div class="row-actions"><button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="shortlist-email"' +
       (shortlistCount ? '' : ' disabled') + '>Email shortlist link to me</button>' +
-      '<button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="student-emails"' +
-      (Number(statusCounts.rejected || 0) ? '' : ' disabled') + '>Queue private student report links</button></div></details>' : '');
+      (result.partnership_hiring ? '' : '<button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="student-emails"' +
+      (Number(statusCounts.rejected || 0) ? '' : ' disabled') + '>Queue private student report links</button>') + '</div></details>' : '');
     const matchActions = result.partnership_hiring ? '' : '<div class="applicant-bulk-toolbar"><div><strong>Screening score groups</strong><small>Scores organize candidates for review.</small></div>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="strong">Download high-match PDF</button>' +
@@ -2290,6 +2296,9 @@
         state.screeningResultOffset = Number(id);
         await navigate('screening');
       }
+      else if(a==='download-student-screening'){
+        await downloadAuthorized(`/students/applications/${encodeURIComponent(id)}/screening-report.pdf`,'placeai-screening-report.pdf');
+      }
       else if(a==='download-platform-screening-report'){
         const {job, run} = action.dataset;
         await downloadAuthorized(`/platform/screening/jobs/${encodeURIComponent(job)}/runs/${encodeURIComponent(run)}/reports/${encodeURIComponent(id)}.pdf`,'screening-evidence.pdf');
@@ -2307,6 +2316,17 @@
           await navigate('screening');
         } finally {
           syncScreeningShortlist();
+        }
+      }
+      else if(a==='queue-screening-feedback'){
+        const {job, run} = action.dataset;
+        if (!window.confirm('Email private report links to eligible students in this approved screening run at their verified addresses?')) return;
+        action.disabled = true;
+        try {
+          const result = await api(`/platform/screening/jobs/${encodeURIComponent(job)}/runs/${encodeURIComponent(run)}/feedback-emails`, {method:'POST'});
+          toast('Report delivery', `Queue status: ${result.state}.`);
+        } finally {
+          action.disabled = false;
         }
       }
       else if(a==='open-notifications')navigate('notifications');

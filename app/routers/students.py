@@ -29,6 +29,7 @@ from app.placement_access import (
 )
 from app.schemas import ApplicationCreate, ApplicationOut, JobOut, PlacementDriveOut, ResumeOut, StudentProfileCreate, StudentProfileOut
 from app.services import application_out, create_notification, drive_out, evaluate_drive_eligibility, evaluate_placement_policies, job_out, student_out
+from app.screening_feedback import published_feedback, student_feedback_pdf
 from app.student_entitlements import require_student_premium_access
 from app.storage import DB_PREFIX, delete_file, file_download_response, save_file, safe_upload_filename, validate_upload_signature
 from app.storage import read_file_bytes
@@ -537,4 +538,18 @@ def apply_to_job(job_id: str, data: ApplicationCreate, current_user: User = Depe
 def my_applications(current_user: User = Depends(require_student), db: Session = Depends(get_db)):
     profile = get_or_create_profile(current_user, db)
     apps = sorted(profile.applications, key=lambda a: a.applied_at, reverse=True)
-    return [application_out(a) for a in apps]
+    reports = {row.id for row in published_feedback(db, profile.id).with_entities(Application.id)} if apps else set()
+    result = []
+    for application in apps:
+        item = application_out(application)
+        item.screening_feedback_available = application.id in reports
+        result.append(item)
+    return result
+
+
+@router.get("/applications/{application_id}/screening-report.pdf")
+def download_screening_feedback(application_id: str, current_user: User = Depends(require_student), db: Session = Depends(get_db)):
+    profile = db.query(StudentProfile.id).filter(StudentProfile.user_id == current_user.id).first()
+    if not profile:
+        raise HTTPException(404, "Screening report not found.")
+    return student_feedback_pdf(db, profile.id, application_id)

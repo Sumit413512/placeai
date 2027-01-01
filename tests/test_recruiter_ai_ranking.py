@@ -19,7 +19,7 @@ from app.database import Base, get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.models import Application, Job, RecruiterProfile, Resume, StudentProfile, User, UserRole
 from app.routers import ai as ai_router
-from app.routers import jobs, platform_screening
+from app.routers import jobs, platform_screening, students
 
 
 @pytest.fixture
@@ -134,6 +134,7 @@ def ranking_context(monkeypatch):
     app = FastAPI()
     app.include_router(ai_router.router)
     app.include_router(jobs.router)
+    app.include_router(students.router)
     app.include_router(platform_screening.router, prefix="/platform")
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: recruiter_user
@@ -290,6 +291,56 @@ def test_partnership_screening_stays_private_until_admin_review(ranking_context,
     assert client.patch(status_path, json={"status": "interview"}).status_code == 200
     assert client.get(path).json()["latest_run"]["shortlist_approved_at"]
     assert client.post(f"{path}/runs", json=rubric).status_code == 409
+    from app import hiring_delivery
+    from app.models import ApplicationStatus
+
+    with ranking_context["sessions"]() as db:
+        owner = db.get(Application, top["application_id"]).student.user
+        owner_id = owner.id
+        other = db.get(Application, unreadable["application_id"])
+        other.status = ApplicationStatus.applied
+        other.student.user.email_verified = True
+        other_id = other.student.user.id
+        db.commit()
+    student_url = f"/students/applications/{unreadable['application_id']}/screening-report.pdf"
+    client.app.dependency_overrides[get_current_user] = lambda: User(id=owner_id, role=UserRole.student)
+    assert client.get(student_url).status_code == 404
+    owner_pdf = client.get(f"/students/applications/{top['application_id']}/screening-report.pdf")
+    assert owner_pdf.status_code == 200
+    assert "shortlisted for the next stage" in "\n".join(page.extract_text() for page in PdfReader(BytesIO(owner_pdf.content)).pages)
+    client.app.dependency_overrides[get_current_user] = lambda: User(id=other_id, role=UserRole.student)
+    monkeypatch.setattr(ai_router.settings, "role_training_resources", json.dumps({job_id: {"title": "Optional practice course", "url": "https://training.example.test/backend"}}))
+    feedback_pdf = client.get(student_url)
+    assert feedback_pdf.headers["cache-control"] == "private, no-store"
+    feedback_text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(feedback_pdf.content)).pages)
+    assert "Build evidence for your next application" in feedback_text
+    assert "Optional practice course" in feedback_text
+    assert client.get("/students/applications").json()[0]["screening_feedback_available"] is True
+
+    emails_path = f"{path}/runs/{run_id}/feedback-emails"
+    assert client.post(emails_path).status_code == 403
+    client.app.dependency_overrides[get_current_user] = lambda: User(id=admin_id, role=UserRole.platform_admin)
+    monkeypatch.setattr(ai_router.settings, "hiring_report_email_enabled", True)
+    monkeypatch.setattr(hiring_delivery, "transactional_email_configured", lambda _settings: True)
+    monkeypatch.setattr(hiring_delivery, "BATCH_LIMIT", 1)
+    assert client.post(emails_path).status_code == 202
+    assert client.post(emails_path).status_code == 202
+    deliveries = []
+    monkeypatch.setattr(hiring_delivery, "send_transactional_email", lambda _settings, **email: (deliveries.append(email) or "sent", None))
+    with ranking_context["sessions"]() as db:
+        handlers = {
+            hiring_delivery.DISPATCH_TASK: hiring_delivery.dispatch_feedback_emails,
+            hiring_delivery.TASK: hiring_delivery.deliver_report_email,
+        }
+        for _ in range(4):
+            claim = processing_queue.claim(db, max_concurrency=1)
+            db.info["processing_lease"] = (claim[0], claim[4])
+            handlers[claim[1]](db, claim[2], json.loads(claim[3]))
+            assert processing_queue.finish(db, claim[0], claim[4], complete=True)
+        assert processing_queue.claim(db, max_concurrency=1) is None
+    assert {email["recipient"] for email in deliveries} == {"asha.personal@example.test", "rohan.personal@example.test"}
+    assert all("hiring_screening_report=" in email["body"] and "attachments" not in email for email in deliveries)
+    assert [email["recipient"] for email in deliveries if "https://training.example.test/backend" in email["body"]] == ["rohan.personal@example.test"]
     client.app.dependency_overrides[get_current_user] = lambda: ranking_context["recruiter_user"]
     assert client.get(report_path).status_code == 403
     assert client.post(approval_path, json=approval).status_code == 403

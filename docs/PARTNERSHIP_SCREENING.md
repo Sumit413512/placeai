@@ -9,7 +9,7 @@
 | Run screening | PlaceAI admin | Background screening of the application cohort with a private evidence report for each application |
 | Review the draft | PlaceAI admin | Review ties, incomplete evidence and exceptions before recording individual outcomes |
 | Release the shortlist | PlaceAI admin | A private shortlist of explicitly approved candidates becomes available to the verified company |
-| Share development feedback | PlaceAI admin | Planned release of a private report to each student with evidence to add, practice suggestions and an approved optional training link |
+| Share development feedback | PlaceAI admin | After shortlist approval, each eligible applicant can download their own report. PlaceAI admins can queue private sign-in links for verified addresses. |
 
 The company interviews the shortlist and makes the final hiring decision. A shortlist notice says the student has been shortlisted for the next stage. Use a selection notice when the company confirms a final selection. Student report delivery uses the verified account address and a sign-in link to the downloadable PDF. A company contact export contains the approved candidate names, email addresses, phone numbers and college names under the company’s access controls. Training enrollment remains voluntary and has no effect on the score or outcome.
 
@@ -44,3 +44,5 @@ The draft uses local PDF text extraction, approved phrases and aliases, a fixed 
 - Government of India, Digital Personal Data Protection Rules, 2025. https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf
 - OpenAI API, endpoint data controls, including retention for Batch. https://developers.openai.com/api/docs/guides/your-data
 - vLLM, structured output for private model evaluation. https://docs.vllm.ai/en/latest/features/structured_outputs/
+
+Student reports include criterion-level scores and suggestions to strengthen evidence. Approved optional training appears in the PDF and email for students outside the shortlist. The dispatch worker only stores recipient and run references and rechecks eligibility at delivery.

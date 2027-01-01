@@ -17,6 +17,7 @@ from app import processing_queue
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_platform_admin
+from app.hiring_delivery import queue_approved_feedback_emails
 from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, User, utcnow
 from app.partnership_hiring import agreement_recorded
 from app.partnership_screening import BATCH_SIZE, DIMENSIONS, VERSION, ScreeningRubric
@@ -278,3 +279,9 @@ def screening_report(
             paragraph(f"{criterion['criterion']} — {criterion['state'].replace('_', ' ')}{location}")
     document.build(story)
     return Response(out.getvalue(), media_type="application/pdf", headers={**_PRIVATE, "Content-Disposition": 'attachment; filename="screening-evidence.pdf"'})
+
+
+@router.post("/jobs/{job_id}/runs/{run_id}/feedback-emails", status_code=status.HTTP_202_ACCEPTED)
+def send_screening_feedback_emails(job_id: str, run_id: str, response: Response, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
+    response.headers.update(_PRIVATE)
+    return queue_approved_feedback_emails(db, _job(db, job_id), _run(db, job_id, run_id), admin)

@@ -12,13 +12,15 @@ from sqlalchemy.orm import Session
 from app import processing_queue
 from app.config import get_settings
 from app.email_delivery import send_transactional_email, transactional_email_configured
-from app.models import Application, ApplicationStatus, ApprovalStatus, Job, ProcessingJob, RecruiterProfile, StudentProfile, User, UserRole
+from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, StudentProfile, User, UserRole
 from app.partnership_hiring import agreement_recorded
 from app.partnership_shortlist import shortlist_members
+from app.partnership_screening import VERSION
 from app.processing_worker import ProcessingTaskError, register_handler
 from app.trial_demo_access import is_trial_demo_job
 
 TASK = "hiring_report_email"
+DISPATCH_TASK = "partnership_screening_email_batch"
 BATCH_LIMIT = 100
 
 
@@ -126,6 +128,58 @@ def queue_student_report_emails(db: Session, job: Job) -> dict:
     return {"queued": min(len(rows), BATCH_LIMIT), "has_more": len(rows) > BATCH_LIMIT}
 
 
+def _available_screening_feedback(db: Session, run_id: str):
+    return (
+        db.query(Application.id, User.id.label("recipient_id"), Job)
+        .join(CandidateRankingResult, CandidateRankingResult.application_id == Application.id)
+        .join(CandidateRankingRun, CandidateRankingResult.run_id == CandidateRankingRun.id)
+        .join(Job, Application.job_id == Job.id)
+        .join(StudentProfile, Application.student_id == StudentProfile.id)
+        .join(User, StudentProfile.user_id == User.id)
+        .filter(
+            CandidateRankingRun.id == run_id,
+            CandidateRankingRun.job_id == Job.id,
+            CandidateRankingRun.prompt_version == VERSION,
+            CandidateRankingRun.shortlist_approved_at.is_not(None),
+            Application.status != ApplicationStatus.withdrawn,
+            User.role == UserRole.student,
+            User.is_active.is_(True),
+            User.email_verified.is_(True),
+        )
+    )
+
+
+def queue_approved_feedback_emails(db: Session, job: Job, run: CandidateRankingRun, admin: User) -> dict:
+    _require_delivery(job)
+    if run.job_id != job.id or run.shortlist_approved_at is None:
+        raise HTTPException(409, "Approve the shortlist before notifying applicants.")
+    task = processing_queue.enqueue(db, task_type=DISPATCH_TASK, idempotency_key=f"{run.id}:start", resource_id=run.id, owner_user_id=admin.id)
+    state = task.state
+    db.commit()
+    return {"state": state}
+
+
+def dispatch_feedback_emails(db: Session, run_id: str | None, payload: dict) -> None:
+    run = db.get(CandidateRankingRun, run_id) if run_id else None
+    job = db.get(Job, run.job_id) if run else None
+    if not run or not job or not report_delivery_available(job) or not run.shortlist_approved_at:
+        raise ProcessingTaskError("HIRING_REPORT_ROLE_UNAVAILABLE", retryable=False)
+    cursor = payload.get("after", "")
+    if not isinstance(cursor, str) or len(cursor) > 80:
+        raise ProcessingTaskError("HIRING_REPORT_CURSOR_INVALID", retryable=False)
+    processing_queue.assert_lease(db)
+    recipients = _available_screening_feedback(db, run.id).filter(Application.id > cursor).order_by(Application.id).limit(BATCH_LIMIT + 1).all()
+    for application_id, recipient_id, _ in recipients[:BATCH_LIMIT]:
+        processing_queue.enqueue(
+            db, task_type=TASK, idempotency_key=f"screening:{run.id}:{application_id}", resource_id=application_id,
+            owner_user_id=recipient_id, payload={"kind": "partnership_screening", "recipient_user_id": recipient_id, "run_id": run.id}, max_attempts=1,
+        )
+    if len(recipients) > BATCH_LIMIT:
+        after = recipients[BATCH_LIMIT - 1].id
+        processing_queue.enqueue(db, task_type=DISPATCH_TASK, idempotency_key=f"{run.id}:{after}", resource_id=run.id, payload={"after": after})
+    db.commit()
+
+
 def _delivery_details(db: Session, resource_id: str | None, payload: dict) -> tuple[User, Job, str]:
     recipient_id = payload.get("recipient_user_id")
     user = db.get(User, recipient_id) if isinstance(recipient_id, str) else None
@@ -153,6 +207,12 @@ def _delivery_details(db: Session, resource_id: str | None, payload: dict) -> tu
         )
         if job:
             return user, job, "hiring_skill_evidence"
+    elif payload.get("kind") == "partnership_screening" and _eligible(user, UserRole.student):
+        run_id = payload.get("run_id")
+        if isinstance(run_id, str) and len(run_id) <= 80:
+            row = _available_screening_feedback(db, run_id).filter(Application.id == resource_id, User.id == user.id).one_or_none()
+            if row:
+                return user, row[2], "hiring_screening_report"
     raise ProcessingTaskError("HIRING_REPORT_RECIPIENT_UNAVAILABLE", retryable=False)
 
 
@@ -166,13 +226,28 @@ def deliver_report_email(db: Session, resource_id: str | None, payload: dict) ->
         raise ProcessingTaskError("HIRING_REPORT_EMAIL_DISABLED", retryable=False)
     recipient = user.email
     title = " ".join(job.title.split())[:180]
-    label = "Your recruiter shortlist" if view == "hiring_shortlist" else "Your private role skill evidence"
-    link = f"{settings.base_url}/?{urlencode({view: job.id})}"
+    label = {
+        "hiring_shortlist": "Your recruiter shortlist",
+        "hiring_skill_evidence": "Your private role skill evidence",
+        "hiring_screening_report": "Your private screening report",
+    }[view]
+    reference = resource_id if view == "hiring_screening_report" else job.id
+    link = f"{settings.base_url}/?{urlencode({view: reference})}"
+    training_text = ""
+    if view == "hiring_screening_report":
+        shortlisted = db.query(CandidateRankingResult.id).filter(
+            CandidateRankingResult.run_id == payload["run_id"],
+            CandidateRankingResult.application_id == resource_id,
+            CandidateRankingResult.shortlist_position.is_not(None),
+        ).first()
+        training = approved_training_resource(job.id) if shortlisted is None else None
+        if training:
+            training_text = f"\n\nOptional training: {training['title']}\n{training['url']}"
     processing_queue.assert_lease(db)
     db.rollback()
     outcome, _reason = send_transactional_email(
         settings, recipient=recipient, subject=f"{label} · PlaceAI",
-        body=f"{label}\n\nRole: {title}\n\nSign in to PlaceAI to review or download the report:\n{link}",
+        body=f"{label}\n\nRole: {title}\n\nSign in to PlaceAI to review or download the report:\n{link}{training_text}",
     )
     if outcome != "sent":
         raise ProcessingTaskError("HIRING_REPORT_EMAIL_NOT_CONFIRMED", retryable=False)
@@ -180,3 +255,4 @@ def deliver_report_email(db: Session, resource_id: str | None, payload: dict) ->
 
 def register_hiring_delivery_handler() -> None:
     register_handler(TASK, deliver_report_email)
+    register_handler(DISPATCH_TASK, dispatch_feedback_emails)

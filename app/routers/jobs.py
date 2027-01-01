@@ -687,6 +687,8 @@ def request_student_report_emails(
     job = db.scalar(select(Job).where(Job.id == job_id, Job.recruiter_id == profile.id).with_for_update())
     if not job:
         raise HTTPException(404, "Job not found or access denied")
+    if job.partnership_hiring:
+        raise HTTPException(403, "PlaceAI admins send student reports for this partnership role.")
     return queue_student_report_emails(db, job)
 
 
