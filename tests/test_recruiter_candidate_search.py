@@ -506,6 +506,8 @@ def test_candidate_comparison_rejects_invalid_selection(student_ids, candidate_s
 def test_candidate_search_matches_older_profiles_after_filtering(candidate_search):
     candidate_search["set_talent_pool"](True)
     with candidate_search["sessions"]() as db:
+        older_candidate = db.get(StudentProfile, candidate_search["own_candidate_id"])
+        older_candidate.target_role = "Contract Search Test Role"
         future = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=1)
         users = [
             User(email=f"recent-{index}@example.test", username=f"recent-{index}",
@@ -523,7 +525,7 @@ def test_candidate_search_matches_older_profiles_after_filtering(candidate_searc
 
     response = candidate_search["client"].get(
         "/recruiters/students/search",
-        params={"skills": " python ", "desired_role": "backend", "limit": 1},
+        params={"skills": " python ", "desired_role": "contract search test", "limit": 1},
     )
     assert response.status_code == 200
     assert [row["id"] for row in response.json()] == [candidate_search["own_candidate_id"]]
