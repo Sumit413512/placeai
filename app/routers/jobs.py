@@ -373,6 +373,7 @@ def screen_applicants(
     a second candidate record or infer a hiring decision.
     """
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
@@ -513,6 +514,7 @@ def download_applicant_resume(
 ):
     """Download a resume only when the requesting recruiter owns the job."""
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
@@ -547,6 +549,7 @@ def download_applicant_insights_pdf(
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
@@ -650,12 +653,12 @@ def download_applicant_insights_pdf(
 @router.get("/{job_id}/applicants/export.pdf")
 def export_applicant_match_report(
     job_id: str,
-    bucket: str = Query("strong", pattern="^(strong|below|unscored)$"),
+    bucket: str = Query("strong", pattern="^(strong|below|unscored|shortlisted)$"),
     match_threshold: int = Query(70, ge=0, le=100),
     current_user: User = Depends(require_recruiter),
     db: Session = Depends(get_db),
 ):
-    """Export a recruiter-owned high-match, lower-match or unscored applicant register."""
+    """Export a recruiter-owned shortlist or an AI screening register."""
     from io import BytesIO
     from xml.sax.saxutils import escape
     from reportlab.lib import colors
@@ -665,14 +668,22 @@ def export_applicant_match_report(
     from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
 
-    query = db.query(Application).join(
-        StudentProfile, Application.student_id == StudentProfile.id
-    ).filter(Application.job_id == job.id)
-    if bucket == "strong":
+    query = (
+        db.query(Application)
+        .options(joinedload(Application.student).joinedload(StudentProfile.resume))
+        .join(StudentProfile, Application.student_id == StudentProfile.id)
+        .filter(Application.job_id == job.id)
+    )
+    if bucket == "shortlisted":
+        query = query.filter(Application.status == ApplicationStatus.shortlisted)
+        title = "Recruiter-approved shortlist"
+        bucket_note = "Candidates in the Shortlisted stage"
+    elif bucket == "strong":
         query = query.filter(Application.ai_match_score >= match_threshold)
         title = "High match candidates"
         bucket_note = f"AI match score at or above {match_threshold}/100"
@@ -689,6 +700,8 @@ def export_applicant_match_report(
         bucket_note = "No AI match score is available yet"
 
     candidate_count = query.count()
+    if bucket == "shortlisted" and not candidate_count:
+        raise HTTPException(status_code=409, detail="Shortlist at least one applicant before exporting.")
     if candidate_count > 2000:
         raise HTTPException(
             status_code=413,
@@ -840,6 +853,7 @@ def list_applicants(
     entire job's applicant relationship into application memory.
     """
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
@@ -878,6 +892,7 @@ def list_applicants(
 @router.patch("/{job_id}/applicants/{application_id}/status", response_model=ApplicationOut)
 def update_application_status(job_id: str, application_id: str, data: ApplicationStatusUpdate, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
     profile = _profile(current_user, db)
+    _require_verified(profile)
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")

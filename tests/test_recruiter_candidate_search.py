@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -251,6 +251,8 @@ def candidate_search(monkeypatch):
     with TestClient(app) as client:
         yield {
             "client": client,
+            "sessions": sessions,
+            "recruiter_profile_id": recruiter_profile.id,
             "set_talent_pool": lambda enabled: setattr(recruiters.settings, "allow_talent_pool_search", enabled),
             "own_candidate_id": own_candidate.id,
             "second_own_candidate_id": second_own_candidate.id,
@@ -499,3 +501,51 @@ def test_candidate_comparison_rejects_invalid_selection(student_ids, candidate_s
     )
 
     assert response.status_code == 422
+
+
+def test_candidate_search_matches_older_profiles_after_filtering(candidate_search):
+    candidate_search["set_talent_pool"](True)
+    with candidate_search["sessions"]() as db:
+        older_candidate = db.get(StudentProfile, candidate_search["own_candidate_id"])
+        older_candidate.target_role = "Contract Search Test Role"
+        future = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=1)
+        users = [
+            User(email=f"recent-{index}@example.test", username=f"recent-{index}",
+                 hashed_password="test-only", role=UserRole.student)
+            for index in range(501)
+        ]
+        db.add_all(users)
+        db.flush()
+        db.add_all([
+            StudentProfile(user_id=user.id, full_name="Recent candidate", placement_opt_in=True,
+                           updated_at=future, skills_json='["Python tooling"]')
+            for user in users
+        ])
+        db.commit()
+
+    response = candidate_search["client"].get(
+        "/recruiters/students/search",
+        params={"skills": " python ", "desired_role": "contract search test", "limit": 1},
+    )
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [candidate_search["own_candidate_id"]]
+
+
+def test_private_practice_is_not_listed_as_employer_interview_evidence(candidate_search):
+    response = candidate_search["client"].get(
+        f'/recruiters/students/{candidate_search["own_candidate_id"]}/interviews'
+    )
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_candidate_workspace_requires_current_recruiter_verification(candidate_search):
+    with candidate_search["sessions"]() as db:
+        recruiter = db.get(RecruiterProfile, candidate_search["recruiter_profile_id"])
+        recruiter.is_verified = False
+        db.commit()
+
+    client = candidate_search["client"]
+    candidate_url = f'/recruiters/students/{candidate_search["own_candidate_id"]}'
+    for suffix in ("", "/resume", "/interviews", "/intelligence"):
+        assert client.get(candidate_url + suffix).status_code == 403

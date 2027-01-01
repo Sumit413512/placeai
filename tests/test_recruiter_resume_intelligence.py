@@ -150,3 +150,21 @@ def test_status_endpoint_requires_human_reason_for_rejection(resume_context):
     )
     assert saved.status_code == 200, saved.text
     assert saved.json()["recruiter_notes"] == "The application did not provide evidence of the required production API experience."
+
+
+def test_company_shortlist_contains_only_human_shortlisted_applications(resume_context):
+    client, job_id, application_id = resume_context
+    report_url = f"/jobs/{job_id}/applicants/export.pdf?bucket=shortlisted"
+    assert client.get(report_url).status_code == 409
+
+    moved = client.patch(
+        f"/jobs/{job_id}/applicants/{application_id}/status",
+        json={"status": "shortlisted"},
+    )
+    assert moved.status_code == 200, moved.text
+
+    exported = client.get(report_url + "&match_threshold=100")
+    assert exported.status_code == 200, exported.text
+    assert exported.content.startswith(b"%PDF-")
+    assert "placeai-shortlisted-applicants.pdf" in exported.headers["content-disposition"]
+    assert exported.headers["cache-control"] == "private, no-store"
