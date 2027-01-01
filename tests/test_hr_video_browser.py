@@ -148,7 +148,7 @@ def test_continuous_hr_video_auto_submits_and_withholds_partial_results(browser)
         const stream=canvas.captureStream(10);stream.addTrack(output.stream.getAudioTracks()[0]);
         const s=hrTest.state;s.mediaStream=stream;s.session={interview_id:'synthetic'};
         s.questions=[1,2,3,4].map(id=>({question_id:id,question:'Describe example '+id,section:'behavioral',answer_type:'video'}));
-        s.answers=new Array(4);s.assessmentActive=true;s.examDeadline=Date.now()+600000;
+        s.answers=new Array(4);s.assessmentActive=true;s.examDeadline=performance.now()+600000;
         document.querySelector('#consent-check').checked=true;
         document.querySelector('#interview-panel').classList.remove('hidden');
         hrTest.renderQuestion();hrTest.startTimer();
@@ -164,7 +164,7 @@ def test_continuous_hr_video_auto_submits_and_withholds_partial_results(browser)
     for question in range(4):
         page.wait_for_function("q=>hrTest.state.current===q && !hrTest.state.hr.transitioning", arg=question)
         assert page.evaluate("hrTest.state.hr.recorder === window.firstRecorder")
-        page.evaluate("hrTest.state.hr.questionDeadline=Date.now()-1")
+        page.evaluate("hrTest.state.hr.questionDeadline=performance.now()-1")
         if question < 3:
             page.wait_for_function("q=>hrTest.state.current===q+1", arg=question)
     page.locator("#analysis-panel").wait_for(state="visible")

@@ -55,7 +55,7 @@ def test_question_reading_precedes_separate_audio_and_video_and_capacity_stops_r
       s.questions=[{question_id:1,question:'Explain your project. '+('Describe your contribution. '.repeat(12)),section:'resume',answer_type:'text',response_mode:'audio',answer_time_seconds:120},
         {question_id:2,question:'Describe a time you worked with a team.',section:'behavioral',answer_type:'video',response_mode:'video',answer_time_seconds:90},
         {question_id:3,question:'How did you handle difficult feedback?',section:'behavioral',answer_type:'video',response_mode:'video',answer_time_seconds:120}];
-      s.assessmentActive=true;s.examDeadline=Date.now()+600000;
+      s.assessmentActive=true;s.examDeadline=performance.now()+600000;
       document.querySelector('#consent-check').checked=true;document.querySelector('#interview-panel').classList.remove('hidden');
       questionTest.renderQuestion();
     }""")
@@ -73,8 +73,10 @@ def test_question_reading_precedes_separate_audio_and_video_and_capacity_stops_r
     page.wait_for_function("() => !document.querySelector('#spoken-listening-indicator').classList.contains('voice-active')")
     assert page.evaluate("questionTest.state.answerClip.recorder.stream.getVideoTracks().length") == 0
     page.evaluate("window.firstRecorder=questionTest.state.answerClip.recorder")
+    page.evaluate("window.originalDateNow=Date.now;Date.now=()=>originalDateNow()+3600000")
     page.locator("#next-question").click()
     page.wait_for_function("() => questionTest.state.answerClip?.questionId===2 && questionTest.state.answerClip.recorder.state==='recording'")
+    page.evaluate("Date.now=originalDateNow")
     assert page.evaluate("readings.join('').includes(questionTest.state.questions[1].question)")
     assert page.evaluate("stalledSecondQuestion && speechResumes > 1")
     assert page.evaluate("questionTest.state.answerClip.recorder !== firstRecorder")

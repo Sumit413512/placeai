@@ -620,3 +620,38 @@ def test_full_assessment_ordering_is_stable_within_each_section():
     assert [item["question"] for item in ordered] == [
         "technical-a", "technical-b", "coding-a", "coding-b"
     ]
+
+
+@pytest.mark.parametrize(
+    ("elapsed_seconds", "submitted", "detail"),
+    [
+        (116 * 60, False, "The assessment time has ended"),
+        (0, True, "This assessment has already been submitted"),
+    ],
+)
+def test_code_runner_closes_when_the_assessment_ends(monkeypatch, elapsed_seconds, submitted, detail):
+    from datetime import timedelta
+    from unittest.mock import MagicMock
+
+    from fastapi import HTTPException
+    from app.models import utcnow
+
+    now = utcnow()
+    monkeypatch.setattr(mock_interview_v2, "utcnow", lambda: now)
+    monkeypatch.setattr(mock_interview_v2, "_profile", lambda _user, _db: SimpleNamespace(id="student"))
+    monkeypatch.setattr(mock_interview_v2, "_issued_questions", lambda _row: [{"question_id": 37, "answer_type": "code"}])
+    runner = MagicMock()
+    monkeypatch.setattr(mock_interview_v2, "_run_code_tests", runner)
+    session = MagicMock()
+    session.query.return_value.filter.return_value.first.side_effect = [
+        SimpleNamespace(id="interview", overall_score=None),
+        (now - timedelta(seconds=elapsed_seconds), submitted),
+    ]
+    request = mock_interview_v2.MockInterviewCodeRunV2(
+        interview_id="interview", question_id=37, language="python", source_code="print(1)",
+    )
+    with pytest.raises(HTTPException) as rejected:
+        mock_interview_v2.run_mock_interview_code_v2(request, SimpleNamespace(), session)
+    assert rejected.value.status_code == 409
+    assert detail in rejected.value.detail
+    runner.assert_not_called()

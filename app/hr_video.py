@@ -52,8 +52,13 @@ def owned_recording(db, user, interview_id, *, lock=False, reviewer=False):
     return row, interview
 
 
+def exam_deadline(exam_started_at):
+    return exam_started_at + timedelta(minutes=EXAM_MINUTES) if exam_started_at else None
+
+
 def recording_status(row):
     segments = json.loads(row.segments_json)
+    deadline = exam_deadline(row.exam_started_at)
     question_deadline = None
     if row.status == "recording" and segments and row.started_at:
         question_deadline = min(row.started_at + timedelta(seconds=segments[-1]["start"] + QUESTION_SECONDS), row.deadline_at)
@@ -62,7 +67,7 @@ def recording_status(row):
             "started_at": row.started_at.isoformat() + "Z" if row.started_at else None,
             "question_deadline_at": question_deadline.isoformat() + "Z" if question_deadline else None,
             "exam_started_at": row.exam_started_at.isoformat() + "Z" if row.exam_started_at else None,
-            "exam_deadline_at": (row.exam_started_at + timedelta(minutes=EXAM_MINUTES)).isoformat() + "Z" if row.exam_started_at else None,
+            "exam_deadline_at": deadline.isoformat() + "Z" if deadline else None,
             "deadline_at": row.deadline_at.isoformat() + "Z" if row.deadline_at else None,
             "question_seconds": QUESTION_SECONDS, "max_bytes": MAX_BYTES,
             "size_bytes": row.size_bytes, "mime_type": row.mime_type,
