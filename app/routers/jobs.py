@@ -13,6 +13,7 @@ from app.database import get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.hiring_delivery import queue_shortlist_email, queue_student_report_emails, report_delivery_available
 from app.partnership_hiring import agreement_recorded
+from app.partnership_shortlist import approved_shortlist_member, require_shortlist_membership, shortlist_members, shortlist_pdf
 from app.models import Application, ApplicationStatus, ApprovalStatus, DriveStatus, Job, Organization, PlacementDrive, RecruiterProfile, StudentProfile, User, UserRole
 from app.schemas import ApplicantScreeningResult, ApplicationOut, ApplicationStatusUpdate, JobCreate, JobOut, JobUpdate
 from app.services import application_out, create_notification, job_out, record_audit
@@ -442,6 +443,8 @@ def screen_applicants(
         .join(StudentProfile, Application.student_id == StudentProfile.id)
         .filter(Application.job_id == job.id)
     )
+    if job.partnership_hiring:
+        query = query.filter(approved_shortlist_member())
     if selected_status is not None:
         query = query.filter(Application.status == selected_status)
     if match_bucket == "strong":
@@ -511,6 +514,7 @@ def screen_applicants(
         ai_unscored_applicants=ai_unscored_applicants,
         report_email_available=report_delivery_available(job),
         partnership_hiring=job.partnership_hiring,
+        approved_shortlist_count=shortlist_members(db, job.id).order_by(None).count() if job.partnership_hiring else None,
         applicants=[application_out(application) for application in rows],
     )
 
@@ -534,6 +538,7 @@ def download_applicant_resume(
     ).first()
     if not application or not application.student or not application.student.resume:
         raise HTTPException(status_code=404, detail="Applicant resume not found")
+    require_shortlist_membership(db, job, [application.id])
     resume = application.student.resume
     return file_download_response(
         db,
@@ -566,6 +571,7 @@ def download_applicant_insights_pdf(
     application = db.query(Application).filter(Application.id == application_id, Application.job_id == job.id).first()
     if not application or not application.student:
         raise HTTPException(status_code=404, detail="Applicant not found")
+    require_shortlist_membership(db, job, [application.id])
     student = application.student
     resume = student.resume
     parsed = resume.ai_parsed_data if resume else {}
@@ -706,6 +712,10 @@ def export_applicant_match_report(
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
+    if job.partnership_hiring:
+        if bucket != "shortlisted":
+            raise HTTPException(403, "PlaceAI manages screening reports for this role.")
+        return shortlist_pdf(db, job)
 
     query = (
         db.query(Application)
@@ -900,6 +910,8 @@ def list_applicants(
             raise HTTPException(status_code=422, detail="Invalid application status filter") from exc
 
     query = db.query(Application).filter(Application.job_id == job.id)
+    if job.partnership_hiring:
+        query = query.filter(approved_shortlist_member())
     if selected_status is not None:
         query = query.filter(Application.status == selected_status)
     total = query.count()
@@ -933,6 +945,7 @@ def update_application_status(job_id: str, application_id: str, data: Applicatio
     application = db.query(Application).filter(Application.id == application_id, Application.job_id == job_id).first()
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
+    require_shortlist_membership(db, job, [application.id])
     application.status = ApplicationStatus(data.status.value)
     stage_map = {"applied": "registration", "shortlisted": "eligibility-screening", "interview": "technical-round-1", "offered": "offer", "hired": "joined", "rejected": "rejected", "withdrawn": "withdrawn"}
     application.pipeline_stage_key = stage_map.get(data.status.value, application.pipeline_stage_key)

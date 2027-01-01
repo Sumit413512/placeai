@@ -8,6 +8,7 @@ from io import BytesIO
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -18,7 +19,7 @@ from app.database import Base, get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.models import Application, Job, RecruiterProfile, Resume, StudentProfile, User, UserRole
 from app.routers import ai as ai_router
-from app.routers import platform_screening
+from app.routers import jobs, platform_screening
 
 
 @pytest.fixture
@@ -132,6 +133,7 @@ def ranking_context(monkeypatch):
 
     app = FastAPI()
     app.include_router(ai_router.router)
+    app.include_router(jobs.router)
     app.include_router(platform_screening.router, prefix="/platform")
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: recruiter_user
@@ -255,8 +257,42 @@ def test_partnership_screening_stays_private_until_admin_review(ranking_context,
         run = db.get(CandidateRankingRun, run_id)
         assert run.provider_name is None
         assert {db.get(Application, key).ai_match_reasoning for key in ranking_context["application_ids"]} == {"previous score"}
+        top_app = db.get(Application, top["application_id"])
+        top_app.student.user.email_verified = True
+        other_app = db.get(Application, unreadable["application_id"])
+        other_app.status = other_app.status.__class__.withdrawn
+        db.commit()
+
+    export_path = f"/jobs/{job_id}/applicants/export.pdf?bucket=shortlisted"
+    recruiter_screening_path = f"/jobs/{job_id}/screening"
+    approval_path = f"{path}/runs/{run_id}/approve-shortlist"
+    status_path = f"/jobs/{job_id}/applicants/{top['application_id']}/status"
+    assert client.get(export_path).status_code == 409
+    assert client.get(recruiter_screening_path).json()["applicants"] == []
+    assert client.get(f"/jobs/{job_id}/applicants").json() == []
+    assert client.patch(status_path, json={"status": "interview"}).status_code == 403
+    assert client.post(approval_path, json={"application_ids": [unreadable["application_id"]]}).status_code == 409
+    approval = {"application_ids": [top["application_id"]]}
+    published = client.post(approval_path, json=approval)
+    assert published.status_code == 200, published.text
+    assert published.json()["shortlist_approved_at"]
+    assert client.post(approval_path, json=approval).json() == published.json()
+    assert client.post(approval_path, json={"application_ids": ["other-job-application"]}).status_code == 409
+    export = client.get(export_path)
+    assert export.status_code == 200, export.text
+    assert export.headers["cache-control"] == "private, no-store"
+    contents = "\n".join(page.extract_text() for page in PdfReader(BytesIO(export.content)).pages)
+    assert "asha.personal@example.test" in contents
+    assert "Rohan Shah" not in contents
+    released = client.get(recruiter_screening_path).json()
+    assert released["approved_shortlist_count"] == 1
+    assert [application["id"] for application in released["applicants"]] == [top["application_id"]]
+    assert client.patch(status_path, json={"status": "interview"}).status_code == 200
+    assert client.get(path).json()["latest_run"]["shortlist_approved_at"]
+    assert client.post(f"{path}/runs", json=rubric).status_code == 409
     client.app.dependency_overrides[get_current_user] = lambda: ranking_context["recruiter_user"]
     assert client.get(report_path).status_code == 403
+    assert client.post(approval_path, json=approval).status_code == 403
 
 
 def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_context):

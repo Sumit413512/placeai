@@ -7,6 +7,7 @@ from io import BytesIO
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field, field_validator
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
@@ -16,7 +17,7 @@ from app import processing_queue
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_platform_admin
-from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, User
+from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, User, utcnow
 from app.partnership_hiring import agreement_recorded
 from app.partnership_screening import BATCH_SIZE, DIMENSIONS, VERSION, ScreeningRubric
 from app.services import record_audit
@@ -32,6 +33,17 @@ _JOB_SCOPE = (
     RecruiterProfile.agreement_reference.is_not(None),
     RecruiterProfile.agreement_signed_on.is_not(None),
 )
+
+
+class ShortlistApproval(BaseModel):
+    application_ids: list[str] = Field(min_length=1, max_length=1000)
+
+    @field_validator("application_ids")
+    @classmethod
+    def unique_application_ids(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values) or any(not 1 <= len(value) <= 80 for value in values):
+            raise ValueError("Choose each application once.")
+        return values
 
 
 def _job(db: Session, job_id: str, *, lock: bool = False) -> Job:
@@ -63,6 +75,7 @@ def _run_summary(run: CandidateRankingRun) -> dict:
         "scored_applicants": run.scored_applicants,
         "created_at": run.created_at,
         "completed_at": run.completed_at,
+        "shortlist_approved_at": run.shortlist_approved_at,
     }
 
 
@@ -111,6 +124,8 @@ def start_screening(
     if not get_settings().processing_queue_enabled:
         raise HTTPException(503, "Background screening is unavailable.")
     job = _job(db, job_id, lock=True)
+    if db.query(CandidateRankingRun.id).filter(CandidateRankingRun.job_id == job.id, CandidateRankingRun.shortlist_approved_at.is_not(None)).first():
+        raise HTTPException(409, "The shortlist for this role has already been approved.")
     active = db.query(CandidateRankingRun).filter(CandidateRankingRun.job_id == job.id, CandidateRankingRun.status.in_(_ACTIVE)).first()
     rubric_json = rubric.model_dump()
     if active:
@@ -152,6 +167,51 @@ def _results(db: Session, run: CandidateRankingRun):
     )
 
 
+@router.post("/jobs/{job_id}/runs/{run_id}/approve-shortlist")
+def approve_screening_shortlist(
+    job_id: str,
+    run_id: str,
+    approval: ShortlistApproval,
+    response: Response,
+    admin: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    response.headers.update(_PRIVATE)
+    job = _job(db, job_id, lock=True)
+    run = _run(db, job.id, run_id)
+    ids = approval.application_ids
+    if run.shortlist_approved_at:
+        prior = {row.application_id for row in db.query(CandidateRankingResult.application_id).filter(CandidateRankingResult.run_id == run.id, CandidateRankingResult.shortlist_position.is_not(None))}
+        if prior == set(ids):
+            return _run_summary(run)
+        raise HTTPException(409, "An approved shortlist can no longer be edited here.")
+    latest = db.query(CandidateRankingRun.id).filter_by(job_id=job.id, prompt_version=VERSION).order_by(CandidateRankingRun.created_at.desc(), CandidateRankingRun.id).first()
+    if run.status != "completed" or not latest or latest.id != run.id:
+        raise HTTPException(409, "Only the latest completed screening run can be approved.")
+    if len(ids) > _run_summary(run)["target_count"]:
+        raise HTTPException(422, "The review exceeds the requested shortlist size.")
+
+    statuses = (ApplicationStatus.applied, ApplicationStatus.shortlisted, ApplicationStatus.interview, ApplicationStatus.offered, ApplicationStatus.hired)
+    applications = {
+        row.id: row for row in db.query(Application).filter(Application.job_id == job.id, Application.id.in_(ids), Application.status.in_(statuses)).order_by(Application.id).with_for_update()
+    }
+    results = _results(db, run).filter(CandidateRankingResult.application_id.in_(ids)).order_by(CandidateRankingResult.score.desc(), CandidateRankingResult.snapshot_position).all()
+    if len(applications) != len(ids) or len(results) != len(ids):
+        raise HTTPException(409, "One or more chosen applications are no longer eligible or are outside this run.")
+
+    for position, result in enumerate(results, 1):
+        result.shortlist_position = position
+        application = applications[result.application_id]
+        if application.status == ApplicationStatus.applied:
+            application.status = ApplicationStatus.shortlisted
+            application.pipeline_stage_key = "eligibility-screening"
+    run.shortlist_approved_at = utcnow()
+    run.shortlist_approved_by_user_id = admin.id
+    record_audit(db, admin, "platform.screening.shortlist_approved", entity_type="job", entity_id=job.id, metadata={"run_id": run.id, "candidate_count": len(ids)})
+    db.commit()
+    return _run_summary(run)
+
+
 @router.get("/jobs/{job_id}/runs/{run_id}")
 def screening_results(
     job_id: str,
@@ -176,7 +236,7 @@ def screening_results(
         "has_more": len(rows) > limit,
         "review_boundary": boundary.score if boundary else None,
         "items": [
-            {"candidate_number": row.snapshot_position + 1, "application_id": row.application_id, **json.loads(row.reasoning)}
+            {"candidate_number": row.snapshot_position + 1, "application_id": row.application_id, "shortlisted": row.shortlist_position is not None, **json.loads(row.reasoning)}
             for row in rows[:limit]
         ],
     }

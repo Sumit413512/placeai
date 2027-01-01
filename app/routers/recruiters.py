@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_recruiter
 from app.models import Application, ApplicationStatus, ApprovalStatus, InterviewEvaluation, InterviewSchedule, Job, Offer, RecruiterProfile, StudentProfile, User
+from app.partnership_shortlist import recruiter_application_visible
 from app.placement_access import utcnow_naive
 from app.schemas import CompanyTrustAssessment, MockInterviewDetailOut, RecruiterAnalyticsOut, RecruiterCandidateCompareRequest, RecruiterCandidatePreviewOut, RecruiterProfileCreate, RecruiterProfileOut, SkillDistribution, StudentProfileOut
 from app.services import company_trust_assessment, student_out
@@ -43,7 +44,7 @@ def _candidate_applications(profile: RecruiterProfile):
     return (
         select(Application.student_id)
         .join(Job, Application.job_id == Job.id)
-        .where(Job.recruiter_id == profile.id)
+        .where(Job.recruiter_id == profile.id, recruiter_application_visible())
     )
 
 
@@ -283,6 +284,7 @@ def candidate_intelligence(
         .filter(
             Application.student_id == student.id,
             Job.recruiter_id == profile.id,
+            recruiter_application_visible(),
         )
         .order_by(Application.applied_at.desc())
         .limit(100)
@@ -501,6 +503,7 @@ def compare_candidates(
             .filter(
                 Application.student_id == student.id,
                 Job.recruiter_id == profile.id,
+                recruiter_application_visible(),
             )
             .order_by(Application.applied_at.desc(), Application.id.asc())
             .limit(50)
