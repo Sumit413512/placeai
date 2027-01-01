@@ -6,7 +6,7 @@ from collections import Counter
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -32,9 +32,19 @@ def _profile(current_user: User, db: Session) -> RecruiterProfile:
     return profile
 
 
-def _candidate_ids(profile: RecruiterProfile, db: Session) -> set[str]:
-    rows = db.query(Application.student_id).join(Job, Application.job_id == Job.id).filter(Job.recruiter_id == profile.id).all()
-    return {row[0] for row in rows}
+def _verified_profile(current_user: User, db: Session) -> RecruiterProfile:
+    profile = _profile(current_user, db)
+    if not profile.is_verified:
+        raise HTTPException(status_code=403, detail="Recruiter account is awaiting verification")
+    return profile
+
+
+def _candidate_applications(profile: RecruiterProfile):
+    return (
+        select(Application.student_id)
+        .join(Job, Application.job_id == Job.id)
+        .where(Job.recruiter_id == profile.id)
+    )
 
 
 def _can_access_student(profile: RecruiterProfile, student: StudentProfile, db: Session) -> bool:
@@ -42,17 +52,8 @@ def _can_access_student(profile: RecruiterProfile, student: StudentProfile, db: 
         return False
     if settings.allow_talent_pool_search:
         return True
-    return student.id in _candidate_ids(profile, db)
-
-
-def _json_list(raw: str | None, *, nested_key: str | None = None) -> list:
-    try:
-        value = json.loads(raw or "[]")
-    except (json.JSONDecodeError, TypeError):
-        return []
-    if nested_key and isinstance(value, dict):
-        value = value.get(nested_key, [])
-    return value if isinstance(value, list) else []
+    owned_application = _candidate_applications(profile).where(Application.student_id == student.id)
+    return bool(db.scalar(select(owned_application.exists())))
 
 
 @router.get("/dashboard")
@@ -141,20 +142,17 @@ def search_students(
     db: Session = Depends(get_db),
 ):
     """Search only placement-opted-in candidates within the recruiter's allowed scope."""
-    profile = _profile(current_user, db)
-    if not profile.is_verified:
-        raise HTTPException(status_code=403, detail="Recruiter account is awaiting verification")
+    profile = _verified_profile(current_user, db)
     if min_cgpa is not None and max_cgpa is not None and min_cgpa > max_cgpa:
         raise HTTPException(status_code=422, detail="Minimum CGPA cannot exceed maximum CGPA")
     if graduation_year_from is not None and graduation_year_to is not None and graduation_year_from > graduation_year_to:
         raise HTTPException(status_code=422, detail="Graduation year range is invalid")
 
-    query = db.query(StudentProfile).filter(StudentProfile.placement_opt_in.is_(True))
+    query = db.query(
+        StudentProfile, StudentProfile.resume.has().label("has_resume"),
+    ).filter(StudentProfile.placement_opt_in.is_(True))
     if not settings.allow_talent_pool_search:
-        candidate_ids = _candidate_ids(profile, db)
-        if not candidate_ids:
-            return []
-        query = query.filter(StudentProfile.id.in_(candidate_ids))
+        query = query.filter(StudentProfile.id.in_(_candidate_applications(profile)))
 
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -181,46 +179,49 @@ def search_students(
     if graduation_year_to is not None:
         query = query.filter(StudentProfile.graduation_year <= graduation_year_to)
 
-    # Skills and desired roles are stored as JSON text. Read a bounded candidate set,
-    # then compare parsed profile values rather than relying on fragile substring SQL.
-    students = query.order_by(StudentProfile.updated_at.desc()).limit(500).all()
     wanted_skills = {
         value.strip().casefold()
         for value in (skills or "").split(",")
         if value.strip()
     }
-    if wanted_skills:
-        students = [
-            student for student in students
-            if wanted_skills.intersection(
-                str(value).strip().casefold() for value in student.skills if str(value).strip()
-            )
-        ]
-
     role_term = (desired_role or "").strip().casefold()
-    if role_term:
-        students = [
-            student for student in students
-            if role_term in (student.target_role or "").casefold()
-            or any(role_term in str(role).casefold() for role in student.desired_roles)
-        ]
-    return [{
-        "id": student.id,
-        "full_name": student.full_name,
-        "college": student.college,
-        "degree": student.degree,
-        "branch": student.branch,
-        "graduation_year": student.graduation_year,
-        "cgpa": student.cgpa,
-        "skills": _safe_dossier_list(student.skills, limit=30),
-        "has_resume": student.resume is not None,
-        "is_verified": bool(student.is_verified),
-    } for student in students[:limit]]
+    ordered = query.order_by(StudentProfile.updated_at.desc().nullslast(), StudentProfile.id.asc())
+    # Keep matching legacy JSON in Python. Stream rows until enough matches are
+    # found so updated-at order never hides an older qualified candidate.
+    candidates = ordered.yield_per(200) if wanted_skills or role_term else ordered.limit(limit)
+    results = []
+    for student, has_resume in candidates:
+        student_skills = student.skills
+        student_skills = student_skills if isinstance(student_skills, list) else []
+        if wanted_skills and not wanted_skills.intersection(
+            str(value).strip().casefold() for value in student_skills
+        ):
+            continue
+        if role_term and role_term not in (student.target_role or "").casefold():
+            desired_roles = student.desired_roles
+            desired_roles = desired_roles if isinstance(desired_roles, list) else []
+            if not any(role_term in str(role).casefold() for role in desired_roles):
+                continue
+        results.append({
+            "id": student.id,
+            "full_name": student.full_name,
+            "college": student.college,
+            "degree": student.degree,
+            "branch": student.branch,
+            "graduation_year": student.graduation_year,
+            "cgpa": student.cgpa,
+            "skills": _safe_dossier_list(student_skills, limit=30),
+            "has_resume": bool(has_resume),
+            "is_verified": bool(student.is_verified),
+        })
+        if len(results) == limit:
+            break
+    return results
 
 
 @router.get("/students/{student_id}", response_model=StudentProfileOut)
 def get_student(student_id: str, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
-    profile = _profile(current_user, db)
+    profile = _verified_profile(current_user, db)
     student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
     if not student or not _can_access_student(profile, student, db):
         raise HTTPException(status_code=404, detail="Candidate not found or not available in your pipeline")
@@ -270,9 +271,7 @@ def candidate_intelligence(
     db: Session = Depends(get_db),
 ):
     """Return a recruiter-scoped candidate dossier, excluding private student practice activity."""
-    profile = _profile(current_user, db)
-    if not profile.is_verified:
-        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    profile = _verified_profile(current_user, db)
 
     student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
     if not student or not _can_access_student(profile, student, db):
@@ -483,9 +482,7 @@ def compare_candidates(
     db: Session = Depends(get_db),
 ):
     """Compare 2–4 opted-in candidates using only evidence visible to this recruiter."""
-    profile = _profile(current_user, db)
-    if not profile.is_verified:
-        raise HTTPException(status_code=403, detail="Verified recruiter access required")
+    profile = _verified_profile(current_user, db)
 
     requested_ids = data.student_ids
     rows = db.query(StudentProfile).filter(StudentProfile.id.in_(requested_ids)).all()
@@ -634,7 +631,7 @@ def compare_candidates(
 
 @router.get("/students/{student_id}/resume")
 def download_student_resume(student_id: str, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
-    profile = _profile(current_user, db)
+    profile = _verified_profile(current_user, db)
     student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
     if not student or not _can_access_student(profile, student, db) or not student.resume:
         raise HTTPException(status_code=404, detail="Resume not available")
@@ -691,27 +688,11 @@ def analytics(current_user: User = Depends(require_recruiter), db: Session = Dep
 
 @router.get("/students/{student_id}/interviews", response_model=List[MockInterviewDetailOut])
 def student_interviews(student_id: str, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
-    profile = _profile(current_user, db)
+    profile = _verified_profile(current_user, db)
     student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
     if not student or not _can_access_student(profile, student, db):
         raise HTTPException(status_code=404, detail="Candidate not found or not available in your pipeline")
 
-    results = []
-    for iv in sorted(student.mock_interviews, key=lambda x: x.created_at, reverse=True):
-        # Candidate access does not grant one employer visibility into coaching sessions
-        # for another employer's role.
-        if not iv.job or iv.job.recruiter_id != profile.id:
-            continue
-        results.append(MockInterviewDetailOut(
-            id=iv.id,
-            job_id=iv.job_id,
-            job_title=iv.job.title,
-            company_name=iv.job.recruiter.company_name if iv.job.recruiter else None,
-            questions=_json_list(iv.questions_json),
-            answers=_json_list(iv.answers_json),
-            evaluations=_json_list(iv.evaluation_json, nested_key="evaluations"),
-            overall_score=iv.overall_score,
-            overall_feedback=iv.overall_feedback,
-            created_at=iv.created_at,
-        ))
-    return results
+    # These records come from student practice. The employer's own scheduled
+    # interview evidence is available through the application dossier.
+    return []

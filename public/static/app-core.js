@@ -1743,6 +1743,14 @@
       '<article><span>Awaiting AI score</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI screening</small></article>' +
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
       '</div>';
+    const shortlistCount = Number(statusCounts.shortlisted || 0);
+    const hiringActions = '<div class="applicant-bulk-toolbar"><div><strong>Review and shortlist</strong>' +
+      '<small>Review candidate evidence, shortlist your selections, then download the company report.</small></div>' +
+      '<button type="button" class="button button-primary" data-action="rank-candidates" data-id="' + esc(jobId) + '"' +
+      (result.total_applicants ? '' : ' disabled') + '>Run AI screening</button>' +
+      '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="shortlisted"' +
+      (shortlistCount ? '' : ' disabled') + '>Download shortlist PDF' + (shortlistCount ? ' (' + esc(String(shortlistCount)) + ')' : '') + '</button>' +
+      '<p id="applicant-screening-status" role="status"></p></div>';
     const matchActions = '<div class="applicant-bulk-toolbar"><div><strong>AI match groups</strong><small>Scores organize candidates; recruiters make hiring decisions.</small></div>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="strong">Download high-match PDF</button>' +
@@ -1877,12 +1885,9 @@
     const more = result.has_more
       ? '<div class="form-footer"><button class="button button-secondary button-full" data-action="screening-more" data-id="' + esc(jobId) + '">Load next 100 applicants</button></div>'
       : '';
-    const ranking = '<div class="form-footer candidate-pipeline-footer"><span>AI screens every applicant in batches of 100 and highlights role-fit evidence. You decide who moves forward.</span>' +
-      '<button class="button button-secondary" data-action="rank-candidates" data-id="' + esc(jobId) + '">Run AI screening</button></div>';
     openModal('<span class="section-kicker">Applicants · ' + esc(job?.target_organization_name || 'Campus hiring') + '</span><h2>' + esc(job?.title || result.job_title || 'Job applicants') + '</h2>' +
-      '<p class="form-intro">PlaceAI separates candidates into high-match, lower-match and not-scored groups using role-specific evidence. Review the resumes, select candidates, then shortlist or advance them.</p>' +
-      applicantOverview + matchActions + stageOverview + bulkToolbar + filterForm +
-      (cards ? '<div class="candidate-pipeline-list">' + cards + '</div>' : empty) + more + ranking);
+      hiringActions + applicantOverview + matchActions + stageOverview + bulkToolbar + filterForm +
+      (cards ? '<div class="candidate-pipeline-list">' + cards + '</div>' : empty) + more);
   }
 
   function renderCandidateComparison(result) {
@@ -2300,54 +2305,62 @@
         const filters=currentApplicantScreeningFilters();
         const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
         if(estimatedTotal>100&&!window.confirm(`Queue AI ranking for all ${estimatedTotal} applicants? PlaceAI will process resumable batches in the background.`))return;
-        let run;
-        try{
-          run=await api(`/ai/rank-candidates/${id}/runs`,{method:'POST'});
-        }catch(err){
-          if(err?.code!=='ASYNC_RANKING_DISABLED')throw err;
-          toast('Using current AI screening', 'Background processing is not enabled on this deployment. Screening will run in the current request flow.');
-          let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+        if(action.disabled)return;
+        action.disabled=true;
+        const progress = document.getElementById('applicant-screening-status');
+        const updateProgress = message => {
+          if(progress?.isConnected)progress.textContent=message;
+        };
+        updateProgress('Starting AI screening…');
+        try {
+          let run;
           try{
-            do{
-              const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
-              totalApplicants=Number(result.total_applicants||totalApplicants);
-              ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
-              const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
-              if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
-              offset=nextOffset;
-              batches+=1;
-              if(offset<totalApplicants)toast('AI screening progress',`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
-            }while(offset<totalApplicants);
-            toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
-          }catch(legacyError){
-            const detail=ranked
-              ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${legacyError.message}`
-              : legacyError.message;
-            toast('AI screening incomplete',detail,'error');
+            run=await api(`/ai/rank-candidates/${id}/runs`,{method:'POST'});
+          }catch(err){
+            if(err?.code!=='ASYNC_RANKING_DISABLED')throw err;
+            toast('Using current AI screening', 'Background processing is not enabled on this deployment. Screening will run in the current request flow.');
+            let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
+            try{
+              do{
+                const result=await api(`/ai/rank-candidates/${id}?offset=${offset}&limit=100`,{method:'POST'});
+                totalApplicants=Number(result.total_applicants||totalApplicants);
+                ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
+                const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
+                if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
+                offset=nextOffset;
+                batches+=1;
+                updateProgress(`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
+              }while(offset<totalApplicants);
+              toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+            }catch(legacyError){
+              const detail=ranked
+                ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${legacyError.message}`
+                : legacyError.message;
+              toast('AI screening incomplete',detail,'error');
+            }
+            if(action.isConnected)await viewApplicants(id,filters);
+            return;
           }
-          await viewApplicants(id,filters);
-          return;
-        }
-
-        toast('AI screening queued',`Ranking run ${run.id.slice(0,8)} queued for ${run.total_applicants} applicants.`);
-        let latest=run;
-        for(let poll=0;poll<40&&!['completed','failed','cancelled'].includes(latest.status);poll++){
-          await new Promise(resolve=>setTimeout(resolve,2500));
-          latest=await api(`/ai/ranking-runs/${encodeURIComponent(run.id)}`);
-          if(poll%4===3){
-            const pct=latest.total_applicants
-              ? Math.round((latest.processed_applicants/latest.total_applicants)*100) : 0;
-            toast('AI screening progress',`${latest.processed_applicants} of ${latest.total_applicants} applicants processed (${pct}%).`);
+  
+          toast('AI screening queued',`Ranking run ${run.id.slice(0,8)} queued for ${run.total_applicants} applicants.`);
+          let latest=run;
+          for(let poll=0;poll<40&&!['completed','failed','cancelled'].includes(latest.status);poll++){
+            await new Promise(resolve=>setTimeout(resolve,2500));
+            latest=await api(`/ai/ranking-runs/${encodeURIComponent(run.id)}`);
+            updateProgress(`${latest.processed_applicants} of ${latest.total_applicants} applicants processed.`);
           }
+          if(latest.status==='completed'){
+            toast('AI screening complete',`${latest.scored_applicants} candidates scored. Review the role evidence before shortlisting.`);
+          }else if(['failed','cancelled'].includes(latest.status)){
+            toast('AI screening needs attention',`Run status: ${latest.status}. Error: ${latest.error_code||'No further detail available'}.`,'error');
+          }else{
+            toast('AI screening still running',`Run ${run.id.slice(0,8)} continues in the background. Reopen AI screening to check its latest status.`);
+          }
+          if(action.isConnected)await viewApplicants(id,filters);
+        } finally {
+          action.disabled=false;
+          updateProgress('');
         }
-        if(latest.status==='completed'){
-          toast('AI screening complete',`${latest.scored_applicants} candidates scored. Review the role evidence before shortlisting.`);
-        }else if(['failed','cancelled'].includes(latest.status)){
-          toast('AI screening needs attention',`Run status: ${latest.status}. Error: ${latest.error_code||'No further detail available'}.`,'error');
-        }else{
-          toast('AI screening still running',`Run ${run.id.slice(0,8)} continues in the background. Reopen AI screening to check its latest status.`);
-        }
-        await viewApplicants(id,filters);
       }
       else if(a==='company-trust-review'){await openCompanyTrustReview(id);}
       else if(a==='placement-action-start'){await api(`/intelligence/institution/actions/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({status:'in_progress'})});toast('Action assigned','You now own this placement follow-up.');navigate('attention');}
