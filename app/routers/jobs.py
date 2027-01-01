@@ -6,11 +6,12 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.storage import file_download_response
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_recruiter
+from app.hiring_delivery import queue_shortlist_email, queue_student_report_emails, report_delivery_available
 from app.models import Application, ApplicationStatus, ApprovalStatus, DriveStatus, Job, Organization, PlacementDrive, RecruiterProfile, StudentProfile, User, UserRole
 from app.schemas import ApplicantScreeningResult, ApplicationOut, ApplicationStatusUpdate, JobCreate, JobOut, JobUpdate
 from app.services import application_out, create_notification, job_out, record_audit
@@ -501,6 +502,7 @@ def screen_applicants(
         ai_strong_matches=ai_strong_matches,
         ai_below_threshold=ai_below_threshold,
         ai_unscored_applicants=ai_unscored_applicants,
+        report_email_available=report_delivery_available(job),
         applicants=[application_out(application) for application in rows],
     )
 
@@ -648,6 +650,30 @@ def download_applicant_insights_pdf(
         "Content-Disposition": f'attachment; filename="candidate-insights-{application.id[:8]}.pdf"',
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })
+
+
+@router.post("/{job_id}/reports/shortlist-email", status_code=202)
+def request_shortlist_email(
+    job_id: str, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db),
+):
+    profile = _profile(current_user, db)
+    _require_verified(profile)
+    job = db.scalar(select(Job).where(Job.id == job_id, Job.recruiter_id == profile.id))
+    if not job:
+        raise HTTPException(404, "Job not found or access denied")
+    return queue_shortlist_email(db, job, current_user)
+
+
+@router.post("/{job_id}/reports/student-emails", status_code=202)
+def request_student_report_emails(
+    job_id: str, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db),
+):
+    profile = _profile(current_user, db)
+    _require_verified(profile)
+    job = db.scalar(select(Job).where(Job.id == job_id, Job.recruiter_id == profile.id).with_for_update())
+    if not job:
+        raise HTTPException(404, "Job not found or access denied")
+    return queue_student_report_emails(db, job)
 
 
 @router.get("/{job_id}/applicants/export.pdf")

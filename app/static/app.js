@@ -633,8 +633,18 @@
     const opensVideoCourse = state.me.role === 'student' && workspaceLink.get('view') === 'learning-hub'
       && workspaceLink.has('course');
     mountWorkspaceTools();
-    await navigate(opensVideoCourse ? 'learning-hub' : 'dashboard');
-    if (!opensVideoCourse && state.me.role === 'student' && state.me.workspace_guide_pending) {
+    const shortlistJob = state.me.role === 'recruiter' && workspaceLink.get('hiring_shortlist');
+    const skillEvidenceJob = state.me.role === 'student' && workspaceLink.get('hiring_skill_evidence');
+    await navigate(shortlistJob ? 'jobs' : skillEvidenceJob ? 'opportunities' : opensVideoCourse ? 'learning-hub' : 'dashboard');
+    if (shortlistJob || skillEvidenceJob) {
+      try {
+        if (shortlistJob) await viewApplicants(shortlistJob, {status_filter:'shortlisted'});
+        else await window.PlaceAIOpportunities.open({api,state,esc,setPage,setContextAction,navigate},skillEvidenceJob);
+      } catch (error) {
+        toast('Report unavailable', error.message, 'error');
+      }
+    }
+    if (!opensVideoCourse && !skillEvidenceJob && state.me.role === 'student' && state.me.workspace_guide_pending) {
       if (workspaceTourSeen()) api('/auth/workspace-guide', {method:'PUT'}).catch(() => {});
       else startWorkspaceTour();
     }
@@ -1750,7 +1760,13 @@
       (result.total_applicants ? '' : ' disabled') + '>Run AI screening</button>' +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="shortlisted"' +
       (shortlistCount ? '' : ' disabled') + '>Download shortlist PDF' + (shortlistCount ? ' (' + esc(String(shortlistCount)) + ')' : '') + '</button>' +
-      '<p id="applicant-screening-status" role="status"></p></div>';
+      '<p id="applicant-screening-status" role="status"></p></div>' +
+      (result.report_email_available ? '<details class="applicant-stage-summary"><summary>Report delivery</summary>' +
+      '<p>Emails contain signed-in links. Candidate records stay in PlaceAI.</p>' +
+      '<div class="row-actions"><button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="shortlist-email"' +
+      (shortlistCount ? '' : ' disabled') + '>Email shortlist link to me</button>' +
+      '<button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="student-emails"' +
+      (Number(statusCounts.rejected || 0) ? '' : ' disabled') + '>Queue private student report links</button></div></details>' : '');
     const matchActions = '<div class="applicant-bulk-toolbar"><div><strong>AI match groups</strong><small>Scores organize candidates; recruiters make hiring decisions.</small></div>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="strong">Download high-match PDF</button>' +
@@ -2270,6 +2286,26 @@
           `/jobs/${encodeURIComponent(id)}/applicants/export.pdf?bucket=${encodeURIComponent(val||'strong')}&match_threshold=${threshold}`,
           `placeai-${val||'strong'}-applicants.pdf`
         );
+      }
+      else if(a==='deliver-hiring-report'){
+        if(action.disabled)return;
+        const studentReports=action.dataset.value==='student-emails';
+        if(studentReports&&!window.confirm('Queue private reports for up to 100 verified students marked Not selected?'))return;
+        action.disabled=true;
+        try{
+          const path=studentReports?'student-emails':'shortlist-email';
+          const result=await api(`/jobs/${encodeURIComponent(id)}/reports/${path}`,{method:'POST'});
+          if(studentReports){
+            toast('Student report requests', result.queued
+              ? `${result.queued} queued.${result.has_more?' Start another batch for remaining students.':''}`
+              : 'No additional verified recipients are eligible.');
+          }else{
+            const messages={complete:'The link has been sent.',failed:'Delivery could not be confirmed. The shortlist PDF is available to download.'};
+            toast('Shortlist email', messages[result.state]||'The link is queued for delivery.',result.state==='failed'?'error':undefined);
+          }
+        }finally{
+          if(action.isConnected)action.disabled=false;
+        }
       }
       else if(a==='bulk-shortlist-applicants'){
         const current=state.lastApplicantScreening;

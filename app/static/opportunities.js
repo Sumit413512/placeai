@@ -79,6 +79,11 @@
         : e(item.resource);
       return `<li><strong>${e(item.skill)}:</strong> ${resource}</li>`;
     }).join('');
+    const training = data.training_resource;
+    const trainingUrl = training && website(training.url);
+    const trainingCard = trainingUrl && trainingUrl.startsWith('https://')
+      ? `<section class="opportunity-section"><h3>Optional training</h3><p>Enrollment is voluntary and does not change your application status.</p><a class="button button-secondary" href="${e(trainingUrl)}" target="_blank" rel="noopener noreferrer">${e(training.title)}</a></section>`
+      : '';
     return `<div class="metric-grid">
       <article class="metric-card"><small>Profile + resume match</small><strong>${profileValue}</strong><span>A profile claim or supporting resume evidence is present.</span></article>
       <article class="metric-card"><small>Resume evidence coverage</small><strong>${evidenceValue}</strong><span>Documentary coverage only; not verified proficiency.</span></article>
@@ -91,6 +96,7 @@
     ${data.profile_only_skills?.length ? `<p class="table-secondary"><strong>Profile-only claims:</strong> ${data.profile_only_skills.map(e).join(', ')}. Add a truthful project or experience example to your resume where appropriate.</p>` : ''}
     ${data.not_reviewed_skills?.length ? `<p class="table-secondary"><strong>Not reviewed:</strong> ${data.not_reviewed_skills.map(e).join(', ')}. These are not treated as missing skills.</p>` : ''}
     ${assessmentText}
+    ${trainingCard}
     ${suggestions ? `<section class="opportunity-section"><h3>Suggested practice resources</h3><ul>${suggestions}</ul><p class="table-secondary">Review each resource before using it. Suggestions are not endorsements or certification.</p></section>` : ''}
     <div class="row-actions"><button class="button button-secondary" type="button" data-skill-gap-download>Download PDF evidence report</button></div>`;
   }
