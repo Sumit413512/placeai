@@ -6,7 +6,7 @@
 -- Render free web services can spin down without external requests even while
 -- the PostgreSQL learning queue has pending lessons. The previous wake job only
 -- watched assessment_jobs; queued educational videos then never resumed.
--- This one watches ALL three durable queues (assessments, video, notebooks).
+-- This also watches the shared processing queue used for ranking and report delivery.
 --
 -- Only the PUBLIC Render /health URL is called. No user data, tokens, API keys,
 -- recordings, account identifiers or lesson text leave the database.
@@ -43,6 +43,12 @@ SELECT cron.schedule(
     )
     OR EXISTS (
         SELECT 1 FROM public.learning_notebooks
+        WHERE state = 'running'
+           OR (state IN ('queued', 'retrying')
+               AND available_at <= (now() AT TIME ZONE 'utc') + interval '2 minutes')
+    )
+    OR EXISTS (
+        SELECT 1 FROM public.processing_jobs
         WHERE state = 'running'
            OR (state IN ('queued', 'retrying')
                AND available_at <= (now() AT TIME ZONE 'utc') + interval '2 minutes')

@@ -314,6 +314,7 @@ class JobCreate(BaseModel):
     deadline: Optional[datetime] = None
     visibility: str = "public"
     target_organization_slug: Optional[str] = None
+    partnership_hiring: bool = False
 
 
 class JobUpdate(BaseModel):
@@ -329,6 +330,7 @@ class JobUpdate(BaseModel):
     deadline: Optional[datetime] = None
     visibility: Optional[str] = None
     target_organization_slug: Optional[str] = None
+    partnership_hiring: bool = False
 
 
 class JobOut(BaseModel):
@@ -345,6 +347,7 @@ class JobOut(BaseModel):
     is_active: bool
     approval_status: ApprovalStatusEnum = ApprovalStatusEnum.approved
     visibility: str = "public"
+    partnership_hiring: bool = False
     target_organization_id: Optional[str] = None
     target_organization_name: Optional[str] = None
     created_at: datetime

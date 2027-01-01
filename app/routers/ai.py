@@ -9,6 +9,7 @@ import os
 import json
 import math
 import re
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -420,7 +421,7 @@ Candidates:
     return application_by_ref, prompt
 
 
-def _parse_candidate_ranking_response(raw: object, application_by_ref: dict[str, Application]):
+def _parse_candidate_ranking_response(raw: object, application_by_ref: Mapping[str, object]):
     """Validate every provider row and require exactly one result per candidate."""
     rankings_raw = extract_json_from_response(raw)
     if not isinstance(rankings_raw, list):

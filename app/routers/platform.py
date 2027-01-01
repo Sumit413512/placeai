@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import List, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -45,6 +45,11 @@ from app.utils import generate_reset_token, get_hashed_password, hash_reset_toke
 
 router = APIRouter(prefix="/platform", tags=["Platform Admin"])
 settings = get_settings()
+
+
+class PartnershipAgreementRecord(BaseModel):
+    reference: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _./-]*$")
+    signed_on: date
 
 
 class LearningEditorialDecision(BaseModel):
@@ -455,6 +460,8 @@ def _platform_registration_item(db: Session, user: User, *, detailed: bool = Fal
                 "verification_status": recruiter.company_verification_status,
                 "verification_confidence": recruiter.company_verification_confidence,
                 "official_email_domain": recruiter.official_email_domain,
+                "agreement_reference": recruiter.agreement_reference,
+                "agreement_signed_on": recruiter.agreement_signed_on,
             }
     elif detailed and organization:
         profile = {
@@ -526,6 +533,38 @@ def platform_registrations(
         },
         "items": [_platform_registration_item(db, user) for user in users],
     }
+
+
+@router.put("/registrations/{user_id}/partnership-agreement")
+def record_partnership_agreement(
+    user_id: str,
+    data: PartnershipAgreementRecord,
+    current_user: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    recruiter = (
+        db.query(RecruiterProfile).join(User, User.id == RecruiterProfile.user_id)
+        .filter(User.id == user_id, User.role == UserRole.recruiter, User.is_active.is_(True))
+        .with_for_update(of=RecruiterProfile).first()
+    )
+    if not recruiter:
+        raise HTTPException(404, "Recruiter account not found")
+    if not recruiter.is_verified:
+        raise HTTPException(409, "Verify the recruiter account before recording its agreement.")
+    if data.signed_on > utcnow_naive().date():
+        raise HTTPException(422, "Agreement signature date cannot be in the future.")
+    reference = data.reference.strip()
+    if (recruiter.agreement_reference, recruiter.agreement_signed_on) != (reference, data.signed_on):
+        previous = recruiter.agreement_reference
+        recruiter.agreement_reference = reference
+        recruiter.agreement_signed_on = data.signed_on
+        record_audit(
+            db, current_user, "platform.partnership_agreement.recorded",
+            entity_type="recruiter_profile", entity_id=recruiter.id,
+            metadata={"reference": reference, "signed_on": data.signed_on.isoformat(), "previous_reference": previous},
+        )
+        db.commit()
+    return {"reference": reference, "signed_on": data.signed_on}
 
 
 @router.get("/registrations/{user_id}")

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.dependencies import get_current_user, require_recruiter
 from app.hiring_delivery import queue_shortlist_email, queue_student_report_emails, report_delivery_available
+from app.partnership_hiring import agreement_recorded
 from app.models import Application, ApplicationStatus, ApprovalStatus, DriveStatus, Job, Organization, PlacementDrive, RecruiterProfile, StudentProfile, User, UserRole
 from app.schemas import ApplicantScreeningResult, ApplicationOut, ApplicationStatusUpdate, JobCreate, JobOut, JobUpdate
 from app.services import application_out, create_notification, job_out, record_audit
@@ -28,6 +29,7 @@ _CAMPUS_MATERIAL_FIELDS = {
     "required_skills",
     "preferred_roles",
     "deadline",
+    "partnership_hiring",
 }
 _JOB_UPDATE_LENGTH_LIMITS = {
     "location": 200,
@@ -207,6 +209,8 @@ def get_job(job_id: str, current_user: User = Depends(get_current_user), db: Ses
 def create_job(data: JobCreate, current_user: User = Depends(require_recruiter), db: Session = Depends(get_db)):
     profile = _profile(current_user, db)
     _require_verified(profile)
+    if data.partnership_hiring and not agreement_recorded(profile):
+        raise HTTPException(409, "A platform administrator must record your signed agreement before publishing a partnership role.")
     visibility = data.visibility.lower().strip()
     if visibility not in {"public", "campus"}:
         raise HTTPException(status_code=400, detail="visibility must be public or campus")
@@ -225,6 +229,7 @@ def create_job(data: JobCreate, current_user: User = Depends(require_recruiter),
 
     job = Job(
         recruiter_id=profile.id,
+        partnership_hiring=data.partnership_hiring,
         title=data.title,
         description=data.description,
         location=data.location,
@@ -260,6 +265,8 @@ def update_job(job_id: str, data: JobUpdate, current_user: User = Depends(requir
         raise HTTPException(status_code=404, detail="Job not found or access denied")
 
     update = data.model_dump(exclude_unset=True)
+    if update.get("partnership_hiring", job.partnership_hiring) and not agreement_recorded(profile):
+        raise HTTPException(409, "A platform administrator must record your signed agreement before updating a partnership role.")
     _validate_update_lengths(update)
     target_slug_raw = update.pop("target_organization_slug", None)
     target_slug = str(target_slug_raw).strip() if target_slug_raw is not None else None

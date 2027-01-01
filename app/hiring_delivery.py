@@ -13,6 +13,7 @@ from app import processing_queue
 from app.config import get_settings
 from app.email_delivery import send_transactional_email, transactional_email_configured
 from app.models import Application, ApplicationStatus, ApprovalStatus, Job, ProcessingJob, RecruiterProfile, StudentProfile, User, UserRole
+from app.partnership_hiring import agreement_recorded
 from app.processing_worker import ProcessingTaskError, register_handler
 from app.trial_demo_access import is_trial_demo_job
 
@@ -28,6 +29,7 @@ def report_delivery_available(job: Job) -> bool:
     settings = get_settings()
     return (
         job.is_active and job.approval_status == ApprovalStatus.approved and not is_trial_demo_job(job)
+        and (not job.partnership_hiring or agreement_recorded(job.recruiter))
         and settings.hiring_report_email_enabled and settings.processing_queue_enabled
         and transactional_email_configured(settings)
     )
@@ -153,7 +155,8 @@ def _delivery_details(db: Session, resource_id: str | None, payload: dict) -> tu
 
 def deliver_report_email(db: Session, resource_id: str | None, payload: dict) -> None:
     user, job, view = _delivery_details(db, resource_id, payload)
-    if is_trial_demo_job(job) or not job.is_active or job.approval_status != ApprovalStatus.approved:
+    if (is_trial_demo_job(job) or not job.is_active or job.approval_status != ApprovalStatus.approved
+            or (job.partnership_hiring and not agreement_recorded(job.recruiter))):
         raise ProcessingTaskError("HIRING_REPORT_ROLE_UNAVAILABLE", retryable=False)
     settings = get_settings()
     if not settings.hiring_report_email_enabled:
