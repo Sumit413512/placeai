@@ -1550,3 +1550,6 @@ body.modal-open{overflow:hidden}
 @media(max-width:620px){.applicant-select-visible-label{width:100%}}
 
 .candidate-document-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;align-items:center}.candidate-document-actions .row-button{font-size:11px;padding:6px 9px;text-decoration:none;display:inline-flex;align-items:center}.candidate-document-actions .status-badge{font-size:10px}
+
+.screening-filter-details{margin:12px 0;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}
+.screening-filter-details>summary{cursor:pointer;font-weight:650}

@@ -439,9 +439,16 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     assert page.locator(".skill-chip-match").inner_text() == "Python"
     assert page.locator(".skill-chip-gap").inner_text() == "SQL"
 
+    assert page.get_by_role("button", name="Move selected", exact=True).is_disabled()
+    page.locator(".applicant-select-checkbox").check()
+    assert page.locator("#applicant-select-visible-page").is_checked()
+    page.locator("#applicant-select-visible-page").uncheck()
+    assert not page.locator(".applicant-select-checkbox").is_checked()
     page.locator("#applicant-select-visible-page").check()
     assert page.locator("#applicant-bulk-selection-count").inner_text() == "1 selected"
+    assert page.get_by_role("button", name="Move selected", exact=True).is_disabled()
     page.locator("#applicant-bulk-stage").select_option("shortlisted")
+    assert page.get_by_role("button", name="Move selected", exact=True).is_enabled()
     with page.expect_response(lambda response: "/enterprise/jobs/ui-job/applications/bulk-stage" in response.url and response.status == 200):
         page.get_by_role("button", name="Move selected", exact=True).click()
     page.get_by_text("0 selected", exact=True).wait_for(state="visible")
