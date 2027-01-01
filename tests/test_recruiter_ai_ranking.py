@@ -2,20 +2,23 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
+from io import BytesIO
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from reportlab.pdfgen import canvas
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.dependencies import require_recruiter
+from app.dependencies import get_current_user, require_recruiter
 from app.models import Application, Job, RecruiterProfile, Resume, StudentProfile, User, UserRole
 from app.routers import ai as ai_router
+from app.routers import platform_screening
 
 
 @pytest.fixture
@@ -129,6 +132,7 @@ def ranking_context(monkeypatch):
 
     app = FastAPI()
     app.include_router(ai_router.router)
+    app.include_router(platform_screening.router, prefix="/platform")
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[require_recruiter] = lambda: recruiter_user
     app.dependency_overrides[ai_router.recruiter_ai_guard] = lambda: None
@@ -168,12 +172,91 @@ def ranking_context(monkeypatch):
             "application_ids": application_ids,
             "student_ids": student_ids,
             "expected_top_student_id": expected_top_student_id,
+            "recruiter_user": recruiter_user,
             "sessions": sessions,
         }
 
     app.dependency_overrides.clear()
     db.close()
     engine.dispose()
+
+
+def test_partnership_screening_stays_private_until_admin_review(ranking_context, monkeypatch):
+    from app import processing_queue, ranking_tasks
+    from app.models import CandidateRankingRun
+
+    client = ranking_context["client"]
+    job_id = ranking_context["job_id"]
+    path = f"/platform/screening/jobs/{job_id}"
+    rubric = {"target_count": 1, "skills": ["Python"], "projects": ["REST API | REST APIs"]}
+    assert client.get(path).status_code == 401
+    client.app.dependency_overrides[get_current_user] = lambda: ranking_context["recruiter_user"]
+    assert client.post(f"{path}/runs", json=rubric).status_code == 403
+    monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
+    monkeypatch.setattr(platform_screening, "BATCH_SIZE", 1)
+    with ranking_context["sessions"]() as db:
+        job = db.get(Job, job_id)
+        job.partnership_hiring = True
+        job.recruiter.agreement_reference = "synthetic-agreement"
+        job.recruiter.agreement_signed_on = date(2026, 1, 1)
+        admin = User(email="admin@example.test", username="screening-admin", hashed_password="test-only", role=UserRole.platform_admin)
+        db.add(admin)
+        db.flush()
+        admin_id = admin.id
+        db.commit()
+
+    assert client.post(f"/ai/rank-candidates/{job_id}").status_code == 403
+    assert client.post(f"/ai/rank-candidates/{job_id}/runs").status_code == 403
+    client.app.dependency_overrides[get_current_user] = lambda: User(id=admin_id, role=UserRole.platform_admin)
+    assert client.get(path).json()["latest_run"] is None
+    start = client.post(f"{path}/runs", json=rubric)
+    assert start.status_code == 202, start.text
+    run_id = start.json()["id"]
+    assert client.post(f"{path}/runs", json=rubric).json()["id"] == run_id
+    assert client.post(f"{path}/runs", json={**rubric, "target_count": 2}).status_code == 409
+    assert client.get(f"/ai/ranking-runs/{run_id}").status_code == 404
+
+    pdf = BytesIO()
+    writer = canvas.Canvas(pdf)
+    for line, value in enumerate(["Asha Rao | asha.personal@example.test", "Projects", "Built REST APIs using Python and tested the endpoints."]):
+        writer.drawString(40, 760 - line * 22, value)
+    writer.save()
+    monkeypatch.setattr(ranking_tasks, "read_file_bytes", lambda _db, key: pdf.getvalue() if key == "resume-1.pdf" else None)
+
+    def provider_must_not_run(*_args, **_kwargs):
+        pytest.fail("Partnership screening sent a request to an external model")
+
+    monkeypatch.setattr(ranking_tasks, "call_ai_text", provider_must_not_run)
+    for offset in range(2):
+        with ranking_context["sessions"]() as db:
+            claim = processing_queue.claim(db, max_concurrency=1)
+            db.info["processing_lease"] = (claim[0], claim[4])
+            ranking_tasks.handle_candidate_ranking_batch(db, run_id, {"offset": offset, "batch_size": 1})
+            assert processing_queue.finish(db, claim[0], claim[4], complete=True)
+        result_response = client.get(f"{path}/runs/{run_id}")
+        assert result_response.headers["cache-control"] == "private, no-store"
+        if offset == 0:
+            assert result_response.json()["items"] == []
+
+    result = result_response.json()
+    assert result["processed_applicants"] == 2
+    assert result["scored_applicants"] == 1
+    assert result["review_boundary"] == 100
+    top, unreadable = result["items"]
+    assert top["score"] == 100
+    assert unreadable["score"] is None
+    assert "Asha Rao" not in result_response.text
+    assert "personal@example.test" not in result_response.text
+    report_path = f"{path}/runs/{run_id}/reports/{top['application_id']}.pdf"
+    report = client.get(report_path)
+    assert report.status_code == 200 and report.content.startswith(b"%PDF")
+    assert client.get(f"{path}/runs/{run_id}/reports/unknown.pdf").status_code == 404
+    with ranking_context["sessions"]() as db:
+        run = db.get(CandidateRankingRun, run_id)
+        assert run.provider_name is None
+        assert {db.get(Application, key).ai_match_reasoning for key in ranking_context["application_ids"]} == {"previous score"}
+    client.app.dependency_overrides[get_current_user] = lambda: ranking_context["recruiter_user"]
+    assert client.get(report_path).status_code == 403
 
 
 def test_ai_candidate_ranking_uses_pseudonyms_and_job_related_evidence(ranking_context):

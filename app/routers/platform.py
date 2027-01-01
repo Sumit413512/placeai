@@ -16,6 +16,7 @@ from app.demo_showcase import seed_showcase
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import require_platform_admin
+from app.routers import platform_screening
 from app.email_delivery import send_transactional_email
 from app.login_email import SHOWCASE_RECRUITER_EMAIL
 from app.models import (
@@ -44,6 +45,7 @@ from app.telemetry_models import EmailDeliveryEvent, PageViewEvent
 from app.utils import generate_reset_token, get_hashed_password, hash_reset_token
 
 router = APIRouter(prefix="/platform", tags=["Platform Admin"])
+router.include_router(platform_screening.router)
 settings = get_settings()
 
 

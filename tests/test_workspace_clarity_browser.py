@@ -435,7 +435,7 @@ def test_recruiter_simple_hiring_dashboard_and_bulk_shortlist(browser, local_ser
     page.get_by_role("button", name="Review", exact=True).click()
     page.locator(".applicant-overview-grid").wait_for()
     assert page.get_by_text("Total applicants", exact=True).is_visible()
-    assert page.get_by_text("High AI matches", exact=True).is_visible()
+    assert page.get_by_text("High matches", exact=True).is_visible()
     assert page.locator(".skill-chip-match").inner_text() == "Python"
     assert page.locator(".skill-chip-gap").inner_text() == "SQL"
 
@@ -562,9 +562,9 @@ def test_recruiter_ai_screening_uses_durable_run_and_tracks_all_applicants(brows
         and response.request.method == "GET"
         and response.status == 200
     ):
-        page.get_by_role("button", name="Run AI screening", exact=True).click()
+        page.get_by_role("button", name="Run screening", exact=True).click()
 
-    page.get_by_text("AI screening complete", exact=True).wait_for()
+    page.get_by_text("Screening complete", exact=True).wait_for()
     assert ranking_start_requests == ["POST"]
     assert ranking_status_polls == [1, 2, 3]
     page.close()
