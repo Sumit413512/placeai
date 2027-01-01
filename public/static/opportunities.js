@@ -175,7 +175,7 @@
         <p>Complete these items before applying: ${missing.map(e).join(', ')}.</p>
         <div class="row-actions">
           ${missing.some(item=>item!=='resume') ? '<button type="button" class="button button-secondary" data-view="profile">Complete profile</button>' : ''}
-          ${missing.includes('resume') ? '<button type="button" class="button button-secondary" data-view="resume">Upload résumé</button>' : ''}
+          ${missing.includes('resume') ? '<button type="button" class="button button-secondary" data-view="resume">Upload resume</button>' : ''}
         </div>
       </div>` : '';
     const apply = job.is_preview ? `<button class="button button-primary button-full" data-action="demo-opportunity-info" type="button">Preview demo application</button><p class="opportunity-note">Demonstration only. No application is sent.</p>` : `<button class="button button-primary button-full" type="button" ${job.can_apply ? `data-action="apply-job" data-id="${e(job.id)}"` : 'disabled'}>${job.already_applied ? 'Applied' : job.can_apply ? (job.is_demo ? 'Register for demo' : 'Apply now') : missing.length ? 'Application requirements pending' : 'Application unavailable'}</button>${reasons.length ? `<ul class="opportunity-note">${reasons.map(reason=>`<li>${e(reason)}</li>`).join('')}</ul>` : ''}${preparation}`;

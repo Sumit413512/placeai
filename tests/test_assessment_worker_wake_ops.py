@@ -15,6 +15,7 @@ def test_worker_wake_is_conditional_secret_free_and_idempotent():
     assert "public.learning_video_courses" in source
     assert "public.learning_video_lessons" in source
     assert "public.learning_notebooks" in source
+    assert "public.processing_jobs" in source
     assert "cron.schedule(" in source
     assert "'placeai-assessment-worker-wake'" in source
     assert "https://placeai-production.onrender.com/health" in source
