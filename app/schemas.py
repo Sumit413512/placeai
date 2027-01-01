@@ -437,6 +437,7 @@ class ApplicantScreeningResult(BaseModel):
     ai_below_threshold: int = 0
     ai_unscored_applicants: int = 0
     report_email_available: bool = False
+    partnership_hiring: bool = False
     applicants: List[ApplicationOut] = []
 
 

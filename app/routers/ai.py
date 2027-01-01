@@ -500,6 +500,8 @@ def start_candidate_ranking_run(
     )
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
+    if job.partnership_hiring:
+        raise HTTPException(status_code=403, detail="PlaceAI admins run screening for this partnership role.")
 
     active = (
         db.query(CandidateRankingRun)
@@ -575,7 +577,7 @@ def get_candidate_ranking_run(
     record = (
         db.query(CandidateRankingRun, Job.title)
         .join(Job, CandidateRankingRun.job_id == Job.id)
-        .filter(CandidateRankingRun.id == run_id, Job.recruiter_id == profile.id)
+        .filter(CandidateRankingRun.id == run_id, Job.recruiter_id == profile.id, Job.partnership_hiring.is_(False))
         .first()
     )
     if not record:
@@ -616,6 +618,8 @@ def rank_candidates(
     job = db.query(Job).filter(Job.id == job_id, Job.recruiter_id == profile.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or access denied")
+    if job.partnership_hiring:
+        raise HTTPException(status_code=403, detail="PlaceAI admins run screening for this partnership role.")
 
     total_applicants = db.query(Application).filter(Application.job_id == job.id).count()
     if not total_applicants:

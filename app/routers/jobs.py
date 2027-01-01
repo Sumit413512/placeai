@@ -510,6 +510,7 @@ def screen_applicants(
         ai_below_threshold=ai_below_threshold,
         ai_unscored_applicants=ai_unscored_applicants,
         report_email_available=report_delivery_available(job),
+        partnership_hiring=job.partnership_hiring,
         applicants=[application_out(application) for application in rows],
     )
 
@@ -729,7 +730,7 @@ def export_applicant_match_report(
         bucket_note = f"AI match score below {match_threshold}/100"
     else:
         query = query.filter(Application.ai_match_score.is_(None))
-        title = "Candidates awaiting AI screening"
+        title = "Candidates awaiting screening"
         bucket_note = "No AI match score is available yet"
 
     candidate_count = query.count()

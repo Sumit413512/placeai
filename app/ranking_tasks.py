@@ -7,10 +7,11 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.orm import joinedload
 
-from app import processing_queue
+from app import processing_queue, resume_evidence
 from app.ai_provider import call_ai_text, current_ai_model, current_ai_provider
 from app.models import (
     Application,
+    ApplicationStatus,
     CandidateRankingResult,
     CandidateRankingRun,
     Job,
@@ -19,7 +20,10 @@ from app.models import (
     utcnow,
 )
 from app.processing_worker import ProcessingTaskError, register_handler
+from app.partnership_hiring import agreement_recorded
+from app.partnership_screening import VERSION as SCREENING_VERSION, ScreeningRubric, score_resume
 from app.routers.ai import _build_candidate_ranking_prompt, _parse_candidate_ranking_response
+from app.storage import read_file_bytes
 
 LOGGER = logging.getLogger("placeai.ranking")
 
@@ -62,6 +66,26 @@ def _record_run_failure(db, run_id: str, error: ProcessingTaskError) -> None:
         )
 
 
+def _score_partnership_batch(db, applications: list[Application], rubric: ScreeningRubric) -> list:
+    results = []
+    for application in applications:
+        resume = application.student.resume if application.student else None
+        lines = []
+        availability = "missing"
+        if resume:
+            raw = read_file_bytes(db, resume.filepath)
+            availability = "unreadable"
+            if raw:
+                try:
+                    lines, _ = resume_evidence.extract_lines(raw)
+                    availability = "readable"
+                except HTTPException:
+                    pass
+        report = score_resume(rubric, lines, availability=availability)
+        results.append((application.id, report["score"], json.dumps(report, separators=(",", ":"))))
+    return results
+
+
 def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -> None:
     if not isinstance(resource_id, str) or not resource_id:
         raise ProcessingTaskError("RANKING_RUN_REFERENCE_INVALID", retryable=False)
@@ -88,9 +112,14 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
         if offset != run.next_offset:
             raise ProcessingTaskError("RANKING_BATCH_SEQUENCE_INVALID", retryable=False)
 
+        local_screening = run.prompt_version == SCREENING_VERSION
+        rubric = None
         try:
             snapshot = json.loads(run.applicant_snapshot_json)
-        except (TypeError, json.JSONDecodeError) as exc:
+            if local_screening:
+                rubric = ScreeningRubric.model_validate(snapshot["rubric"])
+                snapshot = snapshot["applicants"]
+        except (TypeError, ValueError, KeyError) as exc:
             raise ProcessingTaskError("RANKING_SNAPSHOT_INVALID", retryable=False) from exc
         if (
             not isinstance(snapshot, list)
@@ -101,13 +130,14 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
 
         end_offset = min(offset + batch_size, run.total_applicants)
         batch_ids = snapshot[offset:end_offset]
-        rows = (
+        batch_query = (
             db.query(Application)
             .options(joinedload(Application.student).joinedload(StudentProfile.resume))
             .filter(Application.job_id == run.job_id, Application.id.in_(batch_ids))
-            .all()
-            if batch_ids else []
         )
+        if local_screening:
+            batch_query = batch_query.filter(Application.status != ApplicationStatus.withdrawn)
+        rows = batch_query.all() if batch_ids else []
         by_id = {row.id: row for row in rows}
         applications = [by_id[item] for item in batch_ids if item in by_id]
         normalized = []
@@ -116,6 +146,14 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
             job = db.query(Job).filter(Job.id == run.job_id).one_or_none()
             if job is None:
                 raise ProcessingTaskError("RANKING_JOB_NOT_FOUND", retryable=False)
+            if local_screening:
+                if not job.partnership_hiring or not agreement_recorded(job.recruiter):
+                    raise ProcessingTaskError("PARTNERSHIP_SCREENING_UNAVAILABLE", retryable=False)
+                normalized = _score_partnership_batch(db, applications, rubric)
+                application_ids_by_ref = {application.id: application.id for application in applications}
+            elif job.partnership_hiring:
+                raise ProcessingTaskError("PARTNERSHIP_SCREENING_ADMIN_REQUIRED", retryable=False)
+        if applications and not local_screening:
             application_by_ref, prompt = _build_candidate_ranking_prompt(job, applications)
             if not application_by_ref or not prompt:
                 raise ProcessingTaskError("RANKING_CANDIDATE_EVIDENCE_UNAVAILABLE", retryable=False)
@@ -151,16 +189,16 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
         processing_queue.assert_lease(db)
 
         positions = {application_id: offset + index for index, application_id in enumerate(batch_ids)}
-        still_present = {
-            row.id for row in db.query(Application.id)
-            .filter(Application.job_id == run.job_id, Application.id.in_(batch_ids))
-        } if normalized else set()
+        still_present_query = db.query(Application.id).filter(Application.job_id == run.job_id, Application.id.in_(batch_ids))
+        if local_screening:
+            still_present_query = still_present_query.filter(Application.status != ApplicationStatus.withdrawn)
+        still_present = {row.id for row in still_present_query} if normalized else set()
         results = [
             CandidateRankingResult(
                 run_id=run.id,
                 application_id=application_ids_by_ref[ref],
                 snapshot_position=positions[application_ids_by_ref[ref]],
-                score=score,
+                score=score if score is not None else 0,
                 reasoning=reasoning,
             )
             for ref, score, reasoning in normalized
@@ -172,10 +210,11 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
         run.status = "running"
         run.started_at = run.started_at or now
         run.processed_applicants = end_offset
-        run.scored_applicants += len(results)
+        run.scored_applicants += sum(score is not None and application_ids_by_ref[ref] in still_present for ref, score, _ in normalized)
         run.next_offset = end_offset
-        run.provider_name = current_ai_provider() or run.provider_name
-        run.model_name = current_ai_model() or run.model_name
+        if not local_screening:
+            run.provider_name = current_ai_provider() or run.provider_name
+            run.model_name = current_ai_model() or run.model_name
         run.error_code = None
         run.updated_at = now
 
@@ -192,7 +231,7 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
         else:
             # Only invalidate previous scores for applicants in this run's immutable
             # snapshot. Applicants who joined after the snapshot must keep their state.
-            if snapshot:
+            if snapshot and not local_screening:
                 db.query(Application).filter(
                     Application.job_id == run.job_id,
                     Application.id.in_(snapshot),
@@ -203,15 +242,15 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
                     },
                     synchronize_session=False,
                 )
-            db.flush()
-            result_rows = db.query(CandidateRankingResult).filter(CandidateRankingResult.run_id == run.id).all()
-            db.bulk_update_mappings(
-                Application,
-                [
-                    {"id": row.application_id, "ai_match_score": row.score, "ai_match_reasoning": row.reasoning}
-                    for row in result_rows
-                ],
-            )
+                db.flush()
+                result_rows = db.query(CandidateRankingResult).filter(CandidateRankingResult.run_id == run.id).all()
+                db.bulk_update_mappings(
+                    Application,
+                    [
+                        {"id": row.application_id, "ai_match_score": row.score, "ai_match_reasoning": row.reasoning}
+                        for row in result_rows
+                    ],
+                )
             run.status = "completed"
             run.completed_at = now
             run.processing_job_id = db.info.get("processing_lease", (None, None))[0]

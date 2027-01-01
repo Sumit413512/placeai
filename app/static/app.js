@@ -68,6 +68,7 @@
   navIcons['external-opportunities'] = navIcons.opportunities;
   navIcons['opportunity-review'] = navIcons.verification || navIcons.opportunities;
   navIcons['opportunity-sources'] = navIcons.verification || navIcons.opportunities;
+  navIcons.screening = navIcons['opportunity-sources'];
   const navIcon = id => `<span class="nav-icon">${navIcons[id] || navIcons.dashboard}</span>`;
 
   const state = {
@@ -308,7 +309,7 @@
       ['Command centre','dashboard','Overview'],['Command centre','attention','Drive Rescue'],['Command centre','analytics2','Placement analytics'],['People','students','Students'],['People','documents','Student documents'],['People','approvals','Profile approvals'],['People','recruiters','Recruiters'],['Access','institution-access-requests','Access requests'],['Trust','verification','Company verification'],['Placements','external-opportunities','Verified opportunity pool'],['Placements','jobs','Campus jobs'],['Placements','drives','Placement drives'],['Placements','pipeline','Drive pipelines'],['Placements','applications','Applications'],['Placements','interviews','Interviews'],['Placements','offers','Offer management'],['Operations','attendance','QR attendance'],['Operations','calendar','Placement calendar'],['Operations','announcements','Announcements'],['Operations','communications','Recruiter communication'],['Governance','policies','Placement policies'],['Governance','custom-fields','Custom fields'],['Governance','incidents','Incident reports'],['Governance','reports','Reports'],['Updates','notifications','Notifications'],['Governance','audit','Audit log']
     ],
     platform_admin: [
-      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['Operations','opportunity-sources','Source registry'],['Operations','opportunity-review','Opportunity verification'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
+      ['Platform','dashboard','Overview'],['Platform','organizations','Institutions'],['Operations','screening','Screening'],['Operations','opportunity-sources','Source registry'],['Operations','opportunity-review','Opportunity verification'],['People','registrations','Registrations'],['Insights','engagement','Engagement'],['Operations','content-review','Content review'],['Operations','recovery','Processing recovery'],['Platform','integrations','Integrations'],['Access','leads','Access requests'],['Updates','notifications','Notifications']
     ]
   };
 
@@ -1538,8 +1539,55 @@
   }
 
 
+  async function renderPlatformScreening() {
+    setPage('Screening', 'Platform control');
+    setContextAction();
+    const roleOffset = state.screeningRoleOffset || 0;
+    const resultOffset = state.screeningResultOffset || 0;
+    const roles = await api(`/platform/screening/jobs?offset=${roleOffset}`);
+    const jobId = roles.items.find(role => role.id === state.screeningJobId)?.id;
+    const jobPath = jobId ? `/platform/screening/jobs/${encodeURIComponent(jobId)}` : '';
+    const job = jobPath ? await api(jobPath) : null;
+    const run = job?.latest_run;
+    const results = run?.status === 'completed'
+      ? await api(`${jobPath}/runs/${encodeURIComponent(run.id)}?offset=${resultOffset}`) : null;
+    const active = run && ['queued', 'running', 'retrying'].includes(run.status);
+    const labels = {documented:'Applied evidence', mentioned:'Mentioned', not_evidenced:'No supporting evidence found', not_reviewed:'Needs manual review'};
+    const placeholders = {skills:'SQL', projects:'data pipeline | ETL pipeline', experience:'data validation', achievements:'data engineering hackathon', tools:'Apache Airflow | Airflow'};
+    const pagination = (action, offset, step, more) => `<div class="row-actions">
+      ${offset ? `<button type="button" class="row-button" data-action="${action}" data-id="${Math.max(0, offset-step)}">Previous</button>` : ''}
+      ${more ? `<button type="button" class="row-button" data-action="${action}" data-id="${offset+step}">Next</button>` : ''}
+    </div>`;
+    const rowHtml = row => {
+      const boundary = results.review_boundary;
+      const recommendation = row.score === null ? 'Manual review' : row.score === 0 ? 'No evidence matched' :
+        boundary === null || row.score > boundary ? 'Review for shortlist' : row.score === boundary ? 'Review cutoff group' : 'Below draft cutoff';
+      return `<tr><td>Candidate ${row.candidate_number}</td><td>${row.score === null ? '—' : `${row.score}/100`}</td><td>${recommendation}</td>
+        <td><details><summary>View evidence</summary>${row.breakdown.map(dimension => `<p><strong>${esc(dimension.label)} · ${dimension.points}/${dimension.weight}</strong></p><ul>${dimension.criteria.map(item => `<li>${esc(item.criterion)} · ${esc(labels[item.state] || item.state)}${item.source ? ` (p. ${item.source.page}, line ${item.source.line})` : ''}</li>`).join('')}</ul>`).join('')}</details></td>
+        <td><button type="button" class="row-button" data-action="download-platform-screening-report" data-id="${esc(row.application_id)}" data-job="${esc(job.id)}" data-run="${esc(run.id)}">Download PDF</button></td></tr>`;
+    };
+    $('#app-content').innerHTML = `${pageHead('Screening', 'Review applicants for verified partnership roles.')}
+      ${roles.items.length ? `<form id="platform-screening-role" class="form-panel">
+        <label class="field-label">Partnership role<select name="job_id" class="field-input" required><option value="">Choose a role</option>${roles.items.map(role => `<option value="${esc(role.id)}" ${role.id === jobId ? 'selected' : ''}>${esc(role.title)} · ${esc(role.company_name || 'Partner')}</option>`).join('')}</select></label>
+        <div class="form-footer"><button class="button button-secondary" type="submit">Open role</button>${pagination('platform-screening-roles', roleOffset, 50, roles.has_more)}</div>
+      </form>` : emptyState('SC', 'No partnership roles', 'Approved roles with a recorded partnership agreement appear here.')}
+      ${job ? `<section class="data-panel"><div class="panel-head"><div><h2>${esc(job.title)}</h2><p>Review the role and confirm the criteria before running screening.</p></div></div>
+        <details><summary>Job description</summary><p style="white-space:pre-wrap">${esc(job.description)}</p></details></section>
+      ${run ? `<section class="data-panel"><div class="data-toolbar"><div><strong>Latest run · ${esc(run.status)}</strong><p role="status">${run.processed_applicants} of ${run.total_applicants} processed · ${run.scored_applicants} scored · ${run.target_count} requested</p></div><button type="button" class="button button-secondary" data-action="reload-view">Refresh</button></div>
+        ${results?.items.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Candidate</th><th>Score</th><th>Draft review</th><th>Evidence</th><th>Report</th></tr></thead><tbody>${results.items.map(rowHtml).join('')}</tbody></table></div>` : ''}
+        ${results ? pagination('platform-screening-results', resultOffset, 25, results.has_more) : ''}</section>` : ''}
+      ${!active ? `<form id="platform-screening-run" class="form-panel" data-job="${esc(job.id)}">
+        <div class="panel-head"><div><h2>Set screening criteria</h2><p>Enter one job-related criterion per line. Use | between aliases. Empty optional categories share their weight across the remaining categories.</p></div></div>
+        <div class="profile-grid"><label class="field-label">Target shortlist size<input name="target_count" class="field-input" type="number" min="1" max="1000" value="20" required></label>
+        ${job.dimensions.map(item => `<label class="field-label">${esc(item.label)} · ${item.weight}%<textarea name="${esc(item.key)}" class="field-input" rows="3" maxlength="6000" placeholder="${esc(placeholders[item.key])}" ${['skills','projects'].includes(item.key) ? 'required' : ''}>${item.key === 'skills' ? esc(job.required_skills.slice(0,12).join('\n')) : ''}</textarea></label>`).join('')}</div>
+        <div class="form-footer"><button class="button button-primary" type="submit">Run screening</button><small>Creates an internal draft for PlaceAI review.</small></div>
+      </form>` : ''}` : ''}`;
+  }
+
   async function renderPlatform(view) {
-    if(view==='opportunity-sources'){
+    if(view==='screening'){
+      await renderPlatformScreening();
+    } else if(view==='opportunity-sources'){
       setPage('Source registry & intake','Platform control'); setContextAction();
       const sources=await api('/opportunity-intelligence/admin/sources');
       const approved=sources.filter(s=>s.permission_status==='approved');
@@ -1776,16 +1824,18 @@
     ).join('');
     const applicantOverview = '<div class="applicant-overview-grid">' +
       '<article><span>Total applicants</span><strong>' + esc(String(result.total_applicants)) + '</strong></article>' +
-      '<article><span>High AI matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>At selected threshold</small></article>' +
-      '<article><span>Lower AI matches</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Below selected threshold</small></article>' +
-      '<article><span>Awaiting AI score</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run AI screening</small></article>' +
+      (result.partnership_hiring ? '' :
+        '<article><span>High matches</span><strong>' + esc(String(result.ai_strong_matches || 0)) + '</strong><small>At selected threshold</small></article>' +
+        '<article><span>Lower matches</span><strong>' + esc(String(result.ai_below_threshold || 0)) + '</strong><small>Below selected threshold</small></article>' +
+        '<article><span>Awaiting screening score</span><strong>' + esc(String(result.ai_unscored_applicants || 0)) + '</strong><small>Run screening</small></article>') +
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
       '</div>';
     const shortlistCount = Number(statusCounts.shortlisted || 0);
     const hiringActions = '<div class="applicant-bulk-toolbar"><div><strong>Review and shortlist</strong>' +
-      '<small>Review candidate evidence, shortlist your selections, then download the company report.</small></div>' +
-      '<button type="button" class="button button-primary" data-action="rank-candidates" data-id="' + esc(jobId) + '"' +
-      (result.total_applicants ? '' : ' disabled') + '>Run AI screening</button>' +
+      (result.partnership_hiring ? '<small>PlaceAI runs screening for this partnership role.</small></div>' :
+        '<small>Review candidate evidence, shortlist your selections, then download the company report.</small></div>' +
+        '<button type="button" class="button button-primary" data-action="rank-candidates" data-id="' + esc(jobId) + '"' +
+        (result.total_applicants ? '' : ' disabled') + '>Run screening</button>') +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="shortlisted"' +
       (shortlistCount ? '' : ' disabled') + '>Download shortlist PDF' + (shortlistCount ? ' (' + esc(String(shortlistCount)) + ')' : '') + '</button>' +
       '<p id="applicant-screening-status" role="status"></p></div>' +
@@ -1795,7 +1845,7 @@
       (shortlistCount ? '' : ' disabled') + '>Email shortlist link to me</button>' +
       '<button type="button" class="button button-secondary" data-action="deliver-hiring-report" data-id="' + esc(jobId) + '" data-value="student-emails"' +
       (Number(statusCounts.rejected || 0) ? '' : ' disabled') + '>Queue private student report links</button></div></details>' : '');
-    const matchActions = '<div class="applicant-bulk-toolbar"><div><strong>AI match groups</strong><small>Scores organize candidates; recruiters make hiring decisions.</small></div>' +
+    const matchActions = result.partnership_hiring ? '' : '<div class="applicant-bulk-toolbar"><div><strong>Screening score groups</strong><small>Scores organize candidates for review.</small></div>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="strong">View high matches</button>' +
       '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="strong">Download high-match PDF</button>' +
       '<button type="button" class="button button-secondary" data-action="filter-applicant-bucket" data-id="' + esc(jobId) + '" data-value="below">View lower matches</button>' +
@@ -2213,6 +2263,20 @@
       }
       else if(a==='logout'){await fetch('/auth/logout',{method:'POST',credentials:'include'});state.token='';location.href='/';}
       else if(a==='reload-view')navigate(state.view);
+      else if(a==='platform-screening-roles'){
+        state.screeningRoleOffset = Number(id);
+        state.screeningJobId = null;
+        state.screeningResultOffset = 0;
+        await navigate('screening');
+      }
+      else if(a==='platform-screening-results'){
+        state.screeningResultOffset = Number(id);
+        await navigate('screening');
+      }
+      else if(a==='download-platform-screening-report'){
+        const {job, run} = action.dataset;
+        await downloadAuthorized(`/platform/screening/jobs/${encodeURIComponent(job)}/runs/${encodeURIComponent(run)}/reports/${encodeURIComponent(id)}.pdf`,'screening-evidence.pdf');
+      }
       else if(a==='open-notifications')navigate('notifications');
       else if(a==='open-job-form')openJobForm();
       else if(a==='open-student-form')openStudentForm();
@@ -2397,21 +2461,21 @@
       else if(a==='rank-candidates'){
         const filters=currentApplicantScreeningFilters();
         const estimatedTotal=Number(state.lastApplicantScreening?.total||0);
-        if(estimatedTotal>100&&!window.confirm(`Queue AI ranking for all ${estimatedTotal} applicants? PlaceAI will process resumable batches in the background.`))return;
+        if(estimatedTotal>100&&!window.confirm(`Queue screening for all ${estimatedTotal} applicants? PlaceAI will process resumable batches in the background.`))return;
         if(action.disabled)return;
         action.disabled=true;
         const progress = document.getElementById('applicant-screening-status');
         const updateProgress = message => {
           if(progress?.isConnected)progress.textContent=message;
         };
-        updateProgress('Starting AI screening…');
+        updateProgress('Starting screening…');
         try {
           let run;
           try{
             run=await api(`/ai/rank-candidates/${id}/runs`,{method:'POST'});
           }catch(err){
             if(err?.code!=='ASYNC_RANKING_DISABLED')throw err;
-            toast('Using current AI screening', 'Background processing is not enabled on this deployment. Screening will run in the current request flow.');
+            toast('Starting screening', 'Keep this workspace open while screening runs.');
             let offset=0,totalApplicants=estimatedTotal,ranked=0,batches=0;
             try{
               do{
@@ -2419,23 +2483,23 @@
                 totalApplicants=Number(result.total_applicants||totalApplicants);
                 ranked+=Number(result.ranked_applicants||result.ranked_candidates?.length||0);
                 const nextOffset=Number(result.next_offset??(offset+(result.ranked_candidates?.length||0)));
-                if(nextOffset<=offset)throw new Error('The AI screening service did not return the next batch position.');
+                if(nextOffset<=offset)throw new Error('The screening service did not return the next batch position.');
                 offset=nextOffset;
                 batches+=1;
                 updateProgress(`${Math.min(offset,totalApplicants)} of ${totalApplicants} applicants processed.`);
               }while(offset<totalApplicants);
-              toast('AI screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
+              toast('Screening complete',`${ranked} applicants scored across ${batches} batch${batches===1?'':'es'}. Review the evidence before shortlisting.`);
             }catch(legacyError){
               const detail=ranked
-                ? `${ranked} applicants were scored before the remaining batch stopped. Run AI ranking again to refresh the full list. ${legacyError.message}`
+                ? `${ranked} applicants were scored before the remaining batch stopped. Run screening again to refresh the full list. ${legacyError.message}`
                 : legacyError.message;
-              toast('AI screening incomplete',detail,'error');
+              toast('Screening incomplete',detail,'error');
             }
             if(action.isConnected)await viewApplicants(id,filters);
             return;
           }
   
-          toast('AI screening queued',`Ranking run ${run.id.slice(0,8)} queued for ${run.total_applicants} applicants.`);
+          toast('Screening queued',`Run ${run.id.slice(0,8)} queued for ${run.total_applicants} applicants.`);
           let latest=run;
           for(let poll=0;poll<40&&!['completed','failed','cancelled'].includes(latest.status);poll++){
             await new Promise(resolve=>setTimeout(resolve,2500));
@@ -2443,11 +2507,11 @@
             updateProgress(`${latest.processed_applicants} of ${latest.total_applicants} applicants processed.`);
           }
           if(latest.status==='completed'){
-            toast('AI screening complete',`${latest.scored_applicants} candidates scored. Review the role evidence before shortlisting.`);
+            toast('Screening complete',`${latest.scored_applicants} candidates scored. Review the role evidence before shortlisting.`);
           }else if(['failed','cancelled'].includes(latest.status)){
-            toast('AI screening needs attention',`Run status: ${latest.status}. Error: ${latest.error_code||'No further detail available'}.`,'error');
+            toast('Screening needs attention',`Run status: ${latest.status}. Error: ${latest.error_code||'No further detail available'}.`,'error');
           }else{
-            toast('AI screening still running',`Run ${run.id.slice(0,8)} continues in the background. Reopen AI screening to check its latest status.`);
+            toast('Screening still running',`Run ${run.id.slice(0,8)} continues in the background.`);
           }
           if(action.isConnected)await viewApplicants(id,filters);
         } finally {
@@ -2605,6 +2669,21 @@
       else if(f.id==='forgot-form'){await api('/auth/forgot-password',{method:'POST',body:JSON.stringify({email:obj.email})},false);toast('Request accepted','If the account exists, reset instructions will be sent.');showAuth('login');}
       else if(f.id==='student-profile-form'){const num=(v)=>v!==''&&v!=null?Number(v):null;const customValues={};for(const [k,v] of Object.entries(obj)){if(k.startsWith('custom__')){customValues[k.slice(8)]=String(v??'');delete obj[k];}}const data={...obj,skills:String(obj.skills||'').split(',').map(x=>x.trim()).filter(Boolean),certifications:String(obj.certifications||'').split(',').map(x=>x.trim()).filter(Boolean),desired_roles:String(obj.desired_roles||'').split(',').map(x=>x.trim()).filter(Boolean),graduation_year:num(obj.graduation_year),current_semester:num(obj.current_semester),cgpa:num(obj.cgpa),tenth_percentage:num(obj.tenth_percentage),twelfth_percentage:num(obj.twelfth_percentage),diploma_percentage:num(obj.diploma_percentage),active_backlogs:num(obj.active_backlogs),historical_backlogs:num(obj.historical_backlogs),academic_gap_months:num(obj.academic_gap_months)};await api('/students/profile',{method:'PUT',body:JSON.stringify(data)});if(state.profile?.id&&Object.keys(customValues).length)await api(`/enterprise/custom-fields/values/${state.profile.id}`,{method:'PUT',body:JSON.stringify({values:customValues})});toast('Profile saved','Verified academic changes may appear under Profile approvals until your placement office reviews them.');navigate('profile');}
       else if(f.id==='recruiter-profile-form'){await api('/recruiters/profile',{method:'PUT',body:JSON.stringify(obj)});toast('Company profile saved');navigate('profile');}
+      else if(f.id==='platform-screening-role'){
+        state.screeningJobId = obj.job_id;
+        state.screeningResultOffset = 0;
+        await navigate('screening');
+      }
+      else if(f.id==='platform-screening-run'){
+        const payload = {target_count:Number(obj.target_count)};
+        for(const key of ['skills', 'projects', 'experience', 'achievements', 'tools']){
+          payload[key] = String(obj[key] || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        }
+        await api(`/platform/screening/jobs/${encodeURIComponent(f.dataset.job)}/runs`,{method:'POST',body:JSON.stringify(payload)});
+        state.screeningResultOffset = 0;
+        toast('Screening queued');
+        await navigate('screening');
+      }
       else if(f.id==='platform-partnership-agreement-form'){
         const url='/platform/registrations/' + encodeURIComponent(f.dataset.userId);
         await api(url + '/partnership-agreement',{method:'PUT',body:JSON.stringify({reference:obj.reference.trim(),signed_on:obj.signed_on})});
