@@ -433,6 +433,7 @@ class ApplicantScreeningResult(BaseModel):
     ai_strong_matches: int = 0
     ai_below_threshold: int = 0
     ai_unscored_applicants: int = 0
+    report_email_available: bool = False
     applicants: List[ApplicationOut] = []
 
 
@@ -517,6 +518,7 @@ class AISkillGapResult(BaseModel):
     profile_only_skills: List[str] = Field(default_factory=list)
     evidence_items: List[Dict[str, Any]] = Field(default_factory=list)
     assessment_summary: Dict[str, Any] = Field(default_factory=dict)
+    training_resource: Optional[Dict[str, str]] = None
 
 
 class AISummaryResult(BaseModel):

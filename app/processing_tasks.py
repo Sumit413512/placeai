@@ -7,6 +7,8 @@ from __future__ import annotations
 
 
 def register_builtin_handlers() -> None:
+    from app.hiring_delivery import register_hiring_delivery_handler
     from app.ranking_tasks import register_candidate_ranking_handler
 
     register_candidate_ranking_handler()
+    register_hiring_delivery_handler()

@@ -29,6 +29,7 @@ except ImportError:
 from app.ai_rate_limit import authenticated_ai_guard, recruiter_ai_guard, student_ai_guard
 from app.database import get_db
 from app.config import get_settings
+from app.hiring_delivery import approved_training_resource
 from app.models import (User, StudentProfile, Resume, Job, Application, RecruiterProfile, MockInterview, ApprovalStatus, CandidateRankingRun, ProcessingJob, utcnow)
 from app import processing_queue, resume_evidence
 from app.schemas import (
@@ -1043,6 +1044,7 @@ Job role context: {json.dumps(job.title)}
         profile_only_skills=profile_only,
         evidence_items=evidence_items,
         assessment_summary=assessment_summary,
+        training_resource=approved_training_resource(job.id) if (missing or partial or not_evidenced) else None,
     )
 
 
