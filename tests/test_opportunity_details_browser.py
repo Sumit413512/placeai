@@ -73,6 +73,7 @@ def test_opportunity_detail_demo_and_application_flow(browser):
     assert page.get_by_role('heading', name='Eligibility criteria', exact=True).is_visible()
     assert page.get_by_role('heading', name='About the organization', exact=True).is_visible()
     assert 'IST' in page.locator('.opportunity-schedule').first.inner_text()
+    assert page.locator(".opportunity-apply").count() == 1
     for width in (1600, 1440, 1100, 768, 390, 320):
         page.set_viewport_size({"width": width, "height": 1050})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), width
