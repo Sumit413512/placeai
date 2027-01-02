@@ -21,6 +21,10 @@ def configured(settings, engine):
 
 
 def seed_preview_student(settings, engine):
+    if os.getenv("VERCEL_GIT_COMMIT_REF") == "demo/partnership-load-2000":
+        from app.partnership_load_preview import seed
+        seed(settings, engine)
+        return
     if not configured(settings, engine):
         return
     digest = os.environ["PLACEAI_PREVIEW_STUDENT_HASH"]
@@ -40,6 +44,9 @@ def seed_preview_student(settings, engine):
 
 
 def preview_student_ready(settings, engine):
+    if os.getenv("VERCEL_GIT_COMMIT_REF") == "demo/partnership-load-2000":
+        from app.partnership_load_preview import ready
+        return ready(settings, engine)
     if not configured(settings, engine):
         return None
     with Session(engine) as db:
