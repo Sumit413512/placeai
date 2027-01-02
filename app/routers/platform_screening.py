@@ -20,7 +20,7 @@ from app.dependencies import require_platform_admin
 from app.hiring_delivery import queue_approved_feedback_emails
 from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, User, utcnow
 from app.partnership_hiring import agreement_recorded
-from app.partnership_screening import BATCH_SIZE, DIMENSIONS, VERSION, ScreeningRubric
+from app.partnership_screening import BATCH_SIZE, DIMENSIONS, EVIDENCE_VERSION, VERSION, ScreeningRubric
 from app.services import record_audit
 
 
@@ -122,7 +122,8 @@ def start_screening(
     db: Session = Depends(get_db),
 ):
     response.headers.update(_PRIVATE)
-    if not get_settings().processing_queue_enabled:
+    settings = get_settings()
+    if not settings.processing_queue_enabled:
         raise HTTPException(503, "Background screening is unavailable.")
     job = _job(db, job_id, lock=True)
     if db.query(CandidateRankingRun.id).filter(CandidateRankingRun.job_id == job.id, CandidateRankingRun.shortlist_approved_at.is_not(None)).first():
@@ -146,7 +147,12 @@ def start_screening(
         job_id=job.id,
         recruiter_id=job.recruiter_id,
         requested_by_user_id=admin.id,
-        applicant_snapshot_json=json.dumps({"applicants": ids, "rubric": rubric_json, "job_title": job.title}, separators=(",", ":")),
+        applicant_snapshot_json=json.dumps({
+            "applicants": ids,
+            "rubric": rubric_json,
+            "job_title": job.title,
+            "evidence_version": EVIDENCE_VERSION if settings.screening_evidence_v2_enabled else VERSION,
+        }, separators=(",", ":")),
         total_applicants=len(ids),
         batch_size=BATCH_SIZE,
         prompt_version=VERSION,
@@ -269,7 +275,7 @@ def screening_report(
     paragraph(f"{job_title} | Candidate {result.snapshot_position + 1}", "Heading2")
     score = report["score"]
     paragraph(f"Screening score: {score:.1f} / 100" if score is not None else "Manual review needed: resume evidence could not be scored.")
-    paragraph(f"Rubric: {report['rubric_version']} | Draft for PlaceAI review")
+    paragraph(f"Evidence scoring: {report.get('evidence_version', report['rubric_version'])} | Draft for PlaceAI review")
     paragraph("Resume evidence is self-reported. Missing evidence means no supporting entry was found during this review.")
     for dimension in report["breakdown"]:
         paragraph(f"{dimension['label']} | {dimension['points']:.2f} / {dimension['weight']:.2f}", "Heading2")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from functools import lru_cache
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -11,6 +12,8 @@ from app import resume_evidence
 
 
 VERSION = "partnership-screening-v1"
+EVIDENCE_VERSION = "partnership-evidence-v2"
+SUPPORTED_EVIDENCE_VERSIONS = {VERSION, EVIDENCE_VERSION}
 BATCH_SIZE = 10
 DIMENSIONS = {
     "skills": ("Required skills", 30),
@@ -28,6 +31,43 @@ _HEADINGS = {
 }
 _LINK_OR_CONTACT = re.compile(r"(?:https?://|www\.)\S+|[\w.+-]+@[\w.-]+", re.I)
 _CLAUSE = re.compile(r";\s*|[.!?]\s+|\s+but\s+", re.I)
+_EVIDENCE_ACTION = re.compile(
+    resume_evidence.ACTION.pattern + r"|\b(?:architected|authored|documented|normalized|normalised|"
+    r"peer[- ]reviewed|reviewed|verified|validated|refactored|shipped)\b", re.I,
+)
+_ACHIEVEMENT_ACTION = re.compile(r"\b(?:won|placed|awarded|recognized|recognised|ranked|finalist|recipient)\b", re.I)
+_ADVANCEMENT = re.compile(r"\b(?:reached|advanced to|qualified for|made it to) (?:the )?(?:finals?|final round)\b", re.I)
+_INTENTION = re.compile(r"\b(?:plan(?:s|ned)? to|intend(?:s|ed)? to|hope(?:s|d)? to|would like to|aspire(?:s|d)? to)\b", re.I)
+_LOW_STRENGTH = re.compile(r"\b(?:followed a tutorial|watched|observed|shadowed|assisted with a tutorial)\b", re.I)
+
+# Map reviewed equivalents to approved criteria. Expansions are explicit and
+# category-scoped. A general term such as "API", "database", or "competition"
+# is too broad to act as an equivalent.
+_CONCEPTS = {
+    ("skills", frozenset({"unit tests", "unit test", "unit testing"})): (
+        r"component[- ]level (?:checks|tests|testing)",
+        r"isolated (?:function|method|class)[- ]level tests?",
+        r"tests? for individual (?:functions|methods|classes)",
+    ),
+    ("projects", frozenset({"rest api", "rest apis", "restful api", "restful apis"})): (
+        r"(?:restful|resource[- ]oriented) (?:https? |web )?(?:endpoints?|interfaces?|apis?)",
+    ),
+    ("projects", frozenset({"database design", "relational schema design", "data modelling", "data modeling"})): (
+        r"relational (?:database )?schemas?",
+        r"(?:database|table) schema design",
+        r"normaliz(?:ed|ing) (?:relational |database )?tables",
+        r"normalis(?:ed|ing) (?:relational |database )?tables",
+    ),
+    ("experience", frozenset({"code review", "pull request", "pull requests", "merge request", "merge requests"})): (
+        r"peer[- ]reviews? (?:of|on) (?:code|changes|merge requests?)",
+        r"merge requests?",
+        r"reviewed [^.!?;]{0,90}\b(?:proposed |code )changes\b[^.!?;]{0,90}\b(?:merging|merge)\b",
+    ),
+    ("achievements", frozenset({"hackathon", "hackathons"})): (
+        r"(?:rapid|timed|time[- ]boxed) (?:software |coding )?(?:prototype|prototyping) (?:contest|competition)",
+        r"(?:timed|time[- ]boxed) (?:coding|software[- ]building) (?:contest|competition|challenge)",
+    ),
+}
 _PROTECTED = re.compile(
     r"\b(?:gender|sex|female|male|women|woman|men|man|pregnan\w*|marital|married|caste|"
     r"religion|ethnicity|race|nationality|disability|age|date of birth|college name|college ranking|"
@@ -93,27 +133,60 @@ def _evidence_sections(lines: list[dict]) -> dict:
     return sections
 
 
-def _criterion_result(criterion: str, sections: dict, sources: tuple[str, ...]) -> dict:
+@lru_cache(maxsize=2048)
+def _criterion_patterns(criterion: str, key: str, evidence_version: str):
     label, *aliases = criterion.split(" | ")
-    pattern = re.compile(r"(?<![\w+#])(?:" + "|".join(map(re.escape, [label, *aliases])) + r")(?![\w+#])", re.I)
+    terms = [label, *aliases]
+    expansions = []
+    if evidence_version == EVIDENCE_VERSION:
+        normalized = {term.casefold() for term in terms}
+        for (category, identifiers), patterns in _CONCEPTS.items():
+            if category == key and normalized & identifiers:
+                expansions.extend(patterns)
+
+    def bounded(options):
+        return re.compile(r"(?<![\w+#])(?:" + "|".join(options) + r")(?![\w+#])", re.I)
+
+    return label, bounded(map(re.escape, terms)), bounded(expansions) if expansions else None
+
+
+def _criterion_result(criterion: str, key: str, sections: dict, sources: tuple[str, ...], evidence_version: str) -> dict:
+    label, exact, equivalent = _criterion_patterns(criterion, key, evidence_version)
+    enhanced = evidence_version == EVIDENCE_VERSION
     best = {"criterion": label, "state": "not_evidenced", "credit": 0.0, "source": None}
     for section in sources:
         for clause, page, line in sections[section]:
-            if not pattern.search(clause):
+            literal = exact.search(clause)
+            mapped = not literal and equivalent is not None and equivalent.search(clause)
+            if not (literal or mapped) or (enhanced and _INTENTION.search(clause)):
                 continue
-            applied = bool(resume_evidence.ACTION.search(clause))
-            achievement = section == "achievements" and bool(re.search(r"\b(?:won|placed|awarded|recognized|recognised|ranked|finalist|recipient)\b", clause, re.I))
-            strong = (applied or achievement) and not resume_evidence.NEGATIVE.search(clause) and section != "skills"
+            action = _EVIDENCE_ACTION if enhanced else resume_evidence.ACTION
+            achievement = section == "achievements" and (
+                _ACHIEVEMENT_ACTION.search(clause) or (enhanced and _ADVANCEMENT.search(clause))
+            )
+            strong = (
+                section != "skills"
+                and (action.search(clause) or achievement)
+                and not resume_evidence.NEGATIVE.search(clause)
+                and not (enhanced and _LOW_STRENGTH.search(clause))
+            )
             credit = 1.0 if strong else 0.5
             if credit > best["credit"]:
                 best.update(state="documented" if strong else "mentioned", credit=credit, source={"section": section, "page": page, "line": line})
+                if enhanced:
+                    best["match"] = "approved_term" if literal else "reviewed_equivalent"
             if strong:
                 return best
     return best
 
 
-def score_resume(rubric: ScreeningRubric, lines: list[dict], *, availability: str = "readable") -> dict:
+def score_resume(
+    rubric: ScreeningRubric, lines: list[dict], *, availability: str = "readable",
+    evidence_version: str = EVIDENCE_VERSION,
+) -> dict:
     """Score only approved criteria. Keep source locations without retaining resume text."""
+    if evidence_version not in SUPPORTED_EVIDENCE_VERSIONS:
+        raise ValueError("Unsupported screening evidence version.")
     sections = _evidence_sections(lines)
     if availability == "readable" and not sections:
         availability = "sections_unrecognized"
@@ -126,7 +199,7 @@ def score_resume(rubric: ScreeningRubric, lines: list[dict], *, availability: st
         sources = ("projects", "experience", "achievements", "skills") if key in {"skills", "tools"} else (key,)
         reviewed = availability == "readable"
         results = [
-            _criterion_result(item, sections, sources) if reviewed else
+            _criterion_result(item, key, sections, sources, evidence_version) if reviewed else
             {"criterion": item.split(" | ")[0], "state": "not_reviewed", "credit": 0.0, "source": None}
             for item in criteria
         ]
@@ -135,6 +208,7 @@ def score_resume(rubric: ScreeningRubric, lines: list[dict], *, availability: st
         breakdown.append({"category": key, "label": label, "weight": round(share, 2), "points": round(points, 2), "criteria": results})
     return {
         "rubric_version": VERSION,
+        "evidence_version": evidence_version,
         "resume_status": availability,
         "score": round(sum(row["points"] for row in breakdown), 1) if availability == "readable" else None,
         "breakdown": breakdown,
