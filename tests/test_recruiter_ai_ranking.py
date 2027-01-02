@@ -184,11 +184,13 @@ def ranking_context(monkeypatch):
     engine.dispose()
 
 
-@pytest.mark.parametrize("enhanced", [False, True])
-def test_partnership_screening_stays_private_until_admin_review(ranking_context, monkeypatch, enhanced):
+@pytest.mark.parametrize("version", ["v1", "v2", "v3"])
+def test_partnership_screening_stays_private_until_admin_review(ranking_context, monkeypatch, version):
     from app import processing_queue, ranking_tasks
     from app.models import CandidateRankingRun
-    from app.partnership_screening import EVIDENCE_VERSION, VERSION
+    from app.partnership_screening import CONTEXT_EVIDENCE_VERSION, EVIDENCE_VERSION, VERSION
+
+    expected_version = {"v1": VERSION, "v2": EVIDENCE_VERSION, "v3": CONTEXT_EVIDENCE_VERSION}[version]
 
     client = ranking_context["client"]
     job_id = ranking_context["job_id"]
@@ -198,7 +200,8 @@ def test_partnership_screening_stays_private_until_admin_review(ranking_context,
     client.app.dependency_overrides[get_current_user] = lambda: ranking_context["recruiter_user"]
     assert client.post(f"{path}/runs", json=rubric).status_code == 403
     monkeypatch.setattr(ai_router.settings, "processing_queue_enabled", True)
-    monkeypatch.setattr(ai_router.settings, "screening_evidence_v2_enabled", enhanced)
+    monkeypatch.setattr(ai_router.settings, "screening_evidence_v2_enabled", version != "v1")
+    monkeypatch.setattr(ai_router.settings, "screening_evidence_v3_enabled", version == "v3")
     monkeypatch.setattr(platform_screening, "BATCH_SIZE", 1)
     with ranking_context["sessions"]() as db:
         job = db.get(Job, job_id)
@@ -220,23 +223,27 @@ def test_partnership_screening_stays_private_until_admin_review(ranking_context,
     run_id = start.json()["id"]
     with ranking_context["sessions"]() as db:
         run = db.get(CandidateRankingRun, run_id)
-        if enhanced:
-            assert json.loads(run.applicant_snapshot_json)["evidence_version"] == EVIDENCE_VERSION
-        else:
+        assert json.loads(run.applicant_snapshot_json)["evidence_version"] == expected_version
+        if version == "v1":
             # An in-flight run from the previous release has no version field.
             snapshot = json.loads(run.applicant_snapshot_json)
             snapshot.pop("evidence_version")
             run.applicant_snapshot_json = json.dumps(snapshot)
             db.commit()
     # Reconfiguring the feature cannot change subsequent batches of this run.
-    monkeypatch.setattr(ai_router.settings, "screening_evidence_v2_enabled", not enhanced)
+    monkeypatch.setattr(ai_router.settings, "screening_evidence_v2_enabled", version == "v1")
+    monkeypatch.setattr(ai_router.settings, "screening_evidence_v3_enabled", version != "v3")
     assert client.post(f"{path}/runs", json=rubric).json()["id"] == run_id
     assert client.post(f"{path}/runs", json={**rubric, "target_count": 2}).status_code == 409
     assert client.get(f"/ai/ranking-runs/{run_id}").status_code == 404
 
     pdf = BytesIO()
     writer = canvas.Canvas(pdf)
-    statement = "Implemented resource-oriented HTTP endpoints using Python." if enhanced else "Built REST APIs using Python and tested the endpoints."
+    statement = {
+        "v1": "Built REST APIs using Python and tested the endpoints.",
+        "v2": "Implemented resource-oriented HTTP endpoints using Python.",
+        "v3": "Implemented Python JSON endpoints with resource URLs, stateless requests and standard HTTP verbs.",
+    }[version]
     for line, value in enumerate(["Asha Rao | asha.personal@example.test", "Projects", statement]):
         writer.drawString(40, 760 - line * 22, value)
     writer.save()
@@ -258,7 +265,7 @@ def test_partnership_screening_stays_private_until_admin_review(ranking_context,
             assert result_response.json()["items"] == []
 
     result = result_response.json()
-    assert all(row["evidence_version"] == (EVIDENCE_VERSION if enhanced else VERSION) for row in result["items"])
+    assert all(row["evidence_version"] == expected_version for row in result["items"])
     assert result["processed_applicants"] == 2
     assert result["scored_applicants"] == 1
     assert result["review_boundary"] == 100

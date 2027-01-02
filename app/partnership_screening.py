@@ -13,7 +13,8 @@ from app import resume_evidence
 
 VERSION = "partnership-screening-v1"
 EVIDENCE_VERSION = "partnership-evidence-v2"
-SUPPORTED_EVIDENCE_VERSIONS = {VERSION, EVIDENCE_VERSION}
+CONTEXT_EVIDENCE_VERSION = "partnership-evidence-v3"
+SUPPORTED_EVIDENCE_VERSIONS = {VERSION, EVIDENCE_VERSION, CONTEXT_EVIDENCE_VERSION}
 BATCH_SIZE = 10
 DIMENSIONS = {
     "skills": ("Required skills", 30),
@@ -68,6 +69,32 @@ _CONCEPTS = {
         r"(?:timed|time[- ]boxed) (?:coding|software[- ]building) (?:contest|competition|challenge)",
     ),
 }
+# Keep changes versioned so an existing run always uses its original evidence rules.
+_CONTEXT_PATTERNS = {
+    "skills": (
+        r"pytest checks? for (?:individual )?(?:functions?|methods?|helpers?|classes?) in isolation"
+        r"[^.!?;]{0,65}\bdependenc(?:y|ies) mock(?:ed|ing)",
+    ),
+    "projects": (
+        r"(?=[^.!?;]*\bresource URLs?\b)(?=[^.!?;]*\bstateless requests?\b)"
+        r"(?=[^.!?;]*\bHTTP (?:verbs?|methods?)\b)JSON endpoints?",
+    ),
+    "database design": (
+        r"entity[- ]relationship (?:diagram|model)[^.!?;]{0,90}\bcardinalit(?:y|ies)\b"
+        r"[^.!?;]{0,60}\bprimary keys?\b",
+    ),
+    "experience": (
+        r"peer[- ]reviewed (?:proposed )?code changes",
+        r"inspected (?:teammates?|colleagues?)[’']s? (?:code )?patches"
+        r"[^.!?;]{0,80}\b(?:requested revisions|suggested changes)\b",
+    ),
+    "achievements": (
+        r"(?:\d{1,2}[- ]hour|time[- ]boxed|timed) team (?:event|challenge)"
+        r"[^.!?;]{0,50}\b(?:building|built|delivered) (?:a )?(?:working )?(?:app|software) prototype",
+    ),
+}
+_CONTEXT_ACTION = re.compile(r"\b(?:wrote|drew|inspected)\b", re.I)
+_CONTEXT_PRIZE = re.compile(r"\bearned (?:first|second|third) prize\b", re.I)
 _PROTECTED = re.compile(
     r"\b(?:gender|sex|female|male|women|woman|men|man|pregnan\w*|marital|married|caste|"
     r"religion|ethnicity|race|nationality|disability|age|date of birth|college name|college ranking|"
@@ -138,11 +165,14 @@ def _criterion_patterns(criterion: str, key: str, evidence_version: str):
     label, *aliases = criterion.split(" | ")
     terms = [label, *aliases]
     expansions = []
-    if evidence_version == EVIDENCE_VERSION:
+    if evidence_version != VERSION:
         normalized = {term.casefold() for term in terms}
         for (category, identifiers), patterns in _CONCEPTS.items():
             if category == key and normalized & identifiers:
                 expansions.extend(patterns)
+                if evidence_version == CONTEXT_EVIDENCE_VERSION:
+                    group = "database design" if "database design" in identifiers else category
+                    expansions.extend(_CONTEXT_PATTERNS.get(group, ()))
 
     def bounded(options):
         return re.compile(r"(?<![\w+#])(?:" + "|".join(options) + r")(?![\w+#])", re.I)
@@ -152,7 +182,8 @@ def _criterion_patterns(criterion: str, key: str, evidence_version: str):
 
 def _criterion_result(criterion: str, key: str, sections: dict, sources: tuple[str, ...], evidence_version: str) -> dict:
     label, exact, equivalent = _criterion_patterns(criterion, key, evidence_version)
-    enhanced = evidence_version == EVIDENCE_VERSION
+    enhanced = evidence_version != VERSION
+    contextual = evidence_version == CONTEXT_EVIDENCE_VERSION
     best = {"criterion": label, "state": "not_evidenced", "credit": 0.0, "source": None}
     for section in sources:
         for clause, page, line in sections[section]:
@@ -162,11 +193,13 @@ def _criterion_result(criterion: str, key: str, sections: dict, sources: tuple[s
                 continue
             action = _EVIDENCE_ACTION if enhanced else resume_evidence.ACTION
             achievement = section == "achievements" and (
-                _ACHIEVEMENT_ACTION.search(clause) or (enhanced and _ADVANCEMENT.search(clause))
+                _ACHIEVEMENT_ACTION.search(clause)
+                or (enhanced and _ADVANCEMENT.search(clause))
+                or (contextual and mapped and _CONTEXT_PRIZE.search(clause))
             )
             strong = (
                 section != "skills"
-                and (action.search(clause) or achievement)
+                and (action.search(clause) or achievement or (contextual and mapped and _CONTEXT_ACTION.search(clause)))
                 and not resume_evidence.NEGATIVE.search(clause)
                 and not (enhanced and _LOW_STRENGTH.search(clause))
             )

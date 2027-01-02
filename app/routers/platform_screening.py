@@ -20,7 +20,7 @@ from app.dependencies import require_platform_admin
 from app.hiring_delivery import queue_approved_feedback_emails
 from app.models import Application, ApplicationStatus, ApprovalStatus, CandidateRankingResult, CandidateRankingRun, Job, ProcessingJob, RecruiterProfile, User, utcnow
 from app.partnership_hiring import agreement_recorded
-from app.partnership_screening import BATCH_SIZE, DIMENSIONS, EVIDENCE_VERSION, VERSION, ScreeningRubric
+from app.partnership_screening import BATCH_SIZE, CONTEXT_EVIDENCE_VERSION, DIMENSIONS, EVIDENCE_VERSION, VERSION, ScreeningRubric
 from app.services import record_audit
 
 
@@ -140,6 +140,11 @@ def start_screening(
         else:
             raise HTTPException(409, "This role already has a screening run in progress.")
 
+    evidence_version = VERSION
+    if settings.screening_evidence_v3_enabled:
+        evidence_version = CONTEXT_EVIDENCE_VERSION
+    elif settings.screening_evidence_v2_enabled:
+        evidence_version = EVIDENCE_VERSION
     ids = [row.id for row in db.query(Application.id).filter(Application.job_id == job.id, Application.status != ApplicationStatus.withdrawn).order_by(Application.id)]
     if not ids:
         raise HTTPException(409, "This role has no applications to screen.")
@@ -151,7 +156,7 @@ def start_screening(
             "applicants": ids,
             "rubric": rubric_json,
             "job_title": job.title,
-            "evidence_version": EVIDENCE_VERSION if settings.screening_evidence_v2_enabled else VERSION,
+            "evidence_version": evidence_version,
         }, separators=(",", ":")),
         total_applicants=len(ids),
         batch_size=BATCH_SIZE,
