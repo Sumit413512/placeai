@@ -46,3 +46,11 @@ The draft uses local PDF text extraction, approved phrases and aliases, a fixed 
 - vLLM, structured output for private model evaluation. https://docs.vllm.ai/en/latest/features/structured_outputs/
 
 Student reports include criterion-level scores and suggestions to strengthen evidence. Approved optional training appears in the PDF and email for students outside the shortlist. The dispatch worker only stores recipient and run references and rechecks eligibility at delivery.
+
+## Evidence matching v2
+
+New runs can use reviewed equivalents for unit testing, REST interfaces, relational schema design, code review and timed software competitions. Equivalent matches are category-scoped and retain the original page and line. General terms, future plans and denied experience do not count as applied evidence. Tutorials and bare mentions cannot earn full credit. There are no external model calls.
+
+Set `ENABLE_SCREENING_EVIDENCE_V2=true` on a screening API deployment only after all processing workers support v2. The evidence version is pinned on run creation. Existing runs without a pinned version continue on v1, and changing the flag affects future runs only. Turning the flag off stops new v2 runs while already-pinned runs still complete with their original scorer.
+
+The 2,000-PDF regression replay retained 20/20 intended results with their original wording. With equivalent wording substituted on the 20 reference resumes, recovery moved from 0/20 to 20/20. This diagnostic reuses the benchmark cohort and is not an independent hiring-accuracy evaluation.

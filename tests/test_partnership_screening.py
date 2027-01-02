@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.partnership_screening import ScreeningRubric, score_resume
+from app.partnership_screening import EVIDENCE_VERSION, VERSION, ScreeningRubric, score_resume
 
 
 def _lines(*values):
@@ -53,3 +53,46 @@ def test_links_and_denied_claims_do_not_earn_points():
 def test_rubric_rejects_sensitive_or_duplicated_criteria(skills, tools):
     with pytest.raises(ValidationError):
         ScreeningRubric(target_count=10, skills=skills, projects=["data validation"], tools=tools)
+
+
+def test_equivalent_evidence_keeps_the_approved_rubric_and_page_reference():
+    rubric = ScreeningRubric(target_count=20, skills=["unit testing"], projects=["REST APIs", "database design"],
+                             experience=["code review"], achievements=["hackathon"])
+    evidence = _lines(
+        "Projects", "Shipped RESTful web interfaces and authored tests for individual functions.",
+        "Designed a relational schema for course reservations.",
+        "Work experience", "Peer-reviewed merge requests for the payments module.",
+        "Achievements", "Qualified for the final round of a timed software-building contest.",
+    )
+    result = score_resume(rubric, evidence)
+    assert result["score"] == 100
+    assert result["evidence_version"] == EVIDENCE_VERSION
+    project = result["breakdown"][1]["criteria"][0]
+    assert project["criterion"] == "REST APIs" and project["match"] == "reviewed_equivalent"
+    assert project["source"] == {"section": "projects", "page": 1, "line": 2}
+    old = score_resume(rubric, evidence, evidence_version=VERSION)
+    assert old["score"] < result["score"] and old["evidence_version"] == VERSION
+
+
+def test_equivalents_require_specific_evidence_and_do_not_credit_plans_or_denials():
+    rubric = ScreeningRubric(target_count=20, skills=["unit testing"], projects=["REST API", "database design"],
+                             experience=["code review"], achievements=["hackathon"])
+    result = score_resume(rubric, _lines(
+        "Projects", "Built an HTTP endpoint and used a database.",
+        "Planned to build RESTful endpoints and a relational schema.",
+        "Never wrote tests for individual methods.",
+        "Experience", "Reviewed proposed marketing changes and gave feedback.",
+        "Achievements", "Reached the final round of an essay contest.",
+    ))
+    assert result["score"] == 0
+    assert all(item["source"] is None for category in result["breakdown"] for item in category["criteria"])
+
+
+def test_mentions_and_tutorials_receive_partial_credit_only():
+    rubric = ScreeningRubric(target_count=20, skills=["unit tests"], projects=["REST APIs"])
+    result = score_resume(rubric, _lines(
+        "Skills: component-level checks", "Projects",
+        "Followed a tutorial and built RESTful web endpoints.",
+    ))
+    assert result["score"] == 50
+    assert all(item["state"] == "mentioned" for category in result["breakdown"] for item in category["criteria"])

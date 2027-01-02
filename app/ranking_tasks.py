@@ -21,7 +21,7 @@ from app.models import (
 )
 from app.processing_worker import ProcessingTaskError, register_handler
 from app.partnership_hiring import agreement_recorded
-from app.partnership_screening import VERSION as SCREENING_VERSION, ScreeningRubric, score_resume
+from app.partnership_screening import SUPPORTED_EVIDENCE_VERSIONS, VERSION as SCREENING_VERSION, ScreeningRubric, score_resume
 from app.routers.ai import _build_candidate_ranking_prompt, _parse_candidate_ranking_response
 from app.storage import read_file_bytes
 
@@ -66,7 +66,7 @@ def _record_run_failure(db, run_id: str, error: ProcessingTaskError) -> None:
         )
 
 
-def _score_partnership_batch(db, applications: list[Application], rubric: ScreeningRubric) -> list:
+def _score_partnership_batch(db, applications: list[Application], rubric: ScreeningRubric, evidence_version: str) -> list:
     results = []
     for application in applications:
         resume = application.student.resume if application.student else None
@@ -81,7 +81,7 @@ def _score_partnership_batch(db, applications: list[Application], rubric: Screen
                     availability = "readable"
                 except HTTPException:
                     pass
-        report = score_resume(rubric, lines, availability=availability)
+        report = score_resume(rubric, lines, availability=availability, evidence_version=evidence_version)
         results.append((application.id, report["score"], json.dumps(report, separators=(",", ":"))))
     return results
 
@@ -114,10 +114,14 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
 
         local_screening = run.prompt_version == SCREENING_VERSION
         rubric = None
+        evidence_version = SCREENING_VERSION
         try:
             snapshot = json.loads(run.applicant_snapshot_json)
             if local_screening:
                 rubric = ScreeningRubric.model_validate(snapshot["rubric"])
+                evidence_version = snapshot.get("evidence_version", SCREENING_VERSION)
+                if evidence_version not in SUPPORTED_EVIDENCE_VERSIONS:
+                    raise ValueError("Invalid screening evidence version.")
                 snapshot = snapshot["applicants"]
         except (TypeError, ValueError, KeyError) as exc:
             raise ProcessingTaskError("RANKING_SNAPSHOT_INVALID", retryable=False) from exc
@@ -149,7 +153,7 @@ def handle_candidate_ranking_batch(db, resource_id: str | None, payload: dict) -
             if local_screening:
                 if not job.partnership_hiring or not agreement_recorded(job.recruiter):
                     raise ProcessingTaskError("PARTNERSHIP_SCREENING_UNAVAILABLE", retryable=False)
-                normalized = _score_partnership_batch(db, applications, rubric)
+                normalized = _score_partnership_batch(db, applications, rubric, evidence_version)
                 application_ids_by_ref = {application.id: application.id for application in applications}
             elif job.partnership_hiring:
                 raise ProcessingTaskError("PARTNERSHIP_SCREENING_ADMIN_REQUIRED", retryable=False)

@@ -147,6 +147,7 @@ class Settings:
         self.openai_backup_api_key = os.getenv("OPENAI_BACKUP_API_KEY", "")
         self.openai_model = os.getenv("OPENAI_MODEL", "gpt-5.6-terra").strip() or "gpt-5.6-terra"
         self.processing_queue_enabled = os.getenv("ENABLE_PROCESSING_QUEUE", "false").lower() == "true"
+        self.screening_evidence_v2_enabled = os.getenv("ENABLE_SCREENING_EVIDENCE_V2", "false").lower() == "true"
         self.hiring_report_email_enabled = os.getenv("HIRING_REPORT_EMAIL_ENABLED", "false").lower() == "true"
         self.role_training_resources = os.getenv("PLACEAI_ROLE_TRAINING_RESOURCES", "")
         self.processing_worker_in_process = os.getenv("PROCESSING_WORKER_IN_PROCESS", "false").lower() == "true"
