@@ -1553,3 +1553,189 @@ body.modal-open{overflow:hidden}
 
 .screening-filter-details{margin:12px 0;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}
 .screening-filter-details>summary{cursor:pointer;font-weight:650}
+
+/* Partnership screening workspace */
+.screening-workspace {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.screening-workspace .screening-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.screening-workspace .screening-panel h2 {
+  margin: 0;
+  font: 750 clamp(1.125rem, 2vw, 1.375rem)/1.25 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.screening-panel p,
+.screening-muted,
+.screening-pager {
+  margin: 0;
+  color: var(--pa-muted, var(--muted));
+}
+.screening-workspace summary {
+  width: fit-content;
+  color: var(--pa-accent, var(--accent));
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: .55rem;
+}
+.screening-description {
+  max-width: 75ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.screening-role-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) auto;
+  gap: .75rem;
+  align-items: end;
+  justify-content: start;
+}
+.screening-workspace .field-label {
+  display: grid;
+  gap: .375rem;
+  font-size: .875rem;
+  min-width: 0;
+}
+.screening-workspace .field-input {
+  margin: 0;
+  min-height: 2.75rem;
+  width: 100%;
+}
+.screening-workspace textarea.field-input {
+  resize: vertical;
+}
+.screening-panel progress {
+  width: 100%;
+  accent-color: var(--pa-accent, var(--accent));
+}
+.screening-setup form,
+.screening-results {
+  display: grid;
+  gap: 1rem;
+}
+.screening-target {
+  max-width: 12rem;
+}
+.screening-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .75rem;
+}
+.screening-fields small {
+  color: var(--pa-muted, var(--muted));
+  font-weight: 500;
+}
+.screening-optional {
+  border-block: 1px solid var(--pa-line, var(--line));
+  padding-block: .375rem;
+}
+.screening-optional[open] {
+  padding-bottom: 1rem;
+}
+.screening-optional p {
+  margin-bottom: .75rem;
+}
+.screening-bar,
+.screening-pager,
+.screening-row-actions {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.screening-bar {
+  justify-content: space-between;
+}
+.screening-bar .field-label {
+  flex: 0 1 17rem;
+}
+.screening-release {
+  background: var(--pa-soft, var(--bg));
+  border-radius: .75rem;
+  padding: .875rem 1rem;
+}
+.screening-table-wrap {
+  border: 1px solid var(--pa-line, var(--line));
+  border-radius: .75rem;
+}
+.screening-table-wrap .data-table {
+  min-width: 37rem;
+}
+.screening-table-wrap .data-table tbody th {
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.screening-table-wrap tr[hidden],
+.screening-results p[hidden] {
+  display: none;
+}
+.screening-table-wrap input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--pa-accent, var(--accent));
+}
+.screening-workspace .row-button,
+.screening-row-actions .row-button {
+  min-height: 2.25rem;
+}
+.screening-workspace button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+#screening-shortlist-controls {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.screening-evidence section + section {
+  margin-top: .75rem;
+}
+.screening-evidence h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+  margin: 0 0 .5rem;
+}
+.screening-evidence dl,
+.screening-evidence dd {
+  margin: 0;
+}
+.screening-evidence dl > div + div {
+  margin-top: .5rem;
+}
+.screening-evidence dt {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.screening-evidence dd {
+  color: var(--pa-muted, var(--muted));
+}
+@media (max-width: 560px) {
+  .screening-role-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #screening-shortlist-controls {
+    margin-inline-start: 0;
+  }
+}
+.screening-student-report {
+  display: grid;
+  justify-items: start;
+  gap: .375rem;
+}
+@media (max-width: 760px) {
+  .screening-table-wrap .data-table tbody th {
+    display: block;
+    padding: .625rem 0;
+  }
+}
