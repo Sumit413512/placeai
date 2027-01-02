@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.partnership_screening import EVIDENCE_VERSION, VERSION, ScreeningRubric, score_resume
+from app.partnership_screening import CONTEXT_EVIDENCE_VERSION, EVIDENCE_VERSION, VERSION, ScreeningRubric, score_resume
 
 
 def _lines(*values):
@@ -96,3 +96,43 @@ def test_mentions_and_tutorials_receive_partial_credit_only():
     ))
     assert result["score"] == 50
     assert all(item["state"] == "mentioned" for category in result["breakdown"] for item in category["criteria"])
+
+
+@pytest.mark.parametrize(("category", "heading", "criterion", "evidence", "near_miss"), [
+    ("skills", "Projects", "unit testing",
+     "Wrote pytest checks for helpers in isolation with all dependencies mocked.",
+     "Wrote pytest checks for the entire checkout flow with a shared database."),
+    ("projects", "Projects", "REST API",
+     "Implemented JSON endpoints with resource URLs and stateless requests using standard HTTP verbs.",
+     "Implemented JSON endpoints with resource URLs and long-lived session state."),
+    ("projects", "Projects", "database design",
+     "Drew an entity-relationship diagram and specified cardinality and primary keys before building PostgreSQL tables.",
+     "Drew an entity-relationship diagram from a course slide."),
+    ("experience", "Experience", "code review",
+     "Peer-reviewed proposed code changes across two services.",
+     "Peer-reviewed proposed marketing changes for a launch."),
+    ("experience", "Experience", "code review",
+     "Inspected teammates’ patches line by line and requested revisions before integration.",
+     "Inspected teammates’ patches without making review comments."),
+    ("achievements", "Achievements", "hackathon",
+     "Earned first prize in a 24-hour team event building a working app prototype.",
+     "Earned first prize in a 24-hour team event performing a play."),
+])
+def test_context_evidence_recovers_known_misses_without_adding_credit_to_near_misses(
+    category, heading, criterion, evidence, near_miss,
+):
+    rubric = ScreeningRubric.model_validate({
+        "target_count": 10, "skills": ["Python"], "projects": ["API documentation"], category: [criterion],
+    })
+
+    def evidence_for(text, version):
+        result = score_resume(rubric, _lines(heading, text, "Built a schedule tracker."), evidence_version=version)
+        return next(row for row in result["breakdown"] if row["category"] == category)["criteria"][0]
+
+    assert evidence_for(evidence, EVIDENCE_VERSION)["state"] == "not_evidenced"
+    result = evidence_for(evidence, CONTEXT_EVIDENCE_VERSION)
+    assert result["state"] == "documented"
+    assert result["match"] == "reviewed_equivalent"
+    assert result["source"]["line"] == 2
+    assert evidence_for(near_miss, CONTEXT_EVIDENCE_VERSION)["state"] == "not_evidenced"
+    assert evidence_for("Observed a colleague who " + evidence.lower(), CONTEXT_EVIDENCE_VERSION)["state"] != "documented"
