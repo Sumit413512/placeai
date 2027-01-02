@@ -1189,7 +1189,7 @@
     } else if (view === 'applications') {
       setPage('Applications','Student workspace');
       const apps = await api('/students/applications');
-      $('#app-content').innerHTML = `${pageHead('Application pipeline','Track every application from submission through final outcome.')}${apps.length ? `<div class="data-panel"><div class="data-toolbar"><div><span class="table-primary">Resume access</span><span class="table-secondary">Your current profile resume is used for application review.</span></div><button class="row-button primary" data-view="resume">Upload / manage resume</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Company</th><th>Applied</th><th>Resume</th><th>Screening</th><th>Status</th></tr></thead><tbody>${apps.map(a => `<tr><td><span class="table-primary">${esc(a.job_title)}</span><span class="table-secondary">${esc(a.job_type || '')}</span></td><td>${esc(a.company_name || '—')}</td><td>${fmtDate(a.applied_at)}</td><td>${a.student?.has_resume ? '<button class="row-button" data-action="download-my-resume">Download PDF</button>' : '<button class="row-button" data-view="resume">Upload resume</button>'}</td><td>${a.screening_feedback_available ? `<button class="row-button" data-action="download-student-screening" data-id="${esc(a.id)}">Download screening report</button>` : a.ai_match_score != null ? `${Math.round(a.ai_match_score)} / 100` : 'Pending'}</td><td>${statusBadge(a.status)}</td></tr>`).join('')}</tbody></table></div></div>` : emptyState('AP','No applications yet','Applications you submit will appear here with recruiter status updates.',`<button class="button button-primary" data-view="opportunities">Browse jobs</button>`)}`;
+      $('#app-content').innerHTML = `${pageHead('Application pipeline','Track every application from submission through final outcome.')}${apps.length ? `<div class="data-panel"><div class="data-toolbar"><div><span class="table-primary">Resume access</span><span class="table-secondary">Your current profile resume is used for application review.</span></div><button class="row-button primary" data-view="resume">Upload / manage resume</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Role</th><th>Company</th><th>Applied</th><th>Resume</th><th>Screening</th><th>Status</th></tr></thead><tbody>${apps.map(a => `<tr><td><span class="table-primary">${esc(a.job_title)}</span><span class="table-secondary">${esc(a.job_type || '')}</span></td><td>${esc(a.company_name || '—')}</td><td>${fmtDate(a.applied_at)}</td><td>${a.student?.has_resume ? '<button class="row-button" data-action="download-my-resume">Download PDF</button>' : '<button class="row-button" data-view="resume">Upload resume</button>'}</td><td>${a.screening_feedback_available ? `<div class="screening-student-report"><strong>Report ready</strong><button type="button" class="row-button primary" data-action="download-student-screening" data-id="${esc(a.id)}">Download screening report</button></div>` : a.ai_match_score != null ? `${Math.round(a.ai_match_score)} / 100` : 'Pending'}</td><td>${statusBadge(a.status)}</td></tr>`).join('')}</tbody></table></div></div>` : emptyState('AP','No applications yet','Applications you submit will appear here with recruiter status updates.',`<button class="button button-primary" data-view="opportunities">Browse jobs</button>`)}`;
     } else if (view === 'drives') {
       setPage('Placement drives','Campus placements');
       const drives = await api('/students/drives');
@@ -1553,7 +1553,107 @@
     controls.querySelector('button').disabled = count === 0;
   }
 
+  const screeningStatuses = {
+    queued:'Queued', running:'Screening in progress', retrying:'Retrying screening',
+    completed:'Ready for review', failed:'Screening failed', cancelled:'Screening cancelled'
+  };
+  const screeningEvidenceLabels = {
+    documented:'Applied evidence', mentioned:'Mentioned',
+    not_evidenced:'No supporting evidence found', not_reviewed:'Needs manual review'
+  };
+  const screeningExamples = {
+    skills:'SQL', projects:'data pipeline | ETL pipeline', experience:'data validation',
+    achievements:'data engineering hackathon', tools:'Apache Airflow | Airflow'
+  };
+
+  function screeningPager(action, offset, step, more, label) {
+    if (!offset && !more) return '';
+    return `<nav class="screening-pager" aria-label="${label}">
+      <button type="button" class="row-button" data-action="${action}" data-id="${Math.max(0, offset - step)}" ${offset ? '' : 'disabled'}>Previous</button>
+      <span>Page ${Math.floor(offset / step) + 1}</span>
+      <button type="button" class="row-button" data-action="${action}" data-id="${offset + step}" ${more ? '' : 'disabled'}>Next</button>
+    </nav>`;
+  }
+
+  function screeningEvidenceMarkup(row) {
+    return `<div class="screening-evidence"><h2>Candidate ${row.candidate_number}</h2>
+      <p class="form-intro">${row.score == null ? 'Manual review needed' : `Screening score ${row.score}/100`}</p>
+      ${row.breakdown.map(dimension => `<section class="panel">
+        <h3>${esc(dimension.label)} <span>${dimension.points}/${dimension.weight}</span></h3>
+        <dl>${dimension.criteria.map(item => `<div><dt>${esc(item.criterion)}</dt>
+          <dd>${esc(screeningEvidenceLabels[item.state] || item.state)}${item.source ? ` · Page ${item.source.page}, line ${item.source.line}` : ''}</dd></div>`).join('')}</dl>
+      </section>`).join('') || '<p>No criterion-level evidence is available for this candidate.</p>'}
+    </div>`;
+  }
+
+  function screeningResultRow(row, job, run, boundary, approved) {
+    const needsReview = row.score == null;
+    const atCutoff = row.score === boundary && !needsReview && row.score !== 0;
+    const aboveCutoff = row.score > 0 && (boundary == null || row.score > boundary);
+    const group = needsReview ? 'manual' : atCutoff ? 'cutoff' : aboveCutoff ? 'recommended' : 'below';
+    const recommendation = needsReview ? 'Manual review' : row.score === 0 ? 'No evidence matched' :
+      aboveCutoff ? 'Review for shortlist' : atCutoff ? 'Review cutoff group' : 'Below draft cutoff';
+    const choice = approved ? (row.shortlisted ? statusBadge('approved') : '—') :
+      `<input type="checkbox" data-screening-choice value="${esc(row.application_id)}" aria-label="Choose candidate ${row.candidate_number}" ${state.screeningShortlist.ids.has(row.application_id) ? 'checked' : ''}>`;
+    return `<tr data-screening-group="${group}" data-screening-approved="${Boolean(row.shortlisted)}">
+      <th scope="row">Candidate ${row.candidate_number}</th><td>${choice}</td>
+      <td>${needsReview ? '—' : `<strong>${row.score}</strong><span class="screening-muted">/100</span>`}</td>
+      <td>${recommendation}</td><td><div class="row-actions screening-row-actions">
+        <button type="button" class="row-button primary" aria-haspopup="dialog" aria-label="View evidence for candidate ${row.candidate_number}" data-action="open-platform-screening-evidence">View evidence</button>
+        <button type="button" class="row-button" aria-label="Download PDF for candidate ${row.candidate_number}" data-action="download-platform-screening-report" data-id="${esc(row.application_id)}" data-job="${esc(job.id)}" data-run="${esc(run.id)}">PDF</button>
+        <template>${screeningEvidenceMarkup(row)}</template>
+      </div></td></tr>`;
+  }
+
+  function screeningResultsMarkup(job, run, results, offset, approved) {
+    if (!results?.items.length) return results ? '<p class="screening-muted">No candidate results on this page.</p>' : '';
+    return `<div class="screening-results">
+      <div class="screening-bar">
+        <label class="field-label">Filter this page<select class="field-input" id="screening-result-filter">
+          <option value="">All candidates on this page</option>
+          ${approved ? '<option value="approved">Approved candidates</option>' : ''}
+          <option value="recommended">Review for shortlist</option><option value="cutoff">Cutoff group</option>
+          <option value="manual">Manual review</option><option value="below">Below cutoff or no evidence</option>
+        </select></label>
+        <p role="status" id="screening-visible-count">${results.items.length} shown</p>
+      </div>
+      <div class="table-wrap screening-table-wrap" tabindex="0" role="region" aria-label="Candidate screening results">
+        <table class="data-table"><thead><tr><th scope="col">Candidate</th><th scope="col">${approved ? 'Shortlist' : 'Choose'}</th><th scope="col">Score</th><th scope="col">Review status</th><th scope="col">Evidence and report</th></tr></thead>
+        <tbody>${results.items.map(row => screeningResultRow(row, job, run, results.review_boundary, approved)).join('')}</tbody></table>
+      </div>
+      <p class="screening-muted" id="screening-filter-empty" hidden>No candidates match this filter on the current page.</p>
+      <div class="screening-bar">
+        ${screeningPager('platform-screening-results', offset, 25, results.has_more, 'Candidate results pages')}
+        ${approved ? '' : `<div class="row-actions" id="screening-shortlist-controls"><span role="status"></span>
+          <button type="button" class="button button-primary" data-action="approve-platform-shortlist" disabled>Approve shortlist</button></div>`}
+      </div>
+    </div>`;
+  }
+
+  function screeningSetupMarkup(job, run) {
+    const required = ['skills', 'projects'];
+    const field = item => `<label class="field-label"><span>${esc(item.label)} <small>${item.weight}% base weight</small></span>
+      <textarea name="${esc(item.key)}" class="field-input" rows="3" maxlength="6000" placeholder="${esc(screeningExamples[item.key])}" ${required.includes(item.key) ? 'required' : ''}>${item.key === 'skills' ? esc(job.required_skills.slice(0,12).join('\n')) : ''}</textarea></label>`;
+    return `<details class="panel screening-panel screening-setup" ${run ? '' : 'open'}>
+      <summary>${run ? 'Set up another screening run' : 'Set screening criteria'}</summary>
+      <form id="platform-screening-run" data-job="${esc(job.id)}">
+        <p>Enter one job-related criterion per line. Use <code>|</code> between equivalent terms, such as <code>data pipeline | ETL pipeline</code>.</p>
+        <label class="field-label screening-target">Target shortlist size
+          <input name="target_count" class="field-input" type="number" min="1" max="1000" value="${run?.target_count ?? 20}" required>
+        </label>
+        <div class="screening-fields">${job.dimensions.filter(item => required.includes(item.key)).map(field).join('')}</div>
+        <details class="screening-optional"><summary>Optional criteria</summary>
+          <p>Skipping a category redistributes its weight across the categories you use.</p>
+          <div class="screening-fields">${job.dimensions.filter(item => !required.includes(item.key)).map(field).join('')}</div>
+        </details>
+        <div class="screening-bar"><p>Screening creates a draft for your review.</p>
+          <button class="button button-primary" type="submit">Run screening</button></div>
+      </form>
+    </details>`;
+  }
+
   async function renderPlatformScreening() {
+    const epoch = navigationEpoch;
     setPage('Screening', 'Platform control');
     setContextAction();
     const roleOffset = state.screeningRoleOffset || 0;
@@ -1565,46 +1665,51 @@
     const run = job?.latest_run;
     const results = run?.status === 'completed'
       ? await api(`${jobPath}/runs/${encodeURIComponent(run.id)}?offset=${resultOffset}`) : null;
+    if (epoch !== navigationEpoch) return;
     const approved = Boolean(run?.shortlist_approved_at);
     if (run?.id !== state.screeningShortlist?.runId) {
       state.screeningShortlist = run ? {jobId: job.id, runId: run.id, target: run.target_count, ids: new Set()} : null;
     }
     const active = run && ['queued', 'running', 'retrying'].includes(run.status);
-    const labels = {documented:'Applied evidence', mentioned:'Mentioned', not_evidenced:'No supporting evidence found', not_reviewed:'Needs manual review'};
-    const placeholders = {skills:'SQL', projects:'data pipeline | ETL pipeline', experience:'data validation', achievements:'data engineering hackathon', tools:'Apache Airflow | Airflow'};
-    const pagination = (action, offset, step, more) => `<div class="row-actions">
-      ${offset ? `<button type="button" class="row-button" data-action="${action}" data-id="${Math.max(0, offset-step)}">Previous</button>` : ''}
-      ${more ? `<button type="button" class="row-button" data-action="${action}" data-id="${offset+step}">Next</button>` : ''}
-    </div>`;
-    const rowHtml = row => {
-      const boundary = results.review_boundary;
-      const recommendation = row.score === null ? 'Manual review' : row.score === 0 ? 'No evidence matched' :
-        boundary === null || row.score > boundary ? 'Review for shortlist' : row.score === boundary ? 'Review cutoff group' : 'Below draft cutoff';
-      const choice = approved ? (row.shortlisted ? 'Approved' : '—') :
-        `<input type="checkbox" data-screening-choice value="${esc(row.application_id)}" aria-label="Choose candidate ${row.candidate_number}" ${state.screeningShortlist.ids.has(row.application_id) ? 'checked' : ''}>`;
-      return `<tr><td>${choice}</td><td>Candidate ${row.candidate_number}</td><td>${row.score === null ? '—' : `${row.score}/100`}</td><td>${recommendation}</td>
-        <td><details><summary>View evidence</summary>${row.breakdown.map(dimension => `<p><strong>${esc(dimension.label)} · ${dimension.points}/${dimension.weight}</strong></p><ul>${dimension.criteria.map(item => `<li>${esc(item.criterion)} · ${esc(labels[item.state] || item.state)}${item.source ? ` (p. ${item.source.page}, line ${item.source.line})` : ''}</li>`).join('')}</ul>`).join('')}</details></td>
-        <td><button type="button" class="row-button" data-action="download-platform-screening-report" data-id="${esc(row.application_id)}" data-job="${esc(job.id)}" data-run="${esc(run.id)}">Download PDF</button></td></tr>`;
-    };
-    $('#app-content').innerHTML = `${pageHead('Screening', 'Review applicants for verified partnership roles.')}
-      ${roles.items.length ? `<form id="platform-screening-role" class="form-panel">
-        <label class="field-label">Partnership role<select name="job_id" class="field-input" required><option value="">Choose a role</option>${roles.items.map(role => `<option value="${esc(role.id)}" ${role.id === jobId ? 'selected' : ''}>${esc(role.title)} · ${esc(role.company_name || 'Partner')}</option>`).join('')}</select></label>
-        <div class="form-footer"><button class="button button-secondary" type="submit">Open role</button>${pagination('platform-screening-roles', roleOffset, 50, roles.has_more)}</div>
-      </form>` : emptyState('SC', 'No partnership roles', 'Approved roles with a recorded partnership agreement appear here.')}
-      ${job ? `<section class="data-panel"><div class="panel-head"><div><h2>${esc(job.title)}</h2><p>Review the role and confirm the criteria before running screening.</p></div></div>
-        <details><summary>Job description</summary><p style="white-space:pre-wrap">${esc(job.description)}</p></details></section>
-      ${run ? `<section class="data-panel"><div class="data-toolbar"><div><strong>Latest run · ${esc(run.status)}</strong><p role="status">${run.processed_applicants} of ${run.total_applicants} processed · ${run.scored_applicants} scored · ${run.target_count} requested</p></div><button type="button" class="button button-secondary" data-action="reload-view">Refresh</button></div>
-        ${approved ? `<p class="note-box">Shortlist approved for ${esc(job.title)}. The verified company can download it from this role.</p><div class="data-toolbar"><button type="button" class="button button-secondary" data-action="queue-screening-feedback" data-job="${esc(job.id)}" data-run="${esc(run.id)}">Queue student report links</button></div>` : ''}
-        ${results?.items.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>${approved ? 'Shortlist' : 'Choose'}</th><th>Candidate</th><th>Score</th><th>Screening evidence</th><th>Details</th><th>Report</th></tr></thead><tbody>${results.items.map(rowHtml).join('')}</tbody></table></div>` : ''}
-        ${results?.items.length && !approved ? `<div class="data-toolbar" id="screening-shortlist-controls"><span role="status"></span><button type="button" class="button button-primary" data-action="approve-platform-shortlist" disabled>Approve shortlist</button></div>` : ''}
-        ${results ? pagination('platform-screening-results', resultOffset, 25, results.has_more) : ''}</section>` : ''}
-      ${!active && !approved ? `<form id="platform-screening-run" class="form-panel" data-job="${esc(job.id)}">
-        <div class="panel-head"><div><h2>Set screening criteria</h2><p>Enter one job-related criterion per line. Use | between aliases. Empty optional categories share their weight across the remaining categories.</p></div></div>
-        <div class="profile-grid"><label class="field-label">Target shortlist size<input name="target_count" class="field-input" type="number" min="1" max="1000" value="20" required></label>
-        ${job.dimensions.map(item => `<label class="field-label">${esc(item.label)} · ${item.weight}%<textarea name="${esc(item.key)}" class="field-input" rows="3" maxlength="6000" placeholder="${esc(placeholders[item.key])}" ${['skills','projects'].includes(item.key) ? 'required' : ''}>${item.key === 'skills' ? esc(job.required_skills.slice(0,12).join('\n')) : ''}</textarea></label>`).join('')}</div>
-        <div class="form-footer"><button class="button button-primary" type="submit">Run screening</button><small>Creates an internal draft for PlaceAI review.</small></div>
-      </form>` : ''}` : ''}`;
+    $('#app-content').innerHTML = `${pageHead('Screening', 'Review candidates and approve shortlists for partnership roles.')}
+      <div class="screening-workspace">
+        ${roles.items.length ? `<section class="panel screening-panel">
+          <form id="platform-screening-role" class="screening-role-picker">
+            <label class="field-label">Partnership role<select name="job_id" class="field-input" required><option value="">Choose a role</option>${roles.items.map(role => `<option value="${esc(role.id)}" ${role.id === jobId ? 'selected' : ''}>${esc(role.title)} · ${esc(role.company_name || 'Partner')}</option>`).join('')}</select></label>
+            <button class="button button-secondary" type="submit">Open role</button>
+          </form>
+          ${screeningPager('platform-screening-roles', roleOffset, 50, roles.has_more, 'Partnership role pages')}
+        </section>` : emptyState('SC', 'No partnership roles', 'Approved roles with a recorded partnership agreement appear here.')}
+        ${job ? `<section class="panel screening-panel">
+          <h2 id="screening-role-heading" tabindex="-1">${esc(job.title)}</h2>
+          <details><summary>Job description</summary><p class="screening-description">${esc(job.description)}</p></details>
+        </section>` : ''}
+        ${run ? `<section class="panel screening-panel" aria-labelledby="screening-run-heading">
+          <div class="screening-bar">
+            <h2 id="screening-run-heading" tabindex="-1">${approved ? 'Shortlist approved' : esc(screeningStatuses[run.status] || run.status)}</h2>
+            <button type="button" class="button button-secondary" data-action="refresh-platform-screening">Refresh results</button>
+          </div>
+          <p role="status">${run.processed_applicants} of ${run.total_applicants} processed · ${run.scored_applicants} scored · Target shortlist: ${run.target_count}</p>
+          ${active ? `<progress aria-label="Applicants processed" max="${Math.max(1, run.total_applicants)}" value="${run.processed_applicants}"></progress>` : ''}
+          ${approved ? `<div class="screening-bar screening-release"><p>The verified company can download the approved shortlist.</p>
+            <button type="button" class="button button-secondary" data-action="queue-screening-feedback" data-job="${esc(job.id)}" data-run="${esc(run.id)}">Queue student report links</button></div>` : ''}
+          ${screeningResultsMarkup(job, run, results, resultOffset, approved)}
+        </section>` : ''}
+        ${job && !active && !approved ? screeningSetupMarkup(job, run) : ''}
+      </div>`;
     syncScreeningShortlist();
+  }
+
+  function filterScreeningResults(filter) {
+    let visible = 0;
+    for (const row of $$('.screening-results [data-screening-group]')) {
+      const matches = filter === 'approved' ? row.dataset.screeningApproved === 'true' :
+        !filter || row.dataset.screeningGroup === filter;
+      row.hidden = !matches;
+      if (matches) visible++;
+    }
+    $('#screening-visible-count').textContent = `${visible} shown`;
+    $('#screening-filter-empty').hidden = visible > 0;
   }
 
   async function renderPlatform(view) {
@@ -1854,12 +1959,14 @@
       '<article><span>Shortlisted</span><strong>' + esc(String(statusCounts.shortlisted || 0)) + '</strong></article>' +
       '</div>';
     const shortlistCount = Number(result.partnership_hiring ? result.approved_shortlist_count : statusCounts.shortlisted) || 0;
-    const hiringActions = '<div class="applicant-bulk-toolbar"><div><strong>Review and shortlist</strong>' +
-      (result.partnership_hiring ? '<small>PlaceAI runs screening for this partnership role.</small></div>' :
+    const hiringActions = '<div class="applicant-bulk-toolbar' + (result.partnership_hiring ? ' screening-release' : '') + '"><div><strong>' +
+      (result.partnership_hiring ? (shortlistCount ? 'Shortlist approved' : 'Awaiting shortlist approval') : 'Review and shortlist') + '</strong>' +
+      (result.partnership_hiring ? (shortlistCount ? '<small>The approved shortlist is ready to download.</small></div>' :
+        '<small>PlaceAI reviews candidates and releases the shortlist after approval.</small></div>') :
         '<small>Review candidate evidence, shortlist your selections, then download the company report.</small></div>' +
         '<button type="button" class="button button-primary" data-action="rank-candidates" data-id="' + esc(jobId) + '"' +
         (result.total_applicants ? '' : ' disabled') + '>Run screening</button>') +
-      '<button type="button" class="button button-secondary" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="shortlisted"' +
+      '<button type="button" class="button ' + (result.partnership_hiring && shortlistCount ? 'button-primary' : 'button-secondary') + '" data-action="download-applicant-match-list" data-id="' + esc(jobId) + '" data-value="shortlisted"' +
       (shortlistCount ? '' : ' disabled') + '>Download shortlist PDF' + (shortlistCount ? ' (' + esc(String(shortlistCount)) + ')' : '') + '</button>' +
       '<p id="applicant-screening-status" role="status"></p></div>' +
       (result.report_email_available ? '<details class="applicant-stage-summary"><summary>Report delivery</summary>' +
@@ -2292,9 +2399,14 @@
         state.screeningResultOffset = 0;
         await navigate('screening');
       }
-      else if(a==='platform-screening-results'){
-        state.screeningResultOffset = Number(id);
+      else if(a==='platform-screening-results' || a==='refresh-platform-screening'){
+        if (a === 'platform-screening-results') state.screeningResultOffset = Number(id);
         await navigate('screening');
+        $('#screening-run-heading')?.focus();
+      }
+      else if(a==='open-platform-screening-evidence'){
+        const evidence = action.parentElement.querySelector('template');
+        if (evidence) openModal(evidence.innerHTML);
       }
       else if(a==='download-student-screening'){
         await downloadAuthorized(`/students/applications/${encodeURIComponent(id)}/screening-report.pdf`,'placeai-screening-report.pdf');
@@ -2314,6 +2426,7 @@
           review.ids.clear();
           toast('Shortlist approved');
           await navigate('screening');
+          $('#screening-run-heading')?.focus();
         } finally {
           syncScreeningShortlist();
         }
@@ -2587,6 +2700,10 @@
   $('#context-action').addEventListener('click',()=>{if(!state.contextAction)return;document.querySelector(`[data-action="${state.contextAction}"]`)?.click() || ({'open-job-form':openJobForm,'open-student-form':openStudentForm,'open-recruiter-form':openRecruiterForm,'open-org-form':openOrgForm}[state.contextAction]?.());});
 
   document.addEventListener('change',async e=>{
+    if (e.target.id === 'screening-result-filter') {
+      filterScreeningResults(e.target.value);
+      return;
+    }
     if (e.target.matches('[data-screening-choice]') && state.screeningShortlist) {
       const {ids, target} = state.screeningShortlist;
       if (!e.target.checked) ids.delete(e.target.value);
@@ -2735,16 +2852,29 @@
         state.screeningJobId = obj.job_id;
         state.screeningResultOffset = 0;
         await navigate('screening');
+        $('#screening-role-heading')?.focus();
       }
       else if(f.id==='platform-screening-run'){
         const payload = {target_count:Number(obj.target_count)};
         for(const key of ['skills', 'projects', 'experience', 'achievements', 'tools']){
           payload[key] = String(obj[key] || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         }
-        await api(`/platform/screening/jobs/${encodeURIComponent(f.dataset.job)}/runs`,{method:'POST',body:JSON.stringify(payload)});
-        state.screeningResultOffset = 0;
-        toast('Screening queued');
-        await navigate('screening');
+        const submit = f.querySelector('button[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = 'Queuing screening…';
+        try {
+          await api(`/platform/screening/jobs/${encodeURIComponent(f.dataset.job)}/runs`,{method:'POST',body:JSON.stringify(payload)});
+          state.screeningResultOffset = 0;
+          toast('Screening queued');
+          if (f.isConnected) {
+            await navigate('screening');
+            $('#screening-run-heading')?.focus();
+          }
+        } finally {
+          submit.disabled = false;
+          submit.textContent = 'Run screening';
+        }
       }
       else if(f.id==='platform-partnership-agreement-form'){
         const url='/platform/registrations/' + encodeURIComponent(f.dataset.userId);
